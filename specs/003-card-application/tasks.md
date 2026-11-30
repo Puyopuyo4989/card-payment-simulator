@@ -361,6 +361,11 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 6：送信中もラジオボタンと担当者名を変えられる（ボタンだけ押せなくしている）。fieldset などに `disabled={submitting}` を付ける
 - Minor 7：`CardApplicationService.list`・`CardApplicationRepository.findAll` が本番のコードから呼ばれなくなった。Should を外すときに戻す先として残しているので、その意図を JavaDoc に書く
 - Minor 8：件数（`count(*)`）と一覧を別の `SELECT` で読んでいるので、間に登録が入ると `totalItems` と `items` が1件ずれることがある（100件規模では実害はほぼない）。必要なら `count(*) OVER()` で1回にまとめる
+- Minor 9【2026-11-30 に足した。T100 の画面の確認で気づいた】：一覧の読み込みに失敗したとき、キーワードの欄・「検索」のボタン・「状態」の選択が残ることを確かめるテストがない。
+  今のテスト（`ApplicationList.test.tsx` の「一覧を読み込めなかったときはメッセージを出す」）は、メッセージが出ることだけを確かめている。
+  コードでは、main でもこのブランチでも、この3つは失敗したときも描く（`713b4a1` から変わっていない）。
+  画面の確認で3つが消えて見えたのは、古いタブに残っていた前の版だったとユーザーが判断した（今日の変更の不具合ではない）。
+  `list` が `unexpectedError` を返したとき、`getByRole('textbox', { name: 'キーワード' })`・`getByRole('button', { name: '検索' })`・`getByRole('combobox', { name: '状態' })` があることを確かめるテストを足す
 - C1（`/speckit-analyze`）：テストに、R11 で決めた架空の値以外の値がある（漢字の「テスト タロウ」「テスト%太郎」など）。どれも明らかに架空なので原則IV の違反ではないが、T061 の指示と R11 の決まりがもともと食い違っている。どちらに合わせるかを決める
 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
