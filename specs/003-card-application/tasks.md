@@ -590,11 +590,23 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Polish（Phase 11）
 
-- [ ] T098 起動しているアプリ（`spring-boot:run`・`npm run dev`）を止めてから `./mvnw verify` を行う。
+- [x] T098 起動しているアプリ（`spring-boot:run`・`npm run dev`）を止めてから `./mvnw verify` を行う。
   **完了の条件**：BUILD SUCCESS。テストの失敗が0件。フロントの行・分岐カバレッジが90%以上（2026-11-25 は100%。下がったときは、どの行かを記録する）。新しい除外がない。Spotless・Prettier が通る。結果（件数・カバレッジ）をこのタスクの下に記録した。
   テスト用の JVM が途中で止まったときは、`clean` の前に CLAUDE.md の手順で証拠を残し、人に報告する（このタスクは完了にしない）
-- [ ] T099 [P] 決まりを `grep` などで確かめる：(1) `git diff main --stat` に `src/main`・`src/test`・`contracts/`・`data-model.md`・`styles/tokens.css` がない、(2) `grep -rnE 'console\.' frontend/src --include='*.ts' --include='*.tsx' | grep -v '\.test\.'` が何も出さない、(3) 足したテストの値が R11 の架空の値だけで、カード番号の形（13〜19桁の数字の並び）がない。
+
+  **記録（2026-11-30 17:10 ごろ、`c796caa` の上で `./mvnw --batch-mode verify`）**：動かす前に、`spring-boot:run`・`npm run dev`・ほかの maven が動いていないことを `pgrep` で確かめた。
+  BUILD SUCCESS。バックエンド 1003件（失敗・エラー 0）、行 668/669（残る1行は、今までと同じ `CardApplicationService.list` の1行）、分岐 206/206。
+  フロント 27ファイル・318件すべて green、文 298/298・分岐 181/181（100%）。Spotless・Prettier（`format:check`）が通る。
+  `pom.xml`・`frontend/vite.config.ts`・`frontend/package.json` は main から変えておらず、新しい除外はない。JVM は止まらなかった
+- [x] T099 [P] 決まりを `grep` などで確かめる：(1) `git diff main --stat` に `src/main`・`src/test`・`contracts/`・`data-model.md`・`styles/tokens.css` がない、(2) `grep -rnE 'console\.' frontend/src --include='*.ts' --include='*.tsx' | grep -v '\.test\.'` が何も出さない、(3) 足したテストの値が R11 の架空の値だけで、カード番号の形（13〜19桁の数字の並び）がない。
   **完了の条件**：(1)〜(3) の結果をこのタスクの下に記録した
+
+  **記録（2026-11-30）**：
+  (1) `git diff main --stat`（19ファイル）に `src/main`・`src/test`・`contracts/`・`data-model.md`・`styles/tokens.css` はない。
+  (2) テスト以外の `frontend/src` に `console.` はない。
+  (3) 足したテスト（`App.test.tsx`・`ApplicationForm.test.tsx`・`ApplicationListQuery.test.tsx`・`ApplicationPage.test.tsx`・`RegistrationComplete.test.tsx`・`contrast.test.ts`）の足した行に、
+  13〜19桁の数字の並びも、4桁ずつ区切った数字もない。使った値は「テスト 太郎」「テスト　タロウ」「テスト株式会社」`0000000000`（R11 のとおり）と、キーワードの「タロウ」「ハナコ」
+  （R11 の架空の名前の一部）、生年月日 `1990-04-01`・日時 `2026-11-25T01:30:00Z`（main の既存のテストで使っている値と同じ）だけ
 - [ ] T100 [quickstart.md](quickstart.md) の 8 の #1〜#13（#8-1・#8-2 を含む）と、5 の #3（変えた行）・#13・#14 を、人が画面で行う。
   **完了の条件**：人が確かめた結果をこのタスクの下に記録した。見た目（「*」の色・すき間・360px）で直すものが見つかったら、新しいタスクとして足し、直すかどうかは人が決める
 - [ ] T101 PR を出す前に、スキル②（pre-pr-check）を使う（CLAUDE.md）。
