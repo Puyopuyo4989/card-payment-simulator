@@ -2,21 +2,31 @@ import { useState } from 'react'
 import ApplicationDetail from './ApplicationDetail'
 import ApplicationForm from './ApplicationForm'
 import ApplicationList from './ApplicationList'
+import RegistrationComplete from './RegistrationComplete'
 
 type View =
   | { name: 'list' }
   | { name: 'register' }
+  | { name: 'registered'; applicationNumber: string }
   | { name: 'detail'; applicationNumber: string }
 
 /**
- * 申込管理のタブの中身（research.md R12）。一覧 → 詳細、一覧 → 新規登録 → 詳細 を useState で切り替える（ルーターは使わない）。
+ * 申込管理のタブの中身（research.md R12・R16-4）。一覧 → 詳細、一覧 → 新規登録 → 登録の直後の画面 を useState で切り替える（ルーターは使わない）。
  * 一覧に戻るたびに一覧を作り直し、API から最新の状態を読む
  */
 export default function ApplicationPage() {
   const [view, setView] = useState<View>({ name: 'list' })
+  // 「続けて登録する」で登録フォームを作り直し、入力を空にするための数
+  const [formKey, setFormKey] = useState(0)
   const showList = () => setView({ name: 'list' })
   const showDetail = (applicationNumber: string) =>
     setView({ name: 'detail', applicationNumber })
+  const showRegistered = (applicationNumber: string) =>
+    setView({ name: 'registered', applicationNumber })
+  const showRegister = () => {
+    setFormKey((key) => key + 1)
+    setView({ name: 'register' })
+  }
 
   // 部品と部品の間のすき間は .stack で1か所で決める（index.css）。中の部品には上下の余白を付けない
   return <div className="stack">{content()}</div>
@@ -28,8 +38,18 @@ export default function ApplicationPage() {
           <button type="button" className="button-secondary" onClick={showList}>
             一覧に戻る
           </button>
-          <ApplicationForm onRegistered={showDetail} />
+          <ApplicationForm key={formKey} onRegistered={showRegistered} />
         </>
+      )
+    }
+    if (view.name === 'registered') {
+      return (
+        <RegistrationComplete
+          applicationNumber={view.applicationNumber}
+          onRegisterAnother={showRegister}
+          onShowDetail={showDetail}
+          onBackToList={showList}
+        />
       )
     }
     if (view.name === 'detail') {
@@ -46,7 +66,7 @@ export default function ApplicationPage() {
           <button
             type="button"
             className="button-secondary"
-            onClick={() => setView({ name: 'register' })}
+            onClick={showRegister}
           >
             新規登録
           </button>

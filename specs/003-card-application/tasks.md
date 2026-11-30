@@ -469,13 +469,13 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for FR-025 登録の直後の画面（US1。先に書き、red を確かめる）
 
-- [ ] T090 [P] [US1] 登録の直後の画面のテストを `{fe}/RegistrationComplete.test.tsx` に書く（`api.ts` は `vi.mock`）。props は `applicationNumber`・`onRegisterAnother`・`onShowDetail`・`onBackToList`：
+- [x] T090 [P] [US1] 登録の直後の画面のテストを `{fe}/RegistrationComplete.test.tsx` に書く（`api.ts` は `vi.mock`）。props は `applicationNumber`・`onRegisterAnother`・`onShowDetail`・`onBackToList`：
   (1) `role="status"` の「申込を登録しました」があり、表示した直後にそこにフォーカスがある（`toHaveFocus`）、`tabIndex` が `-1`、
   (2) 「申込番号 A00000001」が出る、
   (3) 「続けて登録する」「申込詳細を見る」「一覧に戻る」の3つのボタンがあり、押すとそれぞれ `onRegisterAnother`・`onShowDetail('A00000001')`・`onBackToList` を1回だけ呼ぶ、
   (4) 「審査中にする」「決定する」のボタン、「担当者名」の入力欄がない。`register`・`getDetail`・`changeStatus` を呼ばない。
   **完了の条件**：`RegistrationComplete.tsx` がないので失敗する（red）ことを確かめ、記録した
-- [ ] T091 [US1] 登録のあとの切り替えのテストを `{fe}/ApplicationPage.test.tsx` で直し・足す。上の表のとおり「登録が成功すると、その申込の詳細が出る」を「登録が成功すると「申込を登録しました」と3つのボタンを出し、詳細は開かない」に直す：
+- [x] T091 [US1] 登録のあとの切り替えのテストを `{fe}/ApplicationPage.test.tsx` で直し・足す。上の表のとおり「登録が成功すると、その申込の詳細が出る」を「登録が成功すると「申込を登録しました」と3つのボタンを出し、詳細は開かない」に直す：
   `role="status"` の「申込を登録しました」と3つのボタンが出る、見出し「申込番号 A00000001」・「審査中にする」・「登録する」が出ない、`getDetail` を呼ばない。足すテスト：
   (1) 「申込詳細を見る」を押すと、見出し「申込番号 A00000001」の詳細が出て、`getDetail('A00000001')` を呼ぶ（直す前のテストが確かめていたことを、ここで確かめる）、
   (2) 6項目に入力して登録したあと「続けて登録する」を押すと、登録フォームが出て、6項目の値がすべて空、
@@ -484,10 +484,24 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for FR-025
 
-- [ ] T092 [US1] `{fe}/RegistrationComplete.tsx` を作り（research.md R16-4：`.notice` の `role="status"`・`tabIndex={-1}` で表示したときにフォーカス、申込番号、`.form-actions` に3つの `.button-secondary`）、
+- [x] T092 [US1] `{fe}/RegistrationComplete.tsx` を作り（research.md R16-4：`.notice` の `role="status"`・`tabIndex={-1}` で表示したときにフォーカス、申込番号、`.form-actions` に3つの `.button-secondary`）、
   `{fe}/ApplicationPage.tsx` の表示に `{ name: 'registered'; applicationNumber }` を足して、登録の成功でこの表示にする。「続けて登録する」は登録フォームを作り直して出す。
   `ApplicationForm` の `onRegistered` の形は変えない。
   **完了の条件**：T090・T091 が green。`ApplicationForm.test.tsx` の (9)「成功したら申込番号を伝える」が、期待値を変えずに green。`ApplicationDetail.test.tsx`・`StatusChangeForm.test.tsx` に変更がない
+
+**T090〜T092 の記録（2026-11-30）**
+
+- T090：`RegistrationComplete.test.tsx` に6つのテストを書き、`RegistrationComplete.tsx` がないので red（import の失敗）になることを確かめた
+- T091：上の表のとおり、もとのテストを「登録が成功すると「申込を登録しました」と3つのボタンを出し、詳細は開かない」に直し（理由のコメントをテストの上に書いた）、3つのテストを足した。
+  実装の前に4つとも red になることを確かめた。
+  - 最初に書いた「一覧に戻る」のテストは、今の実装でも詳細の「一覧に戻る」を押せてしまい、正しくない理由で通っていた。
+    「申込を登録しました」が出るのを待ち、そのとき「一覧に戻る」がちょうど1つであること・`getDetail` を呼ばないことを確かめる形に強めて、red にした
+  - もとのテストが確かめていた「登録が返した申込番号で詳細を読む（`getDetail('A00000001')`）」は、「「申込詳細を見る」を押すと…」のテストに移して残した（弱めていない）
+- T092：`RegistrationComplete.tsx` を作り、`ApplicationPage.tsx` に `registered` の表示を足した。「続けて登録する」は、`ApplicationForm` の `key` を変えて作り直す（6項目が空になる）。
+  フロントのテストは 26ファイル・295件すべて green。`ApplicationForm.test.tsx` の (9) は期待値を変えずに green。`ApplicationDetail.test.tsx`・`StatusChangeForm.test.tsx` に変更はない
+- 作業の記録：T092 の Edit のさなか（06:56〜06:58）に、私が動かしていない `./mvnw verify` が動いていた（npm のログ：06:56 ごろ `npm ci` で `node_modules` を作り直し、
+  06:56:38 `npm run build`・06:56:41 `npm test`・06:57:40 `format:check`・06:57:42 `coverage`）。そのあいだ PostToolUse の hook は、`node_modules/vite/module-runner`・`prettier` が見つからない、で失敗した。
+  何が動かしたかは分からない（Stop の hook は同期で動くもので、このときは動いていない）。終わってから、フロントのテストと `format:check` を動かし直して通ることを確かめた
 
 ### Tests for FR-024 一覧の条件を保つ（US2。先に書き、red を確かめる）
 
