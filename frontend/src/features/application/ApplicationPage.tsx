@@ -3,6 +3,7 @@ import ApplicationDetail from './ApplicationDetail'
 import ApplicationForm from './ApplicationForm'
 import ApplicationList from './ApplicationList'
 import RegistrationComplete from './RegistrationComplete'
+import type { ListQuery } from './types'
 
 type View =
   | { name: 'list' }
@@ -18,6 +19,12 @@ export default function ApplicationPage() {
   const [view, setView] = useState<View>({ name: 'list' })
   // 「続けて登録する」で登録フォームを作り直し、入力を空にするための数
   const [formKey, setFormKey] = useState(0)
+  // 一覧の条件。一覧に戻るたびに一覧を作り直すが、条件はここで保つ（FR-024、research.md R16-2）
+  const [listQuery, setListQuery] = useState<ListQuery>({
+    status: '',
+    keyword: '',
+    page: 1,
+  })
   const showList = () => setView({ name: 'list' })
   const showDetail = (applicationNumber: string) =>
     setView({ name: 'detail', applicationNumber })
@@ -71,7 +78,11 @@ export default function ApplicationPage() {
             新規登録
           </button>
         </div>
-        <ApplicationList onSelect={showDetail} />
+        <ApplicationList
+          onSelect={showDetail}
+          initialQuery={listQuery}
+          onQueryChange={setListQuery}
+        />
       </>
     )
   }

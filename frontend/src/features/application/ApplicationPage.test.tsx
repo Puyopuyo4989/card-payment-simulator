@@ -221,3 +221,182 @@ test('登録のフォームから、登録せずに一覧に戻れる', async ()
   ).toBeInTheDocument()
   expect(register).not.toHaveBeenCalled()
 })
+
+// FR-024（2026-11-30 のペアレビューの指摘）：一覧に戻ったとき、条件を保つ（tasks.md T094・T102）
+
+/** 頼まれたページの、2ページある一覧を返す（申込は架空のもの） */
+function listWithTwoPages() {
+  vi.mocked(list).mockImplementation(async (_status, options) => ({
+    kind: 'success',
+    result: {
+      items: [summary],
+      page: options?.page ?? 1,
+      totalPages: 2,
+      totalItems: 21,
+    },
+  }))
+}
+
+async function filterBy(
+  user: ReturnType<typeof userEvent.setup>,
+  statusLabel: string,
+  keyword?: string,
+) {
+  await screen.findByRole('table')
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: '状態' }),
+    statusLabel,
+  )
+  if (keyword !== undefined) {
+    await user.type(
+      screen.getByRole('textbox', { name: 'キーワード' }),
+      keyword,
+    )
+    await user.click(screen.getByRole('button', { name: '検索' }))
+  }
+  await screen.findByRole('table')
+}
+
+/** 登録の直後の画面まで進める（register は A00000002 を返す） */
+async function registerFromList(user: ReturnType<typeof userEvent.setup>) {
+  vi.mocked(register).mockResolvedValue({
+    kind: 'success',
+    result: { ...registered, applicationNumber: 'A00000002' },
+  })
+  await user.click(screen.getByRole('button', { name: '新規登録' }))
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+  await screen.findByRole('status')
+}
+
+test('詳細から一覧に戻ると、状態・キーワード・ページを保って最新の一覧を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '審査中', 'タロウ')
+  await user.click(screen.getByRole('button', { name: '次へ' }))
+  expect(await screen.findByText('2 / 2 ページ')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  const callsBeforeBack = vi.mocked(list).mock.calls.length
+
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  expect(await screen.findByText('2 / 2 ページ')).toBeInTheDocument()
+  expect(vi.mocked(list).mock.calls.length).toBe(callsBeforeBack + 1)
+  expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+    keyword: 'タロウ',
+    page: 2,
+  })
+})
+
+test('登録フォームの上の「一覧に戻る」でも、状態を保って一覧を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '審査中')
+  await user.click(screen.getByRole('button', { name: '新規登録' }))
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+    keyword: '',
+    page: 1,
+  })
+})
+
+test('登録の直後の画面の「一覧に戻る」でも、状態を保って一覧を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '審査中')
+  await registerFromList(user)
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+    keyword: '',
+    page: 1,
+  })
+})
+
+// T102：保っている条件が欄に出ていること（登録した申込が絞り込みで見えないとき、理由に気づけるように）
+
+function expectFilterShown(statusLabel: string, keyword: string) {
+  expect(screen.getByRole('combobox', { name: '状態' })).toHaveDisplayValue(
+    statusLabel,
+  )
+  expect(screen.getByRole('textbox', { name: 'キーワード' })).toHaveValue(
+    keyword,
+  )
+}
+
+test('登録の直後から一覧に戻り、登録した申込が条件に合わず出ないときも、条件が欄に出ている', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '承認', 'タロウ')
+  await registerFromList(user)
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('APPROVED', {
+    keyword: 'タロウ',
+    page: 1,
+  })
+  expect(
+    screen.queryByRole('button', { name: 'A00000002' }),
+  ).not.toBeInTheDocument()
+  expectFilterShown('承認', 'タロウ')
+})
+
+test('登録フォームの上の「一覧に戻る」のあと、条件が欄に出ている', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '承認', 'タロウ')
+  await user.click(screen.getByRole('button', { name: '新規登録' }))
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expectFilterShown('承認', 'タロウ')
+})
+
+test('詳細から一覧に戻ったあと、条件が欄に出ている', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '承認', 'タロウ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expectFilterShown('承認', 'タロウ')
+})
+
+test('検索せずに入力しただけのキーワードは保たず、最後に検索したキーワードを欄に出す', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+
+  await filterBy(user, '承認', 'タロウ')
+  const keywordBox = screen.getByRole('textbox', { name: 'キーワード' })
+  await user.clear(keywordBox)
+  await user.type(keywordBox, 'ハナコ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expectFilterShown('承認', 'タロウ')
+  expect(list).toHaveBeenLastCalledWith('APPROVED', {
+    keyword: 'タロウ',
+    page: 1,
+  })
+})

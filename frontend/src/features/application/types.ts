@@ -36,6 +36,16 @@ export type ApplicationList = {
   totalItems?: number
 }
 
+/**
+ * 一覧の条件（FR-024、research.md R16-2）。一覧に戻ったときに保つ。status の '' は「すべて」。
+ * keyword は最後に「検索」を押したときの値。keyword・page は【Should】
+ */
+export type ListQuery = {
+  status: ApplicationStatus | ''
+  keyword: string
+  page: number
+}
+
 /** 一覧の API が誤りを返す項目（contracts 2・6）。keyword・page は【Should】 */
 export type ListField = 'status' | 'keyword' | 'page'
 

@@ -356,7 +356,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 1：`{fe}/api.ts` の `CONFLICT_TITLE` の上に、古い JSDoc（「409 の本文に detail がないときに出す文」）が、新しい `//` のコメントと重なって残っている。JSDoc の方を消す
 - Minor 2：`\` を探すテスト（`CardApplicationSearchRepositoryTest`）が、エスケープしなくても通る（パターン `%\%` は「`%` で終わる文字列」になり、データにも当たらないので空のまま通る）。`\` を含む申込を入れ、それだけが見つかる形にする
 - Minor 3：キーワードの50文字をコードポイントで数えることのテスト（`"𠮷".repeat(50)` が 200 になる）がない（research.md R9）
-- Minor 4【2026-11-30：Phase 11 の T095 で一緒に直る（research.md R16-3）】：ほかの人の操作で件数が減ったあと、古い画面で「次へ」を押すと、最後のページより後を読んで「該当する申込はありません」が出て、ページの切り替えも消える。`items` が空でも `totalItems > 0` なら「前へ」を出すか、最後のページを読み直す
+- Minor 4【2026-11-30：Phase 11 の T095 で直した（research.md R16-3。T093 の (6) で確かめている）】：ほかの人の操作で件数が減ったあと、古い画面で「次へ」を押すと、最後のページより後を読んで「該当する申込はありません」が出て、ページの切り替えも消える。`items` が空でも `totalItems > 0` なら「前へ」を出すか、最後のページを読み直す
 - Minor 5：審査の結果のラジオボタン自身に `aria-invalid` がない（`aria-describedby` は fieldset にだけ付けている）。スクリーンリーダーによっては、ラジオボタンに移ったときに誤りが読まれない
 - Minor 6：送信中もラジオボタンと担当者名を変えられる（ボタンだけ押せなくしている）。fieldset などに `disabled={submitting}` を付ける
 - Minor 7：`CardApplicationService.list`・`CardApplicationRepository.findAll` が本番のコードから呼ばれなくなった。Should を外すときに戻す先として残しているので、その意図を JavaDoc に書く
@@ -505,7 +505,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for FR-024 一覧の条件を保つ（US2。先に書き、red を確かめる）
 
-- [ ] T093 [P] [US2] 一覧の条件を受け取る・知らせる・最後のページに直すテストを、新しいファイル `{fe}/ApplicationListQuery.test.tsx` に書く（既存の `ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx` は変えない。`api.ts` は `vi.mock`）：
+- [x] T093 [P] [US2] 一覧の条件を受け取る・知らせる・最後のページに直すテストを、新しいファイル `{fe}/ApplicationListQuery.test.tsx` に書く（既存の `ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx` は変えない。`api.ts` は `vi.mock`）：
   (1) `initialQuery={{ status: 'APPLIED', keyword: 'タロウ', page: 2 }}` で表示すると、最初の `list` が `('APPLIED', { keyword: 'タロウ', page: 2 })` で呼ばれ、「状態」の選択が「申込」、キーワードの入力欄が「タロウ」、
   (2) 状態を変える・「検索」を押す・「次へ」を押すたびに、`onQueryChange` が新しい条件（状態とキーワードを変えたときは `page: 1`）で呼ばれる。キーワードを入力しただけ（検索を押す前）では呼ばれない、
   (3) `page: 2` で読み、`items` が空・`totalPages` 1 が返ると、`list` を `page: 1` で読み直し、その行を出す。読み直しの応答を待たせたあいだに「該当する申込はありません」が出ない。`onQueryChange` が `page: 1` で呼ばれる、
@@ -514,13 +514,13 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   (6) 1ページ目（`totalPages` 2）を出したあと、「次へ」で読んだ2ページ目が `items` 空・`totalPages` 1 だと、1ページ目を読み直して行を出し、「該当する申込はありません」にならない
   （「次のスプリントで検討」の Minor 4。research.md R16-3）。
   **完了の条件**：(1)〜(4)・(6) が、今の `ApplicationList.tsx` で失敗する（red）ことを確かめ、記録した。(5) は今も通ることを確かめた。テストの値は R11 の架空の値だけ
-- [ ] T094 [US2] 一覧に戻ったときに条件を保つテストを `{fe}/ApplicationPage.test.tsx` に足す（spec US2-10・US2-11・US2-14）：
+- [x] T094 [US2] 一覧に戻ったときに条件を保つテストを `{fe}/ApplicationPage.test.tsx` に足す（spec US2-10・US2-11・US2-14）：
   (1) 状態を「審査中」にし、キーワード「タロウ」で検索し、「次へ」で2ページ目にしてから1件の詳細を開き、「一覧に戻る」を押すと、`list` が `('UNDER_REVIEW', { keyword: 'タロウ', page: 2 })` で**もう一度**呼ばれ（最新を読む）、
   ページの切り替えに「2 / 2 ページ」が出る（欄に出る条件の表示は T102 で確かめるので、ここでは確かめない。2026-11-30、analyze の D2 から分けた）、
   (2) 状態を絞り込んでから「新規登録」→ 登録フォームの上の「一覧に戻る」で、同じ条件の一覧（R15-2）、
   (3) 状態を絞り込んでから「新規登録」→ 登録 →「一覧に戻る」（T092 の画面）で、同じ条件の一覧（R15-2）。
   **完了の条件**：(1)〜(3) が、今の `ApplicationPage.tsx` で失敗する（red）ことを確かめ、記録した
-- [ ] T102 [US2] 条件を保って「一覧に戻る」で戻ったとき、保っている条件が画面に出ていることのテストを `{fe}/ApplicationPage.test.tsx` に足す
+- [x] T102 [US2] 条件を保って「一覧に戻る」で戻ったとき、保っている条件が画面に出ていることのテストを `{fe}/ApplicationPage.test.tsx` に足す
   （spec FR-024・US2-14。登録したばかりの申込が絞り込みで見えないとき、担当者が理由に気づけるように。2026-11-30 にユーザーが指示。番号は最後の続き）。
   「状態」の選ぶ欄は、値ではなく画面に出る文字で `toHaveDisplayValue('承認')` のように、キーワードの入力欄は `toHaveValue('タロウ')` で確かめる：
   (1) 状態「承認」・キーワード「タロウ」で絞り込んでから「新規登録」→ 登録（`register` は `A00000002` を返す）→ 登録の直後の画面の「一覧に戻る」を押すと、
@@ -533,10 +533,21 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for FR-024
 
-- [ ] T095 [US2] `{fe}/ApplicationList.tsx` に、省略できる prop `initialQuery`・`onQueryChange` と、最後のページに直す処理を足す（research.md R16-2・R16-3。条件の型 `ListQuery` は `{fe}/types.ts`）。
+- [x] T095 [US2] `{fe}/ApplicationList.tsx` に、省略できる prop `initialQuery`・`onQueryChange` と、最後のページに直す処理を足す（research.md R16-2・R16-3。条件の型 `ListQuery` は `{fe}/types.ts`）。
   `{fe}/ApplicationPage.tsx` で条件を覚え、一覧を出すときに `initialQuery` として渡す。キーワードの入力欄には、最後に検索したキーワードを入れる。
   **完了の条件**：T093・T094・T102 が green。`ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx` に変更がなく（`git diff main` で確かめる）green。API の呼び方（`list(status, { keyword, page })`）と `{fe}/api.ts`・バックエンドに変更がない。
   T093 の (6) が green になったので、「次のスプリントで検討」の Minor 4 に「T095 で直した」と記録した
+
+**T093〜T095・T102 の記録（2026-11-30）**
+
+- T093：`ApplicationListQuery.test.tsx` に6つのテストを書いた。実装の前に (1)〜(4)・(6) の5件が red（`initialQuery` を使わず、最後のページに直さない）になり、
+  (5)（ページの数がない応答では読み直さない）は今も通ることを確かめた
+- T094・T102：`ApplicationPage.test.tsx` に、T094 の3件と T102 の4件を足した。実装の前に7件とも red になることを確かめた（戻ると「すべて」・空のキーワード・1ページ目になる）。
+  T102 (1) は、状態「承認」・キーワード「タロウ」で登録し、一覧に `A00000002` が出ないこと、欄に「承認」「タロウ」が出ていることを確かめる
+- T095：`ApplicationList.tsx` の条件を1つの `ListQuery`（`types.ts`）にまとめ、`initialQuery`・`onQueryChange` を足した。
+  `items` が空で、ページの数があり、`page > max(totalPages, 1)` のときは、最後のページを読み直す（そのあいだは表示を変えない）。`ApplicationPage.tsx` で条件を覚える。
+  フロントのテストは 27ファイル・308件すべて green。`ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx`・`api.ts`・バックエンドに変更はない
+- 「次のスプリントで検討」の Minor 4 に、T095 で直したことを書いた
 
 ### Tests for FR-023 タブで一覧に戻る（US2。先に書き、red を確かめる）
 

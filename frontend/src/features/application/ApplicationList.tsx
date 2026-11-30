@@ -8,12 +8,19 @@ import type {
   ApplicationStatus,
   FieldError,
   ListField,
+  ListQuery,
 } from './types'
 
 type Props = {
   /** 申込番号のボタンを押したとき */
   onSelect: (applicationNumber: string) => void
+  /** 最初の条件（一覧に戻ったとき、保っていた条件を渡す。省略は「すべて」・キーワードなし・1ページ目） */
+  initialQuery?: ListQuery
+  /** 条件が変わったとき（最後のページに直したときも）。入力しただけで「検索」を押していないキーワードでは呼ばない */
+  onQueryChange?: (query: ListQuery) => void
 }
+
+const FIRST_QUERY: ListQuery = { status: '', keyword: '', page: 1 }
 
 /**
  * 画面に出しているもの。result は最後に読めた一覧（入力の誤りが来ても消さない）、errors はその欄の下に出す誤り、
@@ -29,14 +36,24 @@ type Shown = {
  * 申込の一覧（US2）。開くたび・絞り込みを変えるたびに API を呼び、最新の状態を出す。
  * 並びは API が返した順（申込日時の新しい順）のままにし、画面では並べ替えない。
  * 【Should】キーワードは「検索」を押したときに使い、状態やキーワードを変えたら1ページ目に戻る（US4）。
- * キーワード・ページの誤り（51文字のキーワードなど）は、予期しないエラーにせず、その欄の下に出す
+ * キーワード・ページの誤り（51文字のキーワードなど）は、予期しないエラーにせず、その欄の下に出す。
+ * 条件は initialQuery で受け取り、変わったら onQueryChange で知らせる（FR-024。一覧に戻ったときに保つため）。
+ * 保っていたページが、件数が減って最後のページを超えていたら、最後のページを読み直す（research.md R16-3）
  */
-export default function ApplicationList({ onSelect }: Props) {
-  const [status, setStatus] = useState<ApplicationStatus | ''>('')
-  const [keywordInput, setKeywordInput] = useState('')
-  const [keyword, setKeyword] = useState('')
-  const [page, setPage] = useState(1)
+export default function ApplicationList({
+  onSelect,
+  initialQuery = FIRST_QUERY,
+  onQueryChange,
+}: Props) {
+  const [query, setQuery] = useState<ListQuery>(initialQuery)
+  const [keywordInput, setKeywordInput] = useState(initialQuery.keyword)
   const [shown, setShown] = useState<Shown | null>(null)
+  const { status, keyword, page } = query
+
+  function changeQuery(next: ListQuery) {
+    setQuery(next)
+    onQueryChange?.(next)
+  }
 
   useEffect(() => {
     // 絞り込みを続けて変えたとき、古い応答で新しい一覧を上書きしない
@@ -46,6 +63,16 @@ export default function ApplicationList({ onSelect }: Props) {
         return
       }
       if (outcome.kind === 'success') {
+        const lastPage = Math.max(outcome.result.totalPages ?? 1, 1)
+        if (
+          outcome.result.items.length === 0 &&
+          outcome.result.totalPages !== undefined &&
+          page > lastPage
+        ) {
+          // 最後のページを読み直す。そのあいだは「該当なし」を出さず、今の表示のままにする
+          changeQuery({ status, keyword, page: lastPage })
+          return
+        }
         setShown({ result: outcome.result, errors: [], failed: false })
       } else if (outcome.kind === 'inputError') {
         // 前の一覧は残し、誤りだけを出す
@@ -75,8 +102,7 @@ export default function ApplicationList({ onSelect }: Props) {
           role="search"
           onSubmit={(event) => {
             event.preventDefault()
-            setKeyword(keywordInput)
-            setPage(1)
+            changeQuery({ status, keyword: keywordInput, page: 1 })
           }}
         >
           <label htmlFor="keywordFilter">キーワード</label>
@@ -97,10 +123,13 @@ export default function ApplicationList({ onSelect }: Props) {
           <select
             id="statusFilter"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as ApplicationStatus | '')
-              setPage(1)
-            }}
+            onChange={(event) =>
+              changeQuery({
+                status: event.target.value as ApplicationStatus | '',
+                keyword,
+                page: 1,
+              })
+            }
             {...errorAttributes('status')}
           >
             <option value="">すべて</option>
@@ -124,7 +153,7 @@ export default function ApplicationList({ onSelect }: Props) {
           result={shown.result}
           pagerAttributes={errorAttributes('page')}
           onSelect={onSelect}
-          onPage={setPage}
+          onPage={(next) => changeQuery({ status, keyword, page: next })}
         />
       )}
       {errorMessage('page')}
