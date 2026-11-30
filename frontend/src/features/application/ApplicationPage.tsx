@@ -11,12 +11,23 @@ type View =
   | { name: 'registered'; applicationNumber: string }
   | { name: 'detail'; applicationNumber: string }
 
+type Props = {
+  /**
+   * 選んでいる「申込管理」タブを押すたびに増える数（FR-023、research.md R16-1）。変わったら、状態とキーワードは保ち、
+   * ページだけ1ページ目に戻して一覧を出す（登録フォームの入力は消える）
+   */
+  backToListSignal?: number
+}
+
 /**
  * 申込管理のタブの中身（research.md R12・R16-4）。一覧 → 詳細、一覧 → 新規登録 → 登録の直後の画面 を useState で切り替える（ルーターは使わない）。
  * 一覧に戻るたびに一覧を作り直し、API から最新の状態を読む
  */
-export default function ApplicationPage() {
+export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   const [view, setView] = useState<View>({ name: 'list' })
+  // 一覧をタブで出し直すとき、一覧を表示中でも作り直して読み直すための数
+  const [listKey, setListKey] = useState(0)
+  const [seenSignal, setSeenSignal] = useState(backToListSignal)
   // 「続けて登録する」で登録フォームを作り直し、入力を空にするための数
   const [formKey, setFormKey] = useState(0)
   // 一覧の条件。一覧に戻るたびに一覧を作り直すが、条件はここで保つ（FR-024、research.md R16-2）
@@ -25,6 +36,13 @@ export default function ApplicationPage() {
     keyword: '',
     page: 1,
   })
+  // タブが押されたことは、描画の中で前の値と比べて知る（useEffect だと、前の画面を一度描いてから切り替わるため。R16-1）
+  if (backToListSignal !== seenSignal) {
+    setSeenSignal(backToListSignal)
+    setView({ name: 'list' })
+    setListQuery((query) => ({ ...query, page: 1 }))
+    setListKey((key) => key + 1)
+  }
   const showList = () => setView({ name: 'list' })
   const showDetail = (applicationNumber: string) =>
     setView({ name: 'detail', applicationNumber })
@@ -79,6 +97,7 @@ export default function ApplicationPage() {
           </button>
         </div>
         <ApplicationList
+          key={listKey}
           onSelect={showDetail}
           initialQuery={listQuery}
           onQueryChange={setListQuery}

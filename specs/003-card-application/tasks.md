@@ -551,7 +551,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for FR-023 タブで一覧に戻る（US2。先に書き、red を確かめる）
 
-- [ ] T096 [US2] タブのテストを `frontend/src/App.test.tsx` に足す（`ApplicationPage` は差し替えず本物を使う。差し替えるのは `{fe}/api.ts` だけ。既存のテストは変えない）。
+- [x] T096 [US2] タブのテストを `frontend/src/App.test.tsx` に足す（`ApplicationPage` は差し替えず本物を使う。差し替えるのは `{fe}/api.ts` だけ。既存のテストは変えない）。
   タブで戻ったときは、状態とキーワードを保ち、ページだけ1ページ目に戻す（R15-1・R16-1。2026-11-30 にユーザーが決定）：
   (1) 一覧から詳細を開き、選んでいる「申込管理」タブを押すと、一覧（「状態」の選択）が出て、タブの `aria-selected` は true のまま、フォーカスはタブにある（spec US2-8）、
   (2) 「新規登録」で6項目のいくつかに入力し、タブを押すと、`window.confirm` を呼ばずに一覧が出る。押した**直後**（`findBy` で待たずに）に「登録する」のボタンがない（前の画面を一度も描かない。R16-1）。もう一度「新規登録」を開くと、6項目が空（US2-9）、
@@ -563,7 +563,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   (7) 状態を「審査中」で絞り込んでから「新規登録」→ 登録し、登録の直後の画面（T092）で選んでいる「申込管理」タブを押すと、「申込を登録しました」が消えて一覧が出て、
   `list` が `('UNDER_REVIEW', { keyword: '', page: 1 })` で**もう一度**呼ばれる（FR-023 の「下層の画面」、R15-1）。
   **完了の条件**：(1)〜(4)・(7) が、今の `App.tsx` で失敗する（red）ことを確かめ、記録した。(5)・(6) は今も通ることを確かめ、記録した
-- [ ] T103 [US2] タブで戻ったとき、保っている条件が画面に出ていることのテストを `frontend/src/App.test.tsx` に足す（spec FR-024・US2-13。2026-11-30 にユーザーが指示。番号は最後の続き）。
+- [x] T103 [US2] タブで戻ったとき、保っている条件が画面に出ていることのテストを `frontend/src/App.test.tsx` に足す（spec FR-024・US2-13。2026-11-30 にユーザーが指示。番号は最後の続き）。
   T102 と同じく、「状態」の欄は `toHaveDisplayValue`、キーワードの欄は `toHaveValue` で確かめる：
   (1) 状態「承認」・キーワード「タロウ」で絞り込んでから「新規登録」→ 登録（`A00000002`）→ 登録の直後の画面で、選んでいる「申込管理」タブを押すと、
   表に `A00000002` のボタンは出ず、「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
@@ -573,10 +573,20 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for FR-023
 
-- [ ] T097 [US2] `frontend/src/App.tsx` に数 `applicationBackToList` を持ち、選んでいる「申込管理」タブが押されたら1増やして、`ApplicationPage` の prop `backToListSignal` で渡す。
+- [x] T097 [US2] `frontend/src/App.tsx` に数 `applicationBackToList` を持ち、選んでいる「申込管理」タブが押されたら1増やして、`ApplicationPage` の prop `backToListSignal` で渡す。
   `{fe}/ApplicationPage.tsx` は、この数が変わったら（描画の中で前の値と比べる。`useEffect` は使わない。R16-1）、表示を一覧にし、覚えた条件の `page` だけを 1 にして、一覧を作り直す
   （状態とキーワードは保つ）。`ApplicationPage` の `key` は変えない。
   **完了の条件**：T096・T103 が green。T102 も green のまま。`App.test.tsx` の既存のテストが、期待値を変えずに green。分割払い・リボ払いのタブを押したときの動きは変わらない（T096 の (6)）
+
+**T096・T103・T097 の記録（2026-11-30）**
+
+- T096・T103：`App.test.tsx` の最後に `describe('選んでいる「申込管理」タブを押したとき')` を足し、T096 の7件と T103 の3件を書いた（既存の10件は変えていない）。
+  実装の前に、T096 の (1)〜(4)・(7) と T103 の (1)〜(3) の8件が red、T096 の (5)・(6) の2件は通ることを確かめた
+- T096 (6) は、最初 `toHaveValue('100000')` と書いたが、利用金額の欄は欄から離れたときに桁区切りに整える（`InstallmentForm` の `onBlur`、今までの動き）ため、
+  `'100,000'` を期待する形に直した。足したばかりのテストの書き方の誤りで、既存のテストの期待値は変えていない
+- T097：`App.tsx` に `applicationBackToList` と `selectTab` を足し、`ApplicationPage` に `backToListSignal` を渡す。`ApplicationPage` は描画の中で前の値（`seenSignal`）と比べ、
+  一覧にして、覚えた条件の `page` を 1 にする。一覧を出しているときにも読み直し、検索していない入力を戻すため、`ApplicationList` に `key={listKey}` を付けて作り直す
+  （`ApplicationPage` の `key` は変えていない）。フロントのテストは 27ファイル・318件すべて green
 
 ### Polish（Phase 11）
 
