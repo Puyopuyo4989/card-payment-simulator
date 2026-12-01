@@ -69,6 +69,13 @@ const PAIRS: [string, string, number, string][] = [
   ],
   ['--color-error', '--color-error-bg', TEXT, '入力エラーの赤字'],
   ['--color-error', '--color-surface', TEXT, '入力エラーの入力欄の枠'],
+  ['--color-error', '--color-surface', TEXT, '登録フォームの必須の印（*）'],
+  [
+    '--color-text-muted',
+    '--color-surface',
+    TEXT,
+    '登録フォームの「* は必須項目です」',
+  ],
   ['--color-border-strong', '--color-surface', NON_TEXT, '入力欄の枠'],
   ['--color-focus', '--color-surface', NON_TEXT, 'フォーカスの輪'],
   ['--color-focus', '--color-bg', NON_TEXT, 'フォーカスの輪（タブの外側）'],

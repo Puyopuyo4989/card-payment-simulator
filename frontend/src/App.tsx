@@ -17,6 +17,15 @@ type TabId = (typeof TABS)[number]['id']
  */
 export default function App() {
   const [selected, setSelected] = useState<TabId>('installment')
+  // 選んでいる「申込管理」タブを押した回数。申込管理に「一覧に戻れ」と知らせる（FR-023、003 の R16-1）
+  const [applicationBackToList, setApplicationBackToList] = useState(0)
+
+  function selectTab(id: TabId) {
+    if (id === 'application' && selected === 'application') {
+      setApplicationBackToList((count) => count + 1)
+    }
+    setSelected(id)
+  }
 
   return (
     <>
@@ -37,7 +46,7 @@ export default function App() {
               aria-selected={tab.id === selected}
               aria-controls={`${tab.id}-panel`}
               className={tab.id === selected ? 'tab-selected' : undefined}
-              onClick={() => setSelected(tab.id)}
+              onClick={() => selectTab(tab.id)}
             >
               {tab.label}
             </button>
@@ -51,7 +60,9 @@ export default function App() {
         >
           {selected === 'installment' && <InstallmentPage />}
           {selected === 'revolving' && <RevolvingPage />}
-          {selected === 'application' && <ApplicationPage />}
+          {selected === 'application' && (
+            <ApplicationPage backToListSignal={applicationBackToList} />
+          )}
         </div>
       </main>
     </>

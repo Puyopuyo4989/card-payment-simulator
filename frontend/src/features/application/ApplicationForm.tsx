@@ -85,11 +85,19 @@ export default function ApplicationForm({ onRegistered }: Props) {
       <p className="notice">
         ダミーの情報だけを入力してください。本物の氏名・電話番号などは入力しないでください
       </p>
+      <p className="required-note">* は必須項目です</p>
       {FIELDS.map((field) => (
         <div className="form-field" key={field.name}>
-          <label htmlFor={field.name}>{field.label}</label>
+          {/* 「*」は読み上げず、ラベルの外に置く。「必須」は aria-required だけで伝える（名前に入れると2回読まれる。research.md R16-5） */}
+          <span className="field-label">
+            <label htmlFor={field.name}>{field.label}</label>
+            <span className="required-mark" aria-hidden="true">
+              *
+            </span>
+          </span>
           <input
             id={field.name}
+            aria-required="true"
             type={field.type ?? 'text'}
             inputMode={field.inputMode}
             placeholder={field.placeholder}

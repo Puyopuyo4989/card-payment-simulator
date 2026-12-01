@@ -22,6 +22,7 @@ description: "カードの申込管理のタスク一覧"
 | **B. 画面**（Day7 午後） | Phase 5〜8 | タブとフロントの部品 → US1〜US3 の画面 |
 | **C. Should**（Must がすべて終わってから） | Phase 9 | US4 キーワード検索とページ分け。**遅れたら、このフェーズごと外す** |
 | 仕上げ | Phase 10 | 確認と PR |
+| **D. ペアレビューの指摘**（2026-11-30。ブランチ `feature/review-feedback`） | Phase 11 | FR-023〜FR-026。画面だけを直す（API・DB は変えない） |
 
 A が終われば、API だけで受け入れシナリオを確かめられる（`docs/sprint-plan.md`「遅れたときに削る順番」の2：画面を簡単にしても API は残る）。
 
@@ -355,11 +356,27 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 1：`{fe}/api.ts` の `CONFLICT_TITLE` の上に、古い JSDoc（「409 の本文に detail がないときに出す文」）が、新しい `//` のコメントと重なって残っている。JSDoc の方を消す
 - Minor 2：`\` を探すテスト（`CardApplicationSearchRepositoryTest`）が、エスケープしなくても通る（パターン `%\%` は「`%` で終わる文字列」になり、データにも当たらないので空のまま通る）。`\` を含む申込を入れ、それだけが見つかる形にする
 - Minor 3：キーワードの50文字をコードポイントで数えることのテスト（`"𠮷".repeat(50)` が 200 になる）がない（research.md R9）
-- Minor 4：ほかの人の操作で件数が減ったあと、古い画面で「次へ」を押すと、最後のページより後を読んで「該当する申込はありません」が出て、ページの切り替えも消える。`items` が空でも `totalItems > 0` なら「前へ」を出すか、最後のページを読み直す
+- Minor 4【2026-11-30：Phase 11 の T095 で直した（research.md R16-3。T093 の (6) で確かめている）】：ほかの人の操作で件数が減ったあと、古い画面で「次へ」を押すと、最後のページより後を読んで「該当する申込はありません」が出て、ページの切り替えも消える。`items` が空でも `totalItems > 0` なら「前へ」を出すか、最後のページを読み直す
 - Minor 5：審査の結果のラジオボタン自身に `aria-invalid` がない（`aria-describedby` は fieldset にだけ付けている）。スクリーンリーダーによっては、ラジオボタンに移ったときに誤りが読まれない
 - Minor 6：送信中もラジオボタンと担当者名を変えられる（ボタンだけ押せなくしている）。fieldset などに `disabled={submitting}` を付ける
 - Minor 7：`CardApplicationService.list`・`CardApplicationRepository.findAll` が本番のコードから呼ばれなくなった。Should を外すときに戻す先として残しているので、その意図を JavaDoc に書く
 - Minor 8：件数（`count(*)`）と一覧を別の `SELECT` で読んでいるので、間に登録が入ると `totalItems` と `items` が1件ずれることがある（100件規模では実害はほぼない）。必要なら `count(*) OVER()` で1回にまとめる
+- Minor 9【2026-11-30 に足した。T100 の画面の確認で気づいた】：一覧の読み込みに失敗したとき、キーワードの欄・「検索」のボタン・「状態」の選択が残ることを確かめるテストがない。
+  今のテスト（`ApplicationList.test.tsx` の「一覧を読み込めなかったときはメッセージを出す」）は、メッセージが出ることだけを確かめている。
+  コードでは、main でもこのブランチでも、この3つは失敗したときも描く（`713b4a1` から変わっていない）。
+  画面の確認で3つが消えて見えたのは、古いタブに残っていた前の版だったとユーザーが判断した（今日の変更の不具合ではない）。
+  `list` が `unexpectedError` を返したとき、`getByRole('textbox', { name: 'キーワード' })`・`getByRole('button', { name: '検索' })`・`getByRole('combobox', { name: '状態' })` があることを確かめるテストを足す
+- Minor 10【2026-12-01、`feature/review-feedback` の pre-pr-check のコードレビューの Minor 1。今回はコードを変えない（ユーザーが決定）】：
+  `{fe}/ApplicationList.tsx` の effect（`list` を呼ぶもの）の中で、最後のページに直すときに `changeQuery` → `onQueryChange` を呼んでいるが、依存の配列は `[status, keyword, page]` だけ。
+  今は `onQueryChange` に変わらない関数（`ApplicationPage` の `setListQuery`）を渡しているので実害はないが、親がその場で作る関数を渡すと古い関数が呼ばれうる。
+  「`onQueryChange` は変わらない関数を渡す」とコメントに書くか、ref に入れて呼ぶ
+- Minor 11【2026-12-01、同じレビューの Minor 2。今回はコードを変えない】：登録の直後の画面（`RegistrationComplete`）で「続けて登録する」「一覧に戻る」を押すと、
+  押したボタンが画面から消えて、フォーカスが body に落ちる（キーボード・読み上げの利用者が位置を見失う）。詳細の「一覧に戻る」など、今までの戻り方も同じで、このブランチで新しく生じたものではない。
+  移った先の見出しや最初の入力欄にフォーカスを移すかを検討する
+- Minor 12【2026-12-01、同じレビューの Minor 4。今回はコードを変えない】：アプリは `main.tsx` で `StrictMode` を使うが、テストは `StrictMode` なしで描いている。
+  FR-023 の描画の中の setState（`ApplicationPage` の `backToListSignal`）と、effect が2回動くことを前提にした作りなので、`App.test.tsx` の FR-023 のテストのどれか1つを `<StrictMode>` で包んで確かめる
+- 2026-12-01 に T072 から移した（ユーザーが決定）：quickstart の 2（Flyway の V2 の適用）・4（curl で API）と、SC-006（100件で一覧が1秒以内）を行う。
+  2026-11-25 から未実施。2026-11-30〜12-01 は、ペアレビューの指摘（FR-023〜FR-026）の取り込みを優先したため、次のスプリントで行う
 - C1（`/speckit-analyze`）：テストに、R11 で決めた架空の値以外の値がある（漢字の「テスト タロウ」「テスト%太郎」など）。どれも明らかに架空なので原則IV の違反ではないが、T061 の指示と R11 の決まりがもともと食い違っている。どちらに合わせるかを決める
 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
@@ -400,8 +417,235 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
     - **quickstart の 2（Flyway の V2）・4（curl で API）と、SC-006（100件で一覧が1秒以内）は未実施。**
     - SC-001（2分以内に登録）・SC-002（10秒以内に詳細を確かめる）は、目視の中で確かめたかどうかの記録がない。
     - 7 は Should を作っていないので行っていない。
+  - 2026-12-01：今の事実に合わせて、済んだことと残ったことを分けた（ユーザーの指示）。**まだ完了ではない**（残ったものがあるため、印は付けない）。
+    - 済んだこと：
+      - 1（verify）：T071 のとおり。
+      - 3（jar の起動）：画面の目視のために行った。
+      - 5（画面）の #1〜#14：ユーザーが 2026-11-25 に目視した。#14（表の横スクロール）は、T079 で直したあと、2026-11-25 にユーザーが画面で確かめたので済みとする（Phase 9 の「画面の確認」の記録）
+    - 次のスプリントで行う（「次のスプリントで検討」に移した）：quickstart の 2（Flyway の V2）・4（curl で API）と、SC-006（100件で一覧が1秒以内）。
+      理由：2026-11-30〜12-01 は、ペアレビューの指摘（FR-023〜FR-026）の取り込みを優先したため
+    - 2026-11-25 の記録のまま、扱いをまだ決めていないもの：SC-001（2分以内に登録）・SC-002（10秒以内に詳細を確かめる）を目視の中で確かめたかどうかの記録がない。
+      7（Should のキーワード検索とページ分け）は、Should を作ったあと（PR #36）に行った記録が、このタスクの下にない
 - [ ] T073 PR を出す前に、スキル②（pre-pr-check）を使い、結果の一覧を PR の説明文に貼る（CLAUDE.md）。AI の出力を人が確かめた結果は、人が `docs/ai-review-log.md` に記録する
+  - 2026-12-01：今の事実に合わせて、済んだことと残ったことを分けた（ユーザーの指示）。**まだ完了ではない**（印は付けない）。
+    - 済んだこと：スキル②を使い、結果の一覧を PR の説明文に貼った。Must は PR #35（2026-11-25 マージ。直したあとの2回目の結果も貼った）、
+      Should は PR #36（2026-11-25 マージ）。`docs/ai-review-log.md` には、2026-11-25 の行（#86〜#102）が人の手で記録されている
+    - 残ったこと：`docs/ai-review-log.md` の記録が、PR #35・#36 の pre-pr-check の AI の出力を確かめた結果をすべて含んでいるかを、人が確かめる（記録は人が書くので、AI は判定しない）
 - [ ] T074 main に入ったあと、EC2 で quickstart.md 6 を確かめる（Flyway の V2 の適用、日本時間の表示、ログに個人情報がないこと。sprint-plan の Day7 のゴール）→ **判断③**
+
+---
+
+# D. ペアレビューの指摘（2026-11-30）
+
+## Phase 11: 画面の行き来・登録のあと・必須の印（FR-023〜FR-026）
+
+**Purpose**: 2026-11-30 のペアレビューで受けた指摘4つを直す。設計は plan.md「2026-11-30 の追加」と research.md R15・R16。
+**変えるのは `frontend/src` だけ。** API・DB・contracts・data-model.md・バックエンドのテストは変えない。
+
+**Independent Test**: quickstart.md 8 の #1〜#13（#8-1・#8-2 を含む）。
+
+**このフェーズで守ること**（「全タスクで守ること」に加えて）
+
+- 各タスクの「**完了の条件**」をすべて満たしたら、チェックを付ける。テストのタスクは、**実装の前に red（失敗）を確かめた**ことを、タスクの下に記録する
+- 既存のテストの期待値を変えるのは、下の表のものだけ。変えるときは、確かめる中身を弱めない（比べる値を減らす・あいまいな比べ方にする、をしない）。
+  表にないテストの期待値を変える必要が出たら、変えずに作業を止めて、人に報告する
+- 色は `styles/tokens.css` の既存の変数だけを使い、`tokens.css` は変えない
+- 「申込管理」タブの中のどの戻り方（タブ・「一覧に戻る」）でも、状態の絞り込みとキーワードを保つ。ページ番号は「一覧に戻る」では保ち、タブでは1ページ目に戻す
+  （R15-1・R15-2。2026-11-30 にユーザーが決定）。保って戻ったときは、「状態」の選ぶ欄とキーワードの入力欄に保っている条件が出ていることをテストで確かめる（T102・T103）
+- FR-026 のテストは、見た目の「*」ではなく、名前（`getByRole('textbox', { name: '氏名（漢字）' })`。「*」も「必須」も入らない）と、
+  必須になっていること（`toBeRequired()`）で確かめる。「*」は `aria-hidden="true"` で `<label>` の外に置くので、既存のテストの期待値は変えない（research.md R16-5。2026-11-30 にユーザーが指示）
+
+**既存のテストで期待値を変えるもの（要件が変わったため）**
+
+| テスト | 変える前 | 変えた後 | 理由 | タスク |
+|---|---|---|---|---|
+| `{fe}/ApplicationPage.test.tsx`「登録が成功すると、その申込の詳細が出る」 | 登録のあと詳細（見出し「申込番号 A00000001」）が開き、`getDetail('A00000001')` を呼ぶ | 登録のあと「申込を登録しました」と3つのボタンが出て、詳細は開かず、`getDetail` を呼ばない。今まで確かめていた「`getDetail` を登録が返した申込番号で呼ぶ」ことは、「申込詳細を見る」を押したときのテストに移して残す | FR-025（登録に成功したら詳細を開く、から、3つから選ぶ、に要件が変わった） | T091 |
+
+### Tests for FR-026 必須の印（US1。先に書き、red を確かめる）
+
+- [x] T087 [US1] 必須の印のテストを `{fe}/ApplicationForm.test.tsx` に足す。既存のテストは変えない（ラベルの文字が変わらないため。research.md R16-5）。
+  見た目の「*」（文字の色・位置）では確かめない。足すテスト：
+  (1) 名前と必須：文字の5項目が `getByRole('textbox', { name })` で、名前「氏名（漢字）」「氏名（カナ）」「年収（万円）」「勤務先名」「電話番号」のとおりに（一字一句で）見つかり、どれも `toBeRequired()`。
+  生年月日は `getByLabelText(/^生年月日/)` で見つけ、`toHaveAccessibleName('生年月日')` と `toBeRequired()`（名前に「*」も「必須」も入らない＝「必須」が2回読まれない）、
+  (2) 6項目の入力欄に `required` 属性はない（`not.toHaveAttribute('required')`。R16-5：ブラウザの未入力のチェックで FR-003 の表示を止めないため。`toBeRequired()` は `aria-required` で満たす）、
+  (3) 6項目それぞれに、`aria-hidden="true"` の「*」が1つあり、その「*」は `<label>` の中にない（`closest('label')` が null）。`<label>` の文字は項目名だけ（`toHaveTextContent` を一字一句で）、
+  (4) 「* は必須項目です」の文があり、文書の順で、ダミーの注意書きより後、最初の入力欄より前にある（`compareDocumentPosition`）、
+  (5) 6項目を空のまま「登録する」を押すと、`register` が空の文字列6つで呼ばれる（ブラウザに止められない）。
+  **完了の条件**：(1)・(3)・(4) が、今の `ApplicationForm.tsx` で失敗する（red。必須になっていない・「*」がない・説明の文がない）ことを確かめ、記録した。
+  (2)・(5) は今も通ることを確かめ、記録した（守るためのテスト）。既存のテストに変更がない（`git diff` で、`ApplicationForm.test.tsx` の変更が足した行だけ）。テストの値は R11 の架空の値だけ
+- [x] T088 [P] [US1] `frontend/src/styles/contrast.test.ts` の `PAIRS` に2行を足す：`['--color-error', '--color-surface', TEXT, '登録フォームの必須の印（*）']`・`['--color-text-muted', '--color-surface', TEXT, '登録フォームの「* は必須項目です」']`。
+  色の組み合わせはすでに確かめている組と同じなので、書いた時点で通る。
+  **完了の条件**：2行を足して `contrast.test.ts` が通る。`styles/tokens.css` に変更がない（`git diff main -- frontend/src/styles/tokens.css` が空）
+
+### Implementation for FR-026
+
+- [x] T089 [US1] `{fe}/ApplicationForm.tsx` の6項目を `<span className="field-label"><label htmlFor>…</label><span className="required-mark" aria-hidden="true">*</span></span>` の形にし、入力欄に `aria-required="true"` を付け、ダミーの注意書き（`.notice`）のすぐ下に `<p className="required-note">* は必須項目です</p>` を出す。
+  `frontend/src/index.css` に `.form-field > .field-label`（`grid-column: 1`・`font-weight: bold`。狭い画面の `@media` の中にも足す）・`.required-mark`（`color: var(--color-error)`、ラベルとのすき間 `var(--space-1)`）・`.required-note`（`color: var(--color-text-muted)`、`font-size: var(--font-size-sm)`）を足す。`.form-field > label` の決まりは変えない（research.md R16-5）。
+  **完了の条件**：T087・T088 が green。`ApplicationForm.test.tsx`・`ApplicationPage.test.tsx` の既存のテストが、期待値を変えずに green。分割払い・リボ払いのフォームのテストも green のまま。`required` 属性を使っていない（`grep -n 'required[ =}]' {fe}/ApplicationForm.tsx` が `aria-required` の行だけ）。新しい色の変数がない
+
+**T087〜T089 の記録（2026-11-30）**
+
+- T087：5つのテストを足した。実装の前に、(1)「6項目とも必須で、名前には「*」も「必須」も入らない」（`toBeRequired` が偽）・(3)「「*」は読み上げず、ラベルの外にある」（`aria-hidden` の「*」がない）・
+  (4)「「* は必須項目です」を…」（文がない）の3件が red になることを確かめた。(2)「required 属性は付けない」・(5)「空のまま登録しても…空の文字列で送る」は、守るためのテストとして今も通ることを確かめた。
+  既存のテストは1行も変えていない（`git diff` で消した行が0行）
+- T088：`PAIRS` に2行を足し、書いた時点で通った（すでに確かめていた組と同じ色のため）。`tokens.css` に変更はない
+- T089：実装したあと、フロントのテストは 25ファイル・286件すべて green。`ApplicationForm.test.tsx`・`ApplicationPage.test.tsx` の既存のテストは、期待値を変えずに通った。
+  `required` 属性は使っていない（`grep` で出たのは `aria-required` の行と、そのことを書いたコメントの行だけ）
+- 作業の記録：T087 を書いた直後、PostToolUse の hook の vitest が、テストの失敗ではなくワーカーの起動の失敗（`Worker exited unexpectedly`）で止まった。
+  同じときに、私が手で別の vitest（`npx vitest`。ローカルではなく npx が取ってきたもので、jsdom がなく失敗した）を動かしていた。
+  hook と同じコマンドを動かし直すと落ちずに、想定どおりの red 3件になった。2つの vitest が重なったことが原因とみられる（確定ではない）。以後、vitest は `npx --no-install` か `npm test` で動かす
+- 見た目（「*」の色・すき間・360px）は、画面での確認（T100）で人が確かめる
+
+### Tests for FR-025 登録の直後の画面（US1。先に書き、red を確かめる）
+
+- [x] T090 [P] [US1] 登録の直後の画面のテストを `{fe}/RegistrationComplete.test.tsx` に書く（`api.ts` は `vi.mock`）。props は `applicationNumber`・`onRegisterAnother`・`onShowDetail`・`onBackToList`：
+  (1) `role="status"` の「申込を登録しました」があり、表示した直後にそこにフォーカスがある（`toHaveFocus`）、`tabIndex` が `-1`、
+  (2) 「申込番号 A00000001」が出る、
+  (3) 「続けて登録する」「申込詳細を見る」「一覧に戻る」の3つのボタンがあり、押すとそれぞれ `onRegisterAnother`・`onShowDetail('A00000001')`・`onBackToList` を1回だけ呼ぶ、
+  (4) 「審査中にする」「決定する」のボタン、「担当者名」の入力欄がない。`register`・`getDetail`・`changeStatus` を呼ばない。
+  **完了の条件**：`RegistrationComplete.tsx` がないので失敗する（red）ことを確かめ、記録した
+- [x] T091 [US1] 登録のあとの切り替えのテストを `{fe}/ApplicationPage.test.tsx` で直し・足す。上の表のとおり「登録が成功すると、その申込の詳細が出る」を「登録が成功すると「申込を登録しました」と3つのボタンを出し、詳細は開かない」に直す：
+  `role="status"` の「申込を登録しました」と3つのボタンが出る、見出し「申込番号 A00000001」・「審査中にする」・「登録する」が出ない、`getDetail` を呼ばない。足すテスト：
+  (1) 「申込詳細を見る」を押すと、見出し「申込番号 A00000001」の詳細が出て、`getDetail('A00000001')` を呼ぶ（直す前のテストが確かめていたことを、ここで確かめる）、
+  (2) 6項目に入力して登録したあと「続けて登録する」を押すと、登録フォームが出て、6項目の値がすべて空、
+  (3) 「一覧に戻る」を押すと一覧が出て、`list` をもう一度呼ぶ（最新の一覧を読む）。
+  **完了の条件**：直したテストと (1)〜(3) が、今の `ApplicationPage.tsx` で失敗する（red）ことを確かめ、記録した
+
+### Implementation for FR-025
+
+- [x] T092 [US1] `{fe}/RegistrationComplete.tsx` を作り（research.md R16-4：`.notice` の `role="status"`・`tabIndex={-1}` で表示したときにフォーカス、申込番号、`.form-actions` に3つの `.button-secondary`）、
+  `{fe}/ApplicationPage.tsx` の表示に `{ name: 'registered'; applicationNumber }` を足して、登録の成功でこの表示にする。「続けて登録する」は登録フォームを作り直して出す。
+  `ApplicationForm` の `onRegistered` の形は変えない。
+  **完了の条件**：T090・T091 が green。`ApplicationForm.test.tsx` の (9)「成功したら申込番号を伝える」が、期待値を変えずに green。`ApplicationDetail.test.tsx`・`StatusChangeForm.test.tsx` に変更がない
+
+**T090〜T092 の記録（2026-11-30）**
+
+- T090：`RegistrationComplete.test.tsx` に6つのテストを書き、`RegistrationComplete.tsx` がないので red（import の失敗）になることを確かめた
+- T091：上の表のとおり、もとのテストを「登録が成功すると「申込を登録しました」と3つのボタンを出し、詳細は開かない」に直し（理由のコメントをテストの上に書いた）、3つのテストを足した。
+  実装の前に4つとも red になることを確かめた。
+  - 最初に書いた「一覧に戻る」のテストは、今の実装でも詳細の「一覧に戻る」を押せてしまい、正しくない理由で通っていた。
+    「申込を登録しました」が出るのを待ち、そのとき「一覧に戻る」がちょうど1つであること・`getDetail` を呼ばないことを確かめる形に強めて、red にした
+  - もとのテストが確かめていた「登録が返した申込番号で詳細を読む（`getDetail('A00000001')`）」は、「「申込詳細を見る」を押すと…」のテストに移して残した（弱めていない）
+- T092：`RegistrationComplete.tsx` を作り、`ApplicationPage.tsx` に `registered` の表示を足した。「続けて登録する」は、`ApplicationForm` の `key` を変えて作り直す（6項目が空になる）。
+  フロントのテストは 26ファイル・295件すべて green。`ApplicationForm.test.tsx` の (9) は期待値を変えずに green。`ApplicationDetail.test.tsx`・`StatusChangeForm.test.tsx` に変更はない
+- 作業の記録：T092 の Edit のさなか（06:56〜06:58）に、私が動かしていない `./mvnw verify` が動いていた（npm のログ：06:56 ごろ `npm ci` で `node_modules` を作り直し、
+  06:56:38 `npm run build`・06:56:41 `npm test`・06:57:40 `format:check`・06:57:42 `coverage`）。そのあいだ PostToolUse の hook は、`node_modules/vite/module-runner`・`prettier` が見つからない、で失敗した。
+  何が動かしたかは分からない（Stop の hook は同期で動くもので、このときは動いていない）。終わってから、フロントのテストと `format:check` を動かし直して通ることを確かめた
+
+### Tests for FR-024 一覧の条件を保つ（US2。先に書き、red を確かめる）
+
+- [x] T093 [P] [US2] 一覧の条件を受け取る・知らせる・最後のページに直すテストを、新しいファイル `{fe}/ApplicationListQuery.test.tsx` に書く（既存の `ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx` は変えない。`api.ts` は `vi.mock`）：
+  (1) `initialQuery={{ status: 'APPLIED', keyword: 'タロウ', page: 2 }}` で表示すると、最初の `list` が `('APPLIED', { keyword: 'タロウ', page: 2 })` で呼ばれ、「状態」の選択が「申込」、キーワードの入力欄が「タロウ」、
+  (2) 状態を変える・「検索」を押す・「次へ」を押すたびに、`onQueryChange` が新しい条件（状態とキーワードを変えたときは `page: 1`）で呼ばれる。キーワードを入力しただけ（検索を押す前）では呼ばれない、
+  (3) `page: 2` で読み、`items` が空・`totalPages` 1 が返ると、`list` を `page: 1` で読み直し、その行を出す。読み直しの応答を待たせたあいだに「該当する申込はありません」が出ない。`onQueryChange` が `page: 1` で呼ばれる、
+  (4) `page: 2` で読み、`items` が空・`totalPages` 0 が返ると、`page: 1` で読み直し、「該当する申込はありません」を出す。そのあと `list` をそれ以上呼ばない（くり返さない）、
+  (5) `items` が空で `totalPages` がない応答（Should を外したときの形）では、読み直さない、
+  (6) 1ページ目（`totalPages` 2）を出したあと、「次へ」で読んだ2ページ目が `items` 空・`totalPages` 1 だと、1ページ目を読み直して行を出し、「該当する申込はありません」にならない
+  （「次のスプリントで検討」の Minor 4。research.md R16-3）。
+  **完了の条件**：(1)〜(4)・(6) が、今の `ApplicationList.tsx` で失敗する（red）ことを確かめ、記録した。(5) は今も通ることを確かめた。テストの値は R11 の架空の値だけ
+- [x] T094 [US2] 一覧に戻ったときに条件を保つテストを `{fe}/ApplicationPage.test.tsx` に足す（spec US2-10・US2-11・US2-14）：
+  (1) 状態を「審査中」にし、キーワード「タロウ」で検索し、「次へ」で2ページ目にしてから1件の詳細を開き、「一覧に戻る」を押すと、`list` が `('UNDER_REVIEW', { keyword: 'タロウ', page: 2 })` で**もう一度**呼ばれ（最新を読む）、
+  ページの切り替えに「2 / 2 ページ」が出る（欄に出る条件の表示は T102 で確かめるので、ここでは確かめない。2026-11-30、analyze の D2 から分けた）、
+  (2) 状態を絞り込んでから「新規登録」→ 登録フォームの上の「一覧に戻る」で、同じ条件の一覧（R15-2）、
+  (3) 状態を絞り込んでから「新規登録」→ 登録 →「一覧に戻る」（T092 の画面）で、同じ条件の一覧（R15-2）。
+  **完了の条件**：(1)〜(3) が、今の `ApplicationPage.tsx` で失敗する（red）ことを確かめ、記録した
+- [x] T102 [US2] 条件を保って「一覧に戻る」で戻ったとき、保っている条件が画面に出ていることのテストを `{fe}/ApplicationPage.test.tsx` に足す
+  （spec FR-024・US2-14。登録したばかりの申込が絞り込みで見えないとき、担当者が理由に気づけるように。2026-11-30 にユーザーが指示。番号は最後の続き）。
+  「状態」の選ぶ欄は、値ではなく画面に出る文字で `toHaveDisplayValue('承認')` のように、キーワードの入力欄は `toHaveValue('タロウ')` で確かめる：
+  (1) 状態「承認」・キーワード「タロウ」で絞り込んでから「新規登録」→ 登録（`register` は `A00000002` を返す）→ 登録の直後の画面の「一覧に戻る」を押すと、
+  `list` が `('APPROVED', { keyword: 'タロウ', page: 1 })` で呼ばれ、その応答（`A00000002` を含まない承認の1件）の表が出る。`A00000002` のボタンは出ない。
+  「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
+  (2) (1) と同じ条件で「新規登録」→ 登録フォームの上の「一覧に戻る」で、「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
+  (3) (1) と同じ条件で1件の詳細を開き →「一覧に戻る」で、「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
+  (4) キーワードの欄に「ハナコ」と入力して「検索」を押さずに詳細を開き、「一覧に戻る」を押すと、キーワードの欄は最後に検索した「タロウ」（R16-2。表の中身と欄の表示が合う）。
+  **完了の条件**：(1)〜(4) が、今の `ApplicationPage.tsx` で失敗する（red。戻ると「すべて」・空のキーワードになる）ことを確かめ、記録した。テストの値は R11 の架空の値だけ
+
+### Implementation for FR-024
+
+- [x] T095 [US2] `{fe}/ApplicationList.tsx` に、省略できる prop `initialQuery`・`onQueryChange` と、最後のページに直す処理を足す（research.md R16-2・R16-3。条件の型 `ListQuery` は `{fe}/types.ts`）。
+  `{fe}/ApplicationPage.tsx` で条件を覚え、一覧を出すときに `initialQuery` として渡す。キーワードの入力欄には、最後に検索したキーワードを入れる。
+  **完了の条件**：T093・T094・T102 が green。`ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx` に変更がなく（`git diff main` で確かめる）green。API の呼び方（`list(status, { keyword, page })`）と `{fe}/api.ts`・バックエンドに変更がない。
+  T093 の (6) が green になったので、「次のスプリントで検討」の Minor 4 に「T095 で直した」と記録した
+
+**T093〜T095・T102 の記録（2026-11-30）**
+
+- T093：`ApplicationListQuery.test.tsx` に6つのテストを書いた。実装の前に (1)〜(4)・(6) の5件が red（`initialQuery` を使わず、最後のページに直さない）になり、
+  (5)（ページの数がない応答では読み直さない）は今も通ることを確かめた
+- T094・T102：`ApplicationPage.test.tsx` に、T094 の3件と T102 の4件を足した。実装の前に7件とも red になることを確かめた（戻ると「すべて」・空のキーワード・1ページ目になる）。
+  T102 (1) は、状態「承認」・キーワード「タロウ」で登録し、一覧に `A00000002` が出ないこと、欄に「承認」「タロウ」が出ていることを確かめる
+- T095：`ApplicationList.tsx` の条件を1つの `ListQuery`（`types.ts`）にまとめ、`initialQuery`・`onQueryChange` を足した。
+  `items` が空で、ページの数があり、`page > max(totalPages, 1)` のときは、最後のページを読み直す（そのあいだは表示を変えない）。`ApplicationPage.tsx` で条件を覚える。
+  フロントのテストは 27ファイル・308件すべて green。`ApplicationList.test.tsx`・`ApplicationListSearch.test.tsx`・`api.ts`・バックエンドに変更はない
+- 「次のスプリントで検討」の Minor 4 に、T095 で直したことを書いた
+
+### Tests for FR-023 タブで一覧に戻る（US2。先に書き、red を確かめる）
+
+- [x] T096 [US2] タブのテストを `frontend/src/App.test.tsx` に足す（`ApplicationPage` は差し替えず本物を使う。差し替えるのは `{fe}/api.ts` だけ。既存のテストは変えない）。
+  タブで戻ったときは、状態とキーワードを保ち、ページだけ1ページ目に戻す（R15-1・R16-1。2026-11-30 にユーザーが決定）：
+  (1) 一覧から詳細を開き、選んでいる「申込管理」タブを押すと、一覧（「状態」の選択）が出て、タブの `aria-selected` は true のまま、フォーカスはタブにある（spec US2-8）、
+  (2) 「新規登録」で6項目のいくつかに入力し、タブを押すと、`window.confirm` を呼ばずに一覧が出る。押した**直後**（`findBy` で待たずに）に「登録する」のボタンがない（前の画面を一度も描かない。R16-1）。もう一度「新規登録」を開くと、6項目が空（US2-9）、
+  (3) 状態を「審査中」・キーワード「タロウ」で絞り込み、「次へ」で2ページ目にしてから詳細を開き、タブを押すと、`list` が `('UNDER_REVIEW', { keyword: 'タロウ', page: 1 })` で**もう一度**呼ばれ、
+  1ページ目が出る（US2-13）。続けて1件の詳細を開いて「一覧に戻る」を押すと、`page: 1` で呼ばれる（覚えている条件のページも1に戻っている。R16-1）、
+  (4) 一覧の2ページ目を出しているときにタブを押すと、`list` を同じ状態・キーワードの `page: 1` でもう一度呼ぶ。キーワードの入力欄に入力して検索していない文字は、最後に検索したキーワードに戻る（R16-1）、
+  (5) 状態を絞り込んでから「分割払い」のタブに切り替え、「申込管理」に戻ると、「状態」が「すべて」（今までと同じ。US2-15）、
+  (6) 「分割払い」のタブで入力してから、選んでいる「分割払い」のタブをもう一度押しても、入力が残る（ほかのタブの動きを変えていないことを守る）、
+  (7) 状態を「審査中」で絞り込んでから「新規登録」→ 登録し、登録の直後の画面（T092）で選んでいる「申込管理」タブを押すと、「申込を登録しました」が消えて一覧が出て、
+  `list` が `('UNDER_REVIEW', { keyword: '', page: 1 })` で**もう一度**呼ばれる（FR-023 の「下層の画面」、R15-1）。
+  **完了の条件**：(1)〜(4)・(7) が、今の `App.tsx` で失敗する（red）ことを確かめ、記録した。(5)・(6) は今も通ることを確かめ、記録した
+- [x] T103 [US2] タブで戻ったとき、保っている条件が画面に出ていることのテストを `frontend/src/App.test.tsx` に足す（spec FR-024・US2-13。2026-11-30 にユーザーが指示。番号は最後の続き）。
+  T102 と同じく、「状態」の欄は `toHaveDisplayValue`、キーワードの欄は `toHaveValue` で確かめる：
+  (1) 状態「承認」・キーワード「タロウ」で絞り込んでから「新規登録」→ 登録（`A00000002`）→ 登録の直後の画面で、選んでいる「申込管理」タブを押すと、
+  表に `A00000002` のボタンは出ず、「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
+  (2) 同じ条件で詳細を開いてタブを押したとき、登録フォームを開いてタブを押したときも、「状態」の欄に「承認」、キーワードの欄に「タロウ」が出ている、
+  (3) 1ページ目に戻ったことが画面で分かる（ページの切り替えに「1 / 2 ページ」が出る）。
+  **完了の条件**：(1)〜(3) が、今の `App.tsx` で失敗する（red）ことを確かめ、記録した。テストの値は R11 の架空の値だけ
+
+### Implementation for FR-023
+
+- [x] T097 [US2] `frontend/src/App.tsx` に数 `applicationBackToList` を持ち、選んでいる「申込管理」タブが押されたら1増やして、`ApplicationPage` の prop `backToListSignal` で渡す。
+  `{fe}/ApplicationPage.tsx` は、この数が変わったら（描画の中で前の値と比べる。`useEffect` は使わない。R16-1）、表示を一覧にし、覚えた条件の `page` だけを 1 にして、一覧を作り直す
+  （状態とキーワードは保つ）。`ApplicationPage` の `key` は変えない。
+  **完了の条件**：T096・T103 が green。T102 も green のまま。`App.test.tsx` の既存のテストが、期待値を変えずに green。分割払い・リボ払いのタブを押したときの動きは変わらない（T096 の (6)）
+
+**T096・T103・T097 の記録（2026-11-30）**
+
+- T096・T103：`App.test.tsx` の最後に `describe('選んでいる「申込管理」タブを押したとき')` を足し、T096 の7件と T103 の3件を書いた（既存の10件は変えていない）。
+  実装の前に、T096 の (1)〜(4)・(7) と T103 の (1)〜(3) の8件が red、T096 の (5)・(6) の2件は通ることを確かめた
+- T096 (6) は、最初 `toHaveValue('100000')` と書いたが、利用金額の欄は欄から離れたときに桁区切りに整える（`InstallmentForm` の `onBlur`、今までの動き）ため、
+  `'100,000'` を期待する形に直した。足したばかりのテストの書き方の誤りで、既存のテストの期待値は変えていない
+- T097：`App.tsx` に `applicationBackToList` と `selectTab` を足し、`ApplicationPage` に `backToListSignal` を渡す。`ApplicationPage` は描画の中で前の値（`seenSignal`）と比べ、
+  一覧にして、覚えた条件の `page` を 1 にする。一覧を出しているときにも読み直し、検索していない入力を戻すため、`ApplicationList` に `key={listKey}` を付けて作り直す
+  （`ApplicationPage` の `key` は変えていない）。フロントのテストは 27ファイル・318件すべて green
+
+### Polish（Phase 11）
+
+- [x] T098 起動しているアプリ（`spring-boot:run`・`npm run dev`）を止めてから `./mvnw verify` を行う。
+  **完了の条件**：BUILD SUCCESS。テストの失敗が0件。フロントの行・分岐カバレッジが90%以上（2026-11-25 は100%。下がったときは、どの行かを記録する）。新しい除外がない。Spotless・Prettier が通る。結果（件数・カバレッジ）をこのタスクの下に記録した。
+  テスト用の JVM が途中で止まったときは、`clean` の前に CLAUDE.md の手順で証拠を残し、人に報告する（このタスクは完了にしない）
+
+  **記録（2026-11-30 17:10 ごろ、`c796caa` の上で `./mvnw --batch-mode verify`）**：動かす前に、`spring-boot:run`・`npm run dev`・ほかの maven が動いていないことを `pgrep` で確かめた。
+  BUILD SUCCESS。バックエンド 1003件（失敗・エラー 0）、行 668/669（残る1行は、今までと同じ `CardApplicationService.list` の1行）、分岐 206/206。
+  フロント 27ファイル・318件すべて green、文 298/298・分岐 181/181（100%）。Spotless・Prettier（`format:check`）が通る。
+  `pom.xml`・`frontend/vite.config.ts`・`frontend/package.json` は main から変えておらず、新しい除外はない。JVM は止まらなかった
+- [x] T099 [P] 決まりを `grep` などで確かめる：(1) `git diff main --stat` に `src/main`・`src/test`・`contracts/`・`data-model.md`・`styles/tokens.css` がない、(2) `grep -rnE 'console\.' frontend/src --include='*.ts' --include='*.tsx' | grep -v '\.test\.'` が何も出さない、(3) 足したテストの値が R11 の架空の値だけで、カード番号の形（13〜19桁の数字の並び）がない。
+  **完了の条件**：(1)〜(3) の結果をこのタスクの下に記録した
+
+  **記録（2026-11-30）**：
+  (1) `git diff main --stat`（19ファイル）に `src/main`・`src/test`・`contracts/`・`data-model.md`・`styles/tokens.css` はない。
+  (2) テスト以外の `frontend/src` に `console.` はない。
+  (3) 足したテスト（`App.test.tsx`・`ApplicationForm.test.tsx`・`ApplicationListQuery.test.tsx`・`ApplicationPage.test.tsx`・`RegistrationComplete.test.tsx`・`contrast.test.ts`）の足した行に、
+  13〜19桁の数字の並びも、4桁ずつ区切った数字もない。使った値は「テスト 太郎」「テスト　タロウ」「テスト株式会社」`0000000000`（R11 のとおり）と、キーワードの「タロウ」「ハナコ」
+  （R11 の架空の名前の一部）、生年月日 `1990-04-01`・日時 `2026-11-25T01:30:00Z`（main の既存のテストで使っている値と同じ）だけ
+- [x] T100 [quickstart.md](quickstart.md) の 8 の #1〜#13（#8-1・#8-2 を含む）と、5 の #3（変えた行）・#13・#14 を、人が画面で行う。
+  **完了の条件**：人が確かめた結果をこのタスクの下に記録した。見た目（「*」の色・すき間・360px）で直すものが見つかったら、新しいタスクとして足し、直すかどうかは人が決める
+
+  **記録（2026-12-01、ユーザーが画面で確かめた）**：quickstart.md 8 の手順は、すべて期待どおりだった（FR-023〜FR-026）。見た目で直すものの報告はなく、新しいタスクは足していない。
+  5 の #3・#13・#14 の結果は、ユーザーの報告に個別には書かれていない（AI が渡した手順の一覧では、8 の手順と一緒に並べていた）。
+  確かめている途中で、一覧の読み込みに失敗したときに検索の欄が消えて見えたが、古いタブに残っていた前の版だったとユーザーが判断した（今日の変更の不具合ではない。テストがない点は「次のスプリントで検討」の Minor 9）
+- [ ] T101 PR を出す前に、スキル②（pre-pr-check）を使う（CLAUDE.md）。
+  **完了の条件**：結果の一覧を PR の説明文に貼った。AI の出力を人が確かめた結果は、人が `docs/ai-review-log.md` に記録する
+
+**Checkpoint**: quickstart.md 8 がすべて通る。spec の US1-4〜US1-8・US2-8〜US2-15 を満たす。
 
 ---
 
@@ -419,6 +663,13 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   - **US1〜US3（Phase 6〜8）**：Phase 5 のあと、この順に（`ApplicationPage.tsx`・`ApplicationDetail.tsx` に足すため）
 - **まとまり C（Phase 9）**：Phase 1〜8 がすべて終わってから。T072（quickstart）の Must の部分も終わってからが望ましい
 - **Polish（Phase 10）**：Must（と、作ったときは Should）のあと
+- **まとまり D（Phase 11、2026-11-30）**：Phase 1〜9 のあと（main に入っている）。中の順番：
+  - FR-026（T087〜T089）と FR-025（T090〜T092）は、互いに依存しない。T087 は `ApplicationForm.test.tsx` だけに足すが、T089 と同じ `ApplicationForm.tsx` を対象にするので、tasks の順に進める
+  - [P] を付けたもの（T088・T090・T093・T099）は、それぞれ別のファイルで、ほかの終わっていないタスクに依存せずに書ける。
+    T096・T103 は登録の直後の画面（T092）を使うので、[P] を付けていない
+  - FR-024（T093〜T095・T102）は T092 のあと（T094 の (3)・T102 の (1) が登録の直後の画面を使うため）。T094 と T102 は同じ `ApplicationPage.test.tsx` に足すので、順に進める。T095 は T093・T094・T102 の red を確かめてから
+  - FR-023（T096・T103・T097）は T095 のあと（タブで戻ったとき、T095 で覚えた条件を使うため。R15-1）。T097 は T096・T103 の red を確かめてから
+  - Polish（T098〜T101）は T097 のあと。T099 は T098 と並行できる
 
 ### ストーリーの中の順番
 

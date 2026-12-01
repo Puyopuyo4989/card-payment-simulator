@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
+import { getDetail, list, register } from './features/application/api'
+import type { ApplicationDetail } from './features/application/types'
 
 // 申込管理の一覧は開くと API を呼ぶので、差し替えるのは api.ts だけにする（tasks.md T042）
 vi.mock('./features/application/api', () => ({
@@ -142,4 +144,287 @@ test('タブと表示中のパネルは aria-controls と aria-labelledby で結
   const tab = screen.getByRole('tab', { name: '分割払い' })
   const panel = screen.getByRole('tabpanel', { name: '分割払い' })
   expect(tab).toHaveAttribute('aria-controls', panel.id)
+})
+
+// FR-023（2026-11-30 のペアレビューの指摘）：選んでいる「申込管理」タブを押すと一覧に戻る。
+// 状態とキーワードは保ち、ページだけ1ページ目に戻す（research.md R15-1・R16-1、tasks.md T096・T103）。値はすべて架空のもの
+describe('選んでいる「申込管理」タブを押したとき', () => {
+  const summary = {
+    applicationNumber: 'A00000001',
+    nameKanji: 'テスト 太郎',
+    status: 'APPLIED' as const,
+    appliedAt: '2026-11-25T01:30:00Z',
+  }
+  const detail: ApplicationDetail = {
+    ...summary,
+    nameKana: 'テスト　タロウ',
+    birthDate: '1990-04-01',
+    annualIncome: 450,
+    employerName: 'テスト株式会社',
+    phoneNumber: '0000000000',
+    updatedAt: '2026-11-25T01:30:00Z',
+    version: 0,
+    history: [],
+  }
+
+  beforeEach(() => {
+    // 頼まれたページの、2ページある一覧を返す
+    vi.mocked(list).mockImplementation(async (_status, options) => ({
+      kind: 'success',
+      result: {
+        items: [summary],
+        page: options?.page ?? 1,
+        totalPages: 2,
+        totalItems: 21,
+      },
+    }))
+    vi.mocked(getDetail).mockResolvedValue({ kind: 'success', result: detail })
+    vi.mocked(register).mockResolvedValue({
+      kind: 'success',
+      result: { ...detail, applicationNumber: 'A00000002' },
+    })
+  })
+
+  afterEach(() => {
+    // ほかのテストのために、一覧を空で返す形に戻す
+    vi.mocked(list).mockReset()
+    vi.mocked(list).mockResolvedValue({
+      kind: 'success',
+      result: { items: [] },
+    })
+    vi.mocked(getDetail).mockReset()
+    vi.mocked(register).mockReset()
+    vi.restoreAllMocks()
+  })
+
+  type User = ReturnType<typeof userEvent.setup>
+
+  async function openApplicationTab(user: User) {
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+    await screen.findByRole('table')
+  }
+
+  async function filterBy(user: User, statusLabel: string, keyword?: string) {
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '状態' }),
+      statusLabel,
+    )
+    if (keyword !== undefined) {
+      await user.type(
+        screen.getByRole('textbox', { name: 'キーワード' }),
+        keyword,
+      )
+      await user.click(screen.getByRole('button', { name: '検索' }))
+    }
+    await screen.findByRole('table')
+  }
+
+  async function openDetail(user: User) {
+    await user.click(screen.getByRole('button', { name: 'A00000001' }))
+    await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  }
+
+  async function registerOne(user: User) {
+    await user.click(screen.getByRole('button', { name: '新規登録' }))
+    await user.click(screen.getByRole('button', { name: '登録する' }))
+    await screen.findByRole('status')
+  }
+
+  function expectFilterShown(statusLabel: string, keyword: string) {
+    expect(screen.getByRole('combobox', { name: '状態' })).toHaveDisplayValue(
+      statusLabel,
+    )
+    expect(screen.getByRole('textbox', { name: 'キーワード' })).toHaveValue(
+      keyword,
+    )
+  }
+
+  // T096
+
+  test('詳細を出しているときに押すと一覧に戻り、タブは選んだまま、フォーカスはタブにある', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await openDetail(user)
+
+    const tab = screen.getByRole('tab', { name: '申込管理' })
+    await user.click(tab)
+
+    expect(
+      await screen.findByRole('combobox', { name: '状態' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: '申込番号 A00000001' }),
+    ).not.toBeInTheDocument()
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    expect(tab).toHaveFocus()
+  })
+
+  test('登録フォームに入力の途中でも、確認せずにすぐ一覧に戻り、入力は消える', async () => {
+    const user = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    render(<App />)
+    await openApplicationTab(user)
+    await user.click(screen.getByRole('button', { name: '新規登録' }))
+    await user.type(screen.getByLabelText('氏名（漢字）'), 'テスト 太郎')
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    // 押した直後に、登録フォームを一度も描かない（research.md R16-1）
+    expect(
+      screen.queryByRole('button', { name: '登録する' }),
+    ).not.toBeInTheDocument()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: '新規登録' }))
+    expect(screen.getByLabelText('氏名（漢字）')).toHaveValue('')
+  })
+
+  test('状態とキーワードは保ち、ページだけ1ページ目に戻して、一覧を読み直す', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '審査中', 'タロウ')
+    await user.click(screen.getByRole('button', { name: '次へ' }))
+    await screen.findByText('2 / 2 ページ')
+    await openDetail(user)
+    const callsBeforeTab = vi.mocked(list).mock.calls.length
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    expect(await screen.findByText('1 / 2 ページ')).toBeInTheDocument()
+    expect(vi.mocked(list).mock.calls.length).toBe(callsBeforeTab + 1)
+    expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+      keyword: 'タロウ',
+      page: 1,
+    })
+
+    // 覚えている条件のページも1に戻っている
+    await openDetail(user)
+    await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+    await screen.findByRole('table')
+    expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+      keyword: 'タロウ',
+      page: 1,
+    })
+  })
+
+  test('一覧を出しているときに押しても、1ページ目を読み直し、検索していない入力は最後に検索したキーワードに戻る', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '審査中', 'タロウ')
+    await user.click(screen.getByRole('button', { name: '次へ' }))
+    await screen.findByText('2 / 2 ページ')
+    await user.type(screen.getByRole('textbox', { name: 'キーワード' }), 'X')
+    const callsBeforeTab = vi.mocked(list).mock.calls.length
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    expect(await screen.findByText('1 / 2 ページ')).toBeInTheDocument()
+    expect(vi.mocked(list).mock.calls.length).toBe(callsBeforeTab + 1)
+    expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+      keyword: 'タロウ',
+      page: 1,
+    })
+    expect(screen.getByRole('textbox', { name: 'キーワード' })).toHaveValue(
+      'タロウ',
+    )
+  })
+
+  test('別のタブに切り替えてから戻ると、最初の一覧になる（今までと同じ）', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '審査中')
+
+    await user.click(screen.getByRole('tab', { name: '分割払い' }))
+    await openApplicationTab(user)
+
+    expectFilterShown('すべて', '')
+    expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
+  })
+
+  test('選んでいる「分割払い」のタブをもう一度押しても、入力は残る', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(
+      screen.getByRole('textbox', { name: '利用金額（円）' }),
+      '100000',
+    )
+
+    await user.click(screen.getByRole('tab', { name: '分割払い' }))
+
+    // 入力は残る。利用金額の欄は、欄から離れたときに桁区切りの形に整える（InstallmentForm の onBlur）
+    expect(screen.getByRole('textbox', { name: '利用金額（円）' })).toHaveValue(
+      '100,000',
+    )
+  })
+
+  test('登録の直後の画面で押すと、一覧に戻り、状態を保って読み直す', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '審査中')
+    await registerOne(user)
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    await screen.findByRole('table')
+    expect(screen.queryByText('申込を登録しました')).not.toBeInTheDocument()
+    expect(list).toHaveBeenLastCalledWith('UNDER_REVIEW', {
+      keyword: '',
+      page: 1,
+    })
+  })
+
+  // T103：保っている条件が欄に出ていること
+
+  test('登録の直後から戻り、登録した申込が条件に合わず出ないときも、条件が欄に出ている', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '承認', 'タロウ')
+    await registerOne(user)
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    await screen.findByRole('table')
+    expect(
+      screen.queryByRole('button', { name: 'A00000002' }),
+    ).not.toBeInTheDocument()
+    expectFilterShown('承認', 'タロウ')
+  })
+
+  test('詳細・登録フォームから戻ったときも、条件が欄に出ている', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '承認', 'タロウ')
+
+    await openDetail(user)
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+    await screen.findByRole('table')
+    expectFilterShown('承認', 'タロウ')
+
+    await user.click(screen.getByRole('button', { name: '新規登録' }))
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+    await screen.findByRole('table')
+    expectFilterShown('承認', 'タロウ')
+  })
+
+  test('2ページ目から戻ると、1ページ目に戻ったことが画面で分かる', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await filterBy(user, '承認', 'タロウ')
+    await user.click(screen.getByRole('button', { name: '次へ' }))
+    await screen.findByText('2 / 2 ページ')
+    await openDetail(user)
+
+    await user.click(screen.getByRole('tab', { name: '申込管理' }))
+
+    expect(await screen.findByText('1 / 2 ページ')).toBeInTheDocument()
+    expectFilterShown('承認', 'タロウ')
+  })
 })

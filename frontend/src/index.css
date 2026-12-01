@@ -118,6 +118,23 @@ body {
   font-weight: bold;
 }
 
+/* 申込の登録フォームの、ラベルと必須の印「*」の入れ物（003 の R16-5）。「*」はラベルの外に置く */
+.form-field > .field-label {
+  grid-column: 1;
+  font-weight: bold;
+}
+
+.required-mark {
+  margin-left: var(--space-1);
+  color: var(--color-error);
+}
+
+.required-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .form-field > input,
 .form-field > select,
 .form-field > textarea,
@@ -436,6 +453,7 @@ body {
   }
 
   .form-field > label,
+  .form-field > .field-label,
   .form-field > input,
   .form-field > select,
   .form-field > textarea,

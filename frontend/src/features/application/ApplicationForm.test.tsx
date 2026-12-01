@@ -184,6 +184,82 @@ test('もう一度登録するとき、前のエラーを消す', async () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+// FR-026（2026-11-30 のペアレビューの指摘）。見た目の「*」ではなく、名前と必須であることで確かめる（research.md R16-5）
+const TEXT_LABELS = [
+  '氏名（漢字）',
+  '氏名（カナ）',
+  '年収（万円）',
+  '勤務先名',
+  '電話番号',
+] as const
+
+test('6項目とも必須で、名前には「*」も「必須」も入らない', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  for (const name of TEXT_LABELS) {
+    expect(screen.getByRole('textbox', { name })).toBeRequired()
+  }
+  // 生年月日（type="date"）は役割がないので getByRole で探せない。名前は一字一句で確かめる
+  const birthDate = screen.getByLabelText(/^生年月日/)
+  expect(birthDate).toHaveAccessibleName('生年月日')
+  expect(birthDate).toBeRequired()
+})
+
+test('必須は aria-required で示し、required 属性は付けない（ブラウザに登録を止めさせない）', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  for (const input of document.querySelectorAll('input')) {
+    expect(input).not.toHaveAttribute('required')
+  }
+})
+
+test('6項目の「*」は読み上げず、ラベルの外にある', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  for (const label of LABELS) {
+    const labelElement = screen.getByText(label, { selector: 'label' })
+    expect(labelElement).toHaveTextContent(label, {
+      normalizeWhitespace: false,
+    })
+    expect(labelElement.textContent).toBe(label)
+    const mark = labelElement.nextElementSibling
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark?.textContent).toBe('*')
+    expect(mark?.closest('label')).toBeNull()
+  }
+})
+
+test('「* は必須項目です」を、注意書きのあと、最初の入力欄より前に出す', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  const note = screen.getByText('* は必須項目です')
+  const notice = screen.getByText(/^ダミーの情報だけを入力してください/)
+  const firstInput = screen.getByRole('textbox', { name: '氏名（漢字）' })
+  expect(
+    notice.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    note.compareDocumentPosition(firstInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+test('6項目を空のまま登録しても、ブラウザに止められず空の文字列で送る', async () => {
+  const user = userEvent.setup()
+  registerMock.mockReturnValue(new Promise(() => {}))
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+
+  expect(registerMock).toHaveBeenCalledWith({
+    nameKanji: '',
+    nameKana: '',
+    birthDate: '',
+    annualIncome: '',
+    employerName: '',
+    phoneNumber: '',
+  })
+})
+
 test('予期しないエラーのとき、メッセージを出す', async () => {
   const user = userEvent.setup()
   const onRegistered = vi.fn()
