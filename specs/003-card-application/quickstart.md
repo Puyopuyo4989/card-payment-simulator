@@ -7,6 +7,7 @@
 入力の例は、すべて架空の値（[research.md](research.md) R11）。本物の氏名・電話番号などは入力しない（constitution 原則IV）。
 
 **Must は 1〜6。Should は 7。** Should を削ったときは、7 を行わない。
+8 は 2026-11-30 のペアレビューの指摘、**9 は 2026-12-01 の差し戻し（Must）**。
 
 ## 前提
 
@@ -82,6 +83,7 @@ curl -s -X POST http://localhost:8080/api/card-applications/$N/status-changes \
 
 **許されない変更（US3-6・US3-7）**: 新しく登録した申込に `{"toStatus":"APPROVED","staffName":"テスト 担当A","version":"0"}` を送ると 400
 （`toStatus` に「先に「審査中」にしてください」）。上の否決した申込に `version` 2 で `UNDER_REVIEW` を送ると 400（「審査が終わった申込の状態は変えられません」）。
+【2026-12-01 に変更】差し戻しを作ったあとは、最後のメッセージは「承認・否決を変えるときは、先に「審査中」に差し戻してください」になる（9）。
 
 **一覧と詳細（US2）**: `GET /api/card-applications`、`GET /api/card-applications?status=REJECTED`、`GET /api/card-applications/$N`、
 `GET /api/card-applications/A99999999`（404）を呼び、contracts の形と並び順を確かめる。
@@ -102,7 +104,7 @@ curl -s -X POST http://localhost:8080/api/card-applications/$N/status-changes \
 | 8 | 担当者名を空にして「審査中にする」 | 変更されず、担当者名を入力するよう赤字 | US3-5 |
 | 9 | 審査中で、「否決」を選び、理由を空にして「決定する」 | 変更されず、否決の理由を入力するよう赤字 | US3-4 |
 | 10 | 状態が「申込」の詳細を見る | 「審査中にする」だけが出る（承認・否決のボタンはない） | US3-6 |
-| 11 | 承認・否決の詳細を見る | 状態を変えるフォームの代わりに「審査が終わった申込の状態は変えられません」 | US3-7 |
+| 11 | 承認・否決の詳細を見る | 状態を変えるフォームの代わりに「審査が終わった申込の状態は変えられません」（【2026-12-01 に変更】差し戻しの欄が出る。9 の画面の #1） | US3-7 |
 | 12 | ブラウザを2つ開き、同じ審査中の申込を表示。片方で承認し、もう片方で否決する | あとの方は変更されず、最新の状態を確かめるよう促すメッセージ。詳細が読み直され「承認」と履歴が見える | FR-019、エッジケース |
 | 13 | 「分割払い」「リボ払い」のタブに切り替える | それぞれの quickstart の画面の確認がそのまま通る | 既存の機能 |
 | 14 | 狭い画面（幅 360px ほど）で一覧・詳細・登録を見る | 表は横にスクロールでき、入力欄は縦に並ぶ（`index.css` の既存の動き） | 002 の Should のデザイン |
@@ -151,3 +153,51 @@ Should を作ったときだけ行う（[research.md](research.md) R13）。
 | 11 | 一覧を絞り込んでから「分割払い」のタブに切り替え、「申込管理」に戻る | 最初の一覧（すべて・キーワードなし・1ページ目） | US2-15 |
 | 12 | 幅 360px で、1・3 の画面を見る | 「*」がラベルと離れて折り返さない。3つのボタンが画面に収まる | 5 の #14 |
 | 13 | 「分割払い」「リボ払い」のタブで、選んでいるタブをもう一度押す | 何も変わらない（入力と結果が残る） | R16-1 |
+
+## 9. 2026-12-01 の差し戻し（FR-027〜FR-032）
+
+research.md R17・R18 の決定（差し戻し専用の API、入力してから確認）で書いた。入力は架空の値だけにする。
+
+**DB**: 2 の SQL に加えて、`SELECT version, success FROM flyway_schema_history WHERE version = '3';` が `3 | t`。
+`\d card_application_status_history` に `correction_reason` の列と、差し戻しの行だけに理由がある `CHECK` がある。
+
+**API**（4 で否決した申込 `$N`、`version` 2 のとき）:
+
+```bash
+# 理由なしで差し戻す → 400
+curl -s -i -X POST http://localhost:8080/api/card-applications/$N/corrections \
+  -H 'Content-Type: application/json' -d '{"staffName":"","correctionReason":"  ","version":"2"}'
+# 差し戻す → 200
+curl -s -X POST http://localhost:8080/api/card-applications/$N/corrections \
+  -H 'Content-Type: application/json' -d '{"staffName":"テスト 担当C","correctionReason":"テスト用の差し戻し理由","version":"2"}'
+# 同じ version でもう一度 → 409
+curl -s -i -X POST http://localhost:8080/api/card-applications/$N/corrections \
+  -H 'Content-Type: application/json' -d '{"staffName":"テスト 担当D","correctionReason":"テスト用の差し戻し理由","version":"2"}'
+# 選び直す → 200
+curl -s -X POST http://localhost:8080/api/card-applications/$N/status-changes \
+  -H 'Content-Type: application/json' -d '{"toStatus":"APPROVED","staffName":"テスト 担当C","version":"3"}'
+```
+
+期待する結果：1つ目は 400 で、`errors` に `staffName`・`correctionReason` の2件（一度に返る）。2つ目は 200（`UNDER_REVIEW`、`version` 3、
+履歴3行で、3行目が「否決→審査中」と差し戻しの理由。2行目の否決の理由はそのまま）。3つ目は **409**（何も変わらない）。
+4つ目は 200（`APPROVED`、`version` 4、履歴4行）。
+**2つの操作の分け方（FR-032）**：申込・審査中の申込に `corrections` を送ると 400（`status` に「差し戻せるのは、承認・否決の申込だけです」）。
+承認の申込（`version` 4）に `status-changes` で `{"toStatus":"UNDER_REVIEW",…}` を送ると 400（「承認・否決を変えるときは、先に「審査中」に差し戻してください」）。
+どちらも状態と履歴は変わらない。
+
+**画面**（`http://localhost:8080/` の「申込管理」）:
+
+| # | 操作 | 期待する結果 | 根拠 |
+|---|---|---|---|
+| 1 | 承認の申込の詳細を開く | 「審査が終わった申込の状態は変えられません」ではなく、担当者名・差し戻しの理由の欄と「差し戻す」が出る | FR-027、US3-9 |
+| 2 | 担当者名と理由を入れて「差し戻す」 | まだ変わらない。画面の中に「審査中に差し戻します。元の履歴は消えずに残ります」の確認と「差し戻しを確定する」「やめる」が出る。ブラウザのポップアップは出ない。フォーカスが確認の文にある | FR-031、US3-15 |
+| 3 | 2 で「やめる」 | 状態も履歴も変わらない。入力は残り、フォーカスは「差し戻す」に戻る | FR-031、US3-15 |
+| 4 | 2 で「差し戻しを確定する」 | 「審査中に変更しました」。状態は「審査中」、履歴の最後に「承認 → 審査中」と、理由の列に「差し戻し：…」。元の「審査中 → 承認」の行は残る | FR-027・FR-028、US3-9 |
+| 5 | 4 のあと、「否決」を選んで理由を入れ「決定する」 | 「否決」になり、履歴が4行（古い順）。理由の列に「否決：…」 | FR-030、US3-13 |
+| 6 | 否決の申込で、理由を空白だけにして確定する | 変更されず、差し戻しの理由の欄の下に赤字。担当者名も空なら両方に赤字 | US3-11・US3-12 |
+| 7 | ブラウザを2つ開き、同じ承認の申込を表示。片方で差し戻し、もう片方でも差し戻す | あとの方は変更されず、最新の状態を確かめるよう促すメッセージ。詳細が読み直され「審査中」と差し戻しの行が見える | FR-029、US3-14 |
+| 8 | 差し戻した申込を、一覧で「審査中」で絞り込む | 出る | spec のエッジケース |
+| 9 | 幅 360px で、2 の確認と、4 の履歴の表を見る | ボタンが画面に収まる。履歴の表は横にスクロールできる | 5 の #14 |
+
+**本番（EC2）**: main に入ってデプロイしたあと、Flyway の V3 が当たったこと（起動のログ）と、画面の #1・#2・#4 を確かめる。
+V3 の前からある申込の履歴が、そのまま見えることも確かめる（`correctionReason` は null）。

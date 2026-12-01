@@ -44,4 +44,6 @@
   FR-027〜FR-031 を追加し、FR-015・FR-018・US3-7・Key Entities（履歴の「最大2行」をなくした）・SC-004 を直した（ADR 0013）。
   FR-029 に「API の応答は 409」と書いたのは、ユーザーの依頼の言葉をそのまま残したもの（FR-019 との対応を示すため）。
   同日、ユーザーが次を決めた：差し戻しは Must、回数の上限なし、差し戻しの理由は500文字まで、DB は列 `correction_reason` を足す（V3）。全項目合格のまま。
+- 2026-12-01（plan のあと）：ユーザーの決定で FR-032 と US3-16 を足し、US3-7・FR-015・SC-004 を直した
+  （状態の変更の操作では承認・否決を審査中に戻さない、差し戻しは承認・否決の申込だけ）。全項目合格のまま。
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`

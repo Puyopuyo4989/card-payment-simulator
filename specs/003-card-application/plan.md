@@ -14,6 +14,8 @@
   テストが並列で動かないことの確認（R6）。
 - **2026-11-30 の追加**：ペアレビューの指摘4つ（spec の FR-023〜FR-026）。ブランチ `feature/review-feedback`。下の「2026-11-30 の追加：ペアレビューの指摘」の節と、
   research.md R15（【決めてほしい】。2026-11-30 に決定）・R16（【提案】）、tasks.md Phase 11 を参照。
+- **2026-12-01 の追加**：承認・否決のあとの差し戻し（spec の FR-027〜FR-032、[ADR 0013](../../docs/adr/0013-承認・否決のあとの差し戻し.md)）。ブランチ `feature/decision-correction`。
+  下の「2026-12-01 の追加：承認・否決のあとの差し戻し」の節と、research.md R17・R18（【決めてほしい】。2026-12-01 に推奨どおり決定）・R19〜R21（【提案】。採用）を参照。
 
 ## 概要
 
@@ -336,6 +338,128 @@ frontend/src/
 | 12 | 登録の画面から「一覧に戻る」のとき、一覧の条件を保つか消すか | 案A：保つ（推奨どおり） | 2026-11-30 | R15-2 |
 | 13 | 条件を保って戻ったときの表示 | 「状態」の選ぶ欄とキーワードの入力欄に、保っている条件が出ていることをテストで確かめる（登録した申込が絞り込みで見えない理由に気づけるように） | 2026-11-30 | spec FR-024、R16-2、tasks T102・T103 |
 | 14 | FR-026 の読み上げとテストの形 | 「*」は `aria-hidden` で `<label>` の外に置く。「必須」は `aria-required` だけで伝え、名前は「氏名（漢字）」のまま（「必須」を2回読ませない）。テストは名前と `toBeRequired()` で確かめる。生年月日は `getByLabelText(/^生年月日/)` ＋ `toHaveAccessibleName` のまま | 2026-11-30 | R16-5 |
+
+## 2026-12-01 の追加：承認・否決のあとの差し戻し（FR-027〜FR-032）
+
+**Branch**: `feature/decision-correction` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md) の FR-015・FR-018・FR-027〜FR-032、US3-7・US3-9〜US3-16
+| **ADR**: [0013](../../docs/adr/0013-承認・否決のあとの差し戻し.md)（Accepted）
+
+### 概要
+
+相手のメンバーの要望で、承認・否決を確定したあとに、理由を入力して「審査中」に差し戻し、そこから選び直せるようにする（案B。ユーザーが決定）。
+変更履歴は書き換えず、差し戻しを新しい1行として足す。
+
+- **DB**：変更履歴の表に列 `correction_reason` と `CHECK` を、Flyway の `V3__status_history_correction_reason.sql` で足す（ユーザーが決定。research.md R19、data-model.md 8.1）。
+  V2 の「否決の理由は否決の行だけ」の制約は変えない。
+- **ドメイン**：`CardApplication.correct(…)` を足す。`changeStatus` は、承認・否決からの変更を「先に差し戻してください」で止める（R19、data-model.md 8.2）。
+- **API**：差し戻し専用の `POST /api/card-applications/{n}/corrections` を足す（R17 案B）。409 の止め方は今の `version` のまま（R4）。
+  `status-changes` では承認・否決を審査中に戻せないままにし、`corrections` は承認・否決の申込だけを受け付ける（spec FR-032）。
+- **画面**：承認・否決の詳細に差し戻しの欄を出し、入力してから画面の中で確認する（R18 案A）。変更履歴の列「否決の理由」を「理由」にまとめ、「否決：…」「差し戻し：…」と出す（R20）。
+
+**ユーザーが決めたこと（2026-12-01）**：Must、回数の上限なし、差し戻しの理由は500文字まで、DB は `correction_reason` の列を足す（V3）。
+
+**2026-12-01 の plan のレビューで決めたこと**：R17 は案B、R18 は案A（どちらも推奨どおり）。R19（`isFinal` → `isDecided`）・R20（履歴の列「理由」）も採用。
+あわせて、`status-changes` で承認・否決を審査中に戻せないこと、`corrections` は承認・否決の申込だけを受け付けることを、spec（FR-032・US3-16）・contracts・テストに入れる。
+ADR 0013 を Accepted にした。
+
+### 技術の前提（変わるところだけ）
+
+| 項目 | 内容 | 根拠 |
+|---|---|---|
+| 保存 | Flyway の `V3__status_history_correction_reason.sql` を足す。`V1`・`V2` は変えない。EC2 では、デプロイのときに Flyway が V3 を当てる | [ADR 0011](../../docs/adr/0011-DB.md)、R19 |
+| 追加する依存ライブラリ | なし | 原則VIII |
+| API | 5つになる（差し戻しを足す） | R17 |
+| テスト | 今までと同じ（ドメインの単体テスト、Testcontainers の API・リポジトリ・同時の操作、Vitest の画面） | R21 |
+| カバレッジ | 行・分岐とも90%以上。新しい除外はない | 原則II |
+
+NEEDS CLARIFICATION は残っていない。plan の【決めてほしい】（R17・R18）も決まった。
+
+### Constitution Check（2026-12-01 の追加分）
+
+| 原則 | 確認すること | 結果（設計前） | 結果（設計後） |
+|---|---|---|---|
+| I. TDD必須 | テストを先に書けるか | OK：差し戻しの可否はドメインの単体テストにできる | OK：ドメイン（`correct` の4通り、`changeStatus` の16通り）・入力チェックは単体テスト、V3 の制約・409・同時の差し戻しは Testcontainers のテスト、確認の流れは Vitest で、どれもテスト → 実装の順にできる（R21） |
+| II. カバレッジ90% | | OK | OK：確認の「やめる」、409、`NOT_DECIDED`、理由の表示の分岐にもテストを書く |
+| III. BigDecimal | 金額を扱うか | 対象外：年収の扱いは変えない | 対象外 |
+| IV. ダミー | 個人情報を扱うか | 対象：差し戻しの理由に個人のことが書かれうる | OK：差し戻しの理由を R11-1 の対象に足し、新しい record の `toString` に出さない。例とテストは架空の値だけ |
+| V. APIでつなぐ・1 jar | | OK：画面は API だけを使う | OK |
+| VI. PRを通す | | OK：PR の前にスキル②（pre-pr-check）を使い、結果を PR の説明文に貼る | OK |
+| VII. 秘密情報 | | OK：変わらない | OK |
+| VIII. シンプルさ | 範囲外のものを作らないか | OK：差し戻しは spec に入った（FR-027〜FR-032）。直接の入れ替え（ADR 0013 の案A）・権限の区別（認証がない）は作らない | OK：依存ライブラリ・申込の表の列・索引は足さない。履歴のページ分けもしない（R20） |
+| IX. 日本語 | | OK | OK |
+
+違反はない。
+
+### ソースコード（変えるもの）
+
+```text
+src/main/resources/db/migration/
+└── V3__status_history_correction_reason.sql    #（新）correction_reason の列と CHECK（data-model.md 8.1）
+
+src/main/java/com/example/cardpayment/cardapplication/
+├── domain/
+│   ├── ApplicationStatus.java                  #（変）isFinal → isDecided
+│   ├── CardApplication.java                    #（変）correct を足す。changeStatus の理由の名前（R19）
+│   ├── StatusHistoryEntry.java                 #（変）correctionReason
+│   └── StatusTransitionException.java          #（変）CORRECTION_REQUIRED・NOT_DECIDED
+├── repository/CardApplicationRepository.java   #（変）履歴の INSERT・SELECT に correction_reason
+├── service/CardApplicationService.java         #（変）correct。changeStatus と共通の流れをまとめる
+└── web/
+    ├── CardApplicationController.java          #（変）POST …/corrections、遷移のメッセージ
+    ├── CorrectionRequest.java                  #（新）
+    ├── CorrectionInputValidator.java           #（新）staffName → correctionReason → version
+    ├── ValidCorrection.java                    #（新）
+    └── StatusHistoryResponse.java              #（変）correctionReason
+
+frontend/src/features/application/
+├── api.ts                                      #（変）correct（POST …/corrections）。400・404・409 は changeStatus と同じ形で返す
+├── types.ts                                    #（変）StatusHistory に correctionReason、差し戻しのリクエストと項目名の型
+├── statusLabels.ts                             #（変）承認・否決のときに差し戻しの欄を出すことを決める
+├── StatusChangeForm.tsx                        #（変）承認・否決のとき、「変えられません」の代わりに差し戻しの欄を出す
+├── CorrectionForm.tsx                          #（新）担当者名・理由・「差し戻す」→ 画面の中の確認 →「差し戻しを確定する」「やめる」（R18）
+└── ApplicationDetail.tsx                       #（変）履歴の列「理由」と「否決：…」「差し戻し：…」（R20）
+```
+
+`index.css` は、確認の枠に今の部品（`.notice` など）で足りなければ1つだけ足す。色は `tokens.css` の変数だけ（足したら `contrast.test.ts` にも）。
+
+### 既存のテストで期待値が変わるもの（要件が変わったため）
+
+| テスト | 今の期待値 | 新しい期待値 | 理由 |
+|---|---|---|---|
+| `CardApplicationTest`（16通り） | 承認・否決から → `ALREADY_DECIDED` | `CORRECTION_REQUIRED` | FR-015、R19 |
+| `ApplicationStatusTest` | `isFinal` | `isDecided`（中身は同じ） | R19 |
+| `CardApplicationApiTest`「審査が終わった申込の状態は変えられない」 | 400「審査が終わった申込の状態は変えられません」 | 400「承認・否決を変えるときは、先に「審査中」に差し戻してください」 | US3-7、contracts 4 |
+| `StatusChangeForm.test.tsx`（245〜253行あたり） | 承認・否決で「審査が終わった申込の状態は変えられません」 | 差し戻しの欄が出る | FR-027、R18 |
+| `ApplicationDetail.test.tsx`（履歴の見出し、255・382行あたり） | 列「否決の理由」、セルは理由だけ。API の 400 の文 | 列「理由」、セルは「否決：…」。API の 400 の文は新しい文 | FR-018、R20 |
+| `SchemaMigrationTest` | V2 だけ | 「FlywayがV2を当てている」は残し、V3 と新しい制約のテストを足す | R21 |
+
+ほかの既存のテスト（`ConcurrentStatusChangeTest`・`StatusChangeInputValidatorTest`・`CardApplicationRepositoryTest` など）は、期待値を変えずに通す（テストを足すだけ）。
+`StatusHistoryEntry`・`StatusHistoryResponse` の引数が1つ増えるので、それらを作っているテストのコードは直す（確かめる中身は変えない）。
+
+### 実装の順番（tasks.md への引き継ぎ）
+
+各ステップは TDD（原則I）で進める。
+
+1. **DB**：`SchemaMigrationTest` に V3 のテスト → `V3__status_history_correction_reason.sql`。
+2. **ドメイン**：`ApplicationStatus`・`StatusTransitionException`・`StatusHistoryEntry`・`CardApplication.correct`（R19、data-model.md 8.2）。
+3. **リポジトリとサービス**：履歴の `correction_reason`、`CardApplicationService.correct`（version・`UPDATE`・履歴を `changeStatus` と共通に）。
+4. **API**：`CorrectionInputValidator` → `POST …/corrections` → 404・409・`NOT_DECIDED`、同時の差し戻し。`status-changes` のメッセージの変更。
+5. **画面**：`api.ts`・`types.ts` → 履歴の表示（R20）→ `CorrectionForm`（入力 → 確認 → 確定・やめる・409・400）→ `StatusChangeForm` に組み込む。
+6. **確認と PR**：[quickstart.md](quickstart.md) の 9、`./mvnw verify`、個人情報の `grep`（R11-1 に差し戻しの理由を足して）。
+   PR の前にスキル②（pre-pr-check）を使い、結果を PR の説明文に貼る。デプロイのあと、EC2 で V3 と画面を確かめる。
+
+### 人が決めたこと（2026-12-01 の追加分）
+
+| # | 決めたこと | 決定 | 日付 | 参照 |
+|---|---|---|---|---|
+| 15 | 訂正の形 | 案B：承認・否決を審査中に差し戻し、そこから選び直す（直接の入れ替えはしない） | 2026-12-01 | ADR 0013 |
+| 16 | 差し戻しの理由の DB の持ち方 | 履歴の表に `correction_reason` の列と `CHECK` を足す（V3）。`rejection_reason` は変えない | 2026-12-01 | ADR 0013、R19 |
+| 17 | 優先度・回数・理由の長さ | Must、回数の上限なし、理由は500文字まで | 2026-12-01 | spec の Assumptions |
+| 18 | API の形 | 案B：差し戻し専用の `POST …/corrections`。`status-changes` では承認・否決を審査中に戻せない。`corrections` は承認・否決の申込だけ（申込・審査中は 400） | 2026-12-01 | R17、spec FR-032 |
+| 19 | 画面の中の確認の出し方 | 案A：入力してから、画面の中で確認する | 2026-12-01 | R18 |
+| 20 | 状態の名前 | `isFinal` を `isDecided` に変える | 2026-12-01 | R19 |
+| 21 | 履歴の理由の表示 | 列を「理由」にまとめ、「否決：…」「差し戻し：…」と種類を付ける | 2026-12-01 | R20 |
+| 22 | ADR 0013 | Accepted | 2026-12-01 | ADR 0013 |
 
 ## Complexity Tracking
 
