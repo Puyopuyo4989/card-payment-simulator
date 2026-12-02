@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationDetail from './ApplicationDetail'
-import { changeStatus, getDetail } from './api'
+import { changeStatus, correct, getDetail } from './api'
 import type { ApplicationDetail as Detail } from './types'
 
 vi.mock('./api', () => ({
@@ -50,6 +50,7 @@ beforeEach(() => {
   getDetailMock.mockReset()
   getDetailMock.mockResolvedValue({ kind: 'success', result: rejected })
   vi.mocked(changeStatus).mockReset()
+  vi.mocked(correct).mockReset()
 })
 
 /** 要約（dl）の「項目名 → 値」 */
@@ -177,6 +178,44 @@ test('差し戻して承認した4行の履歴を API の順に出す', async ()
     '差し戻し：テスト用の差し戻し理由',
     '',
   ])
+})
+
+test('差し戻しが成功すると、審査中の詳細に置き換え、「審査中に変更しました」にフォーカスを移して承認・否決を選び直せる', async () => {
+  const user = userEvent.setup()
+  vi.mocked(correct).mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'UNDER_REVIEW',
+      version: 3,
+      history: [...rejected.history, correction],
+    },
+  })
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  const status = await screen.findByRole('status')
+  expect(status).toHaveTextContent('審査中に変更しました')
+  await waitFor(() => expect(status).toHaveFocus())
+  expect(summaryOf(container)['状態']).toBe('審査中')
+  expect(screen.getByRole('radio', { name: '承認' })).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: '否決' })).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '差し戻す' }),
+  ).not.toBeInTheDocument()
+  expect(rowsOf(screen.getByRole('table', { name: '変更履歴' }))).toHaveLength(
+    3,
+  )
+  expect(getDetailMock).toHaveBeenCalledTimes(1)
 })
 
 /** 表の見出しの行を除いた、各行のセルの文字 */

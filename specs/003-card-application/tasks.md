@@ -939,14 +939,33 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Polish（Phase 12）
 
-- [ ] T124 起動しているアプリ（`spring-boot:run`・`npm run dev`）を止めてから `./mvnw verify` を行う。
+- [X] T124 起動しているアプリ（`spring-boot:run`・`npm run dev`）を止めてから `./mvnw verify` を行う。
   **完了の条件**：BUILD SUCCESS。テストの失敗が0件。バックエンド・フロントの行・分岐カバレッジが90%以上（下がったときは、どの行かを記録する）。新しい除外がない。Spotless・Prettier が通る。
   結果（件数・カバレッジ）をこのタスクの下に記録した。テスト用の JVM が途中で止まったときは、`clean` の前に CLAUDE.md の手順で証拠を残し、人に報告する（このタスクは完了にしない）
-- [ ] T125 [P] 決まりを `grep` などで確かめる：(1) `git diff main -- src/main/resources/db/migration/V1__init.sql src/main/resources/db/migration/V2__card_application.sql` が空、
+- [X] T125 [P] 決まりを `grep` などで確かめる：(1) `git diff main -- src/main/resources/db/migration/V1__init.sql src/main/resources/db/migration/V2__card_application.sql` が空、
   (2) テスト以外の `frontend/src` に `console.` と `window.confirm` がない、(3) 足した本番のコードに `log.` がなく、例外のメッセージ（`new …Exception(` の引数）に担当者名・理由を入れていない（R11-1）、
   (4) 足したテストの値が R11 と「テスト 担当C」「テスト 担当D」「テスト用の差し戻し理由」だけで、カード番号の形（13〜19桁の数字の並び）がない、
   (5) 本番のコードで `status-changes` の経路から `correct` を呼んでいない、`corrections` の経路から `changeStatus` を呼んでいない（FR-032）。
   **完了の条件**：(1)〜(5) の結果をこのタスクの下に記録した
+**T124・T125 の記録（2026-12-02）**
+
+- T124：起動しているアプリがないことを確かめてから `./mvnw verify` を行い、BUILD SUCCESS（03:03 UTC）。
+  - テスト：バックエンド 1074件、フロント 338件。失敗は0件
+  - カバレッジ：バックエンドは行 99.86%（721/722）、分岐 100%（217/217）。届いていない1行は、前から記録している `CardApplicationService.list`（「次のスプリントで検討」の Minor 7）だけ。
+    フロントは行・分岐とも 100%（「No files with missing coverage」）
+  - 1回目の verify では、フロントの `StatusChangeForm.tsx` の 156〜158 行（差し戻しが成功したときに、このフォームの知らせ「審査中に変更しました」を出す部分）にテストがなく、行が 99.15% だった。
+    `ApplicationDetail.test.tsx` に「差し戻しが成功すると、審査中の詳細に置き換え、…選び直せる」を足し、`setChangedTo` を一時的に外すと失敗する（`role="status"` が見つからない）ことを確かめてから、元に戻した
+  - `pom.xml`・vitest の設定に、新しい除外はない。Spotless・Prettier は通った
+- T125：
+  - (1) `git diff main` で V1・V2 の差分は空
+  - (2) テスト以外の `frontend/src` に、`console.` と `confirm(` はない
+  - (3) 足した本番のコードに `log.`・`Logger` はない。足した例外は、`StatusTransitionException`（理由と状態だけ）、`IllegalArgumentException("差し戻しには理由が要ります")`、
+    `InputValidationException`（決まった文だけ）で、担当者名・理由を入れていない
+  - (4) 足したテストの名前と理由の値は「テスト 担当A〜D」「テスト用の否決理由」「テスト用の差し戻し理由」。ほかに、同時の差し戻しのテストで2人の理由を見分けるための「テスト用の差し戻し理由A」「…B」と、
+    空白を取り除くテストの前後に空白を付けた値がある。13〜19桁の数字の並びに当たるのは、`CorrectionInputValidatorTest` の version の誤りの値「123456789012345678901」（21桁）だけ。
+    これは `StatusChangeInputValidatorTest` と同じ値で、カード番号の形ではない
+  - (5) `CardApplicationController` で、`status-changes` の経路は `service.changeStatus` だけ、`corrections` の経路は `service.correct` だけを呼ぶ
+
 - [ ] T126 [quickstart.md](quickstart.md) の 9（DB・API・画面の #1〜#9）を、人が行う。
   **完了の条件**：人が確かめた結果をこのタスクの下に記録した。見た目（確認の枠・360px）で直すものが見つかったら、新しいタスクとして足し、直すかどうかは人が決める
 - [ ] T127 PR を出す前に、スキル②（pre-pr-check）を使う（CLAUDE.md）。main に入ってデプロイしたあと、EC2 で Flyway の V3 が当たったこと（起動のログ）と、quickstart.md 9 の画面の #1・#2・#4 を確かめる。
