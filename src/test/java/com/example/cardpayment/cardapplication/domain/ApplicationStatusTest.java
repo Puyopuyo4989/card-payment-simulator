@@ -55,11 +55,12 @@ class ApplicationStatusTest {
     }
 
     @Test
-    void 承認と否決だけが最終の状態() {
-        assertThat(ApplicationStatus.APPLIED.isFinal()).isFalse();
-        assertThat(ApplicationStatus.UNDER_REVIEW.isFinal()).isFalse();
-        assertThat(ApplicationStatus.APPROVED.isFinal()).isTrue();
-        assertThat(ApplicationStatus.REJECTED.isFinal()).isTrue();
+    void 承認と否決だけが審査の決まった状態() {
+        // 2026-12-01 に isFinal から名前を変えた（差し戻せるので「最終」ではない。research.md R19）
+        assertThat(ApplicationStatus.APPLIED.isDecided()).isFalse();
+        assertThat(ApplicationStatus.UNDER_REVIEW.isDecided()).isFalse();
+        assertThat(ApplicationStatus.APPROVED.isDecided()).isTrue();
+        assertThat(ApplicationStatus.REJECTED.isDecided()).isTrue();
     }
 
     @ParameterizedTest

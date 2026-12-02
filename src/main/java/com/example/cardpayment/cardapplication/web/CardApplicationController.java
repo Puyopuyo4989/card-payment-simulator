@@ -122,8 +122,11 @@ public class CardApplicationController {
     private static String transitionMessage(StatusTransitionException.Reason reason) {
         return switch (reason) {
             case REVIEW_REQUIRED_FIRST -> "承認・否決の前に、先に「審査中」にしてください";
-            case ALREADY_DECIDED -> "審査が終わった申込の状態は変えられません";
+            // 新しい文（先に差し戻す）にするのは tasks T118
+            case CORRECTION_REQUIRED -> "審査が終わった申込の状態は変えられません";
             case NOT_ALLOWED -> "この状態には変えられません。変えられるのは「申込→審査中」「審査中→承認」「審査中→否決」だけです";
+            // status-changes から出ることはない（差し戻しだけが出す。spec FR-032）
+            case NOT_DECIDED -> "差し戻せるのは、承認・否決の申込だけです";
         };
     }
 

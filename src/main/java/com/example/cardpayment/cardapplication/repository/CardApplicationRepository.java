@@ -185,7 +185,9 @@ public class CardApplicationRepository {
                                 ApplicationStatus.valueOf(rs.getString("from_status")),
                                 ApplicationStatus.valueOf(rs.getString("to_status")),
                                 rs.getString("staff_name"),
-                                rs.getString("rejection_reason")))
+                                rs.getString("rejection_reason"),
+                                // 差し戻しの理由の読み書きは tasks T114 で足す
+                                null))
                 .list();
     }
 

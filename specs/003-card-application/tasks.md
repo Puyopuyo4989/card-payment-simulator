@@ -724,9 +724,9 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for 差し戻し：ドメイン（先に書き、red を確かめる）
 
-- [ ] T106 [P] [US3] `{test}/{ca}/domain/ApplicationStatusTest.java` の `isFinal()` の4つの確かめを `isDecided()` に直す（上の表。真偽の期待値は変えない：申込・審査中は false、承認・否決は true）。
+- [X] T106 [P] [US3] `{test}/{ca}/domain/ApplicationStatusTest.java` の `isFinal()` の4つの確かめを `isDecided()` に直す（上の表。真偽の期待値は変えない：申込・審査中は false、承認・否決は true）。
   **完了の条件**：`isDecided` がないのでコンパイルに失敗する（red）ことを確かめ、記録した。ほかのテストに変更がない
-- [ ] T107 [US3] `{test}/{ca}/domain/CardApplicationTest.java`（Spring も DB も使わない）を直し・足す（data-model.md 8.2）：
+- [X] T107 [US3] `{test}/{ca}/domain/CardApplicationTest.java`（Spring も DB も使わない）を直し・足す（data-model.md 8.2）：
   (1) 16通りの表のうち、承認・否決から の8行の理由を `CORRECTION_REQUIRED` に直す（上の表。`APPROVED → UNDER_REVIEW`・`REJECTED → UNDER_REVIEW` を含む＝ FR-032 の「`changeStatus` では審査中に戻さない」）。ほかの8行は変えない、
   (2) `correct("テスト 担当C", "テスト用の差し戻し理由", now)` が、`APPROVED`・`REJECTED` の申込から、状態が `UNDER_REVIEW`・`updatedAt` が `now`・`version` は変えない申込と、
   `fromStatus` が元の状態・`toStatus = UNDER_REVIEW`・`staffName`・`changedAt = now`・`correctionReason` が渡した理由・`rejectionReason` が null の履歴の行を返す（2通り）、
@@ -736,7 +736,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   (6) `NOT_DECIDED`・`CORRECTION_REQUIRED` の例外のメッセージに、担当者名・理由が含まれない（R11-1）、
   (7) `changeStatus` で作る履歴の行（3通りの許される変更）の `correctionReason` は null。
   **完了の条件**：(1)〜(7) が、今のコードで失敗する（red。`CORRECTION_REQUIRED`・`NOT_DECIDED`・`correct`・`correctionReason` がないのでコンパイルの失敗）ことを確かめ、記録した。テストの値は R11 と上の架空の値だけ
-- [ ] T108 [P] [US3] `{test}/{ca}/PersonalDataToStringTest.java` に足す（R11-1 の4）：`correctionReason` を入れた `StatusHistoryEntry` の `toString` に、
+- [X] T108 [P] [US3] `{test}/{ca}/PersonalDataToStringTest.java` に足す（R11-1 の4）：`correctionReason` を入れた `StatusHistoryEntry` の `toString` に、
   担当者名「テスト 担当C」と理由「テスト用の差し戻し理由」が含まれない。
   ここでは `StatusHistoryEntry` の分だけを書く（`CorrectionRequest`・`ValidCorrection` は T110、`StatusHistoryResponse` は T117 で書く。
   まだない型を使うと、テスト全体がコンパイルできず、ほかのテストを動かせなくなるため。analyze の F1）。
@@ -744,7 +744,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for 差し戻し：ドメイン
 
-- [ ] T109 [US3] ドメインを変える（data-model.md 8.2・8.5、research.md R19）：
+- [X] T109 [US3] ドメインを変える（data-model.md 8.2・8.5、research.md R19）：
   `{main}/{ca}/domain/ApplicationStatus.java` の `isFinal()` を `isDecided()` に名前を変える（`canChangeTo` は変えない）。
   `{main}/{ca}/domain/StatusTransitionException.java` の理由を `{ REVIEW_REQUIRED_FIRST, CORRECTION_REQUIRED, NOT_ALLOWED, NOT_DECIDED }` にする（`ALREADY_DECIDED` は名前を変える）。
   `{main}/{ca}/domain/StatusHistoryEntry.java` に `String correctionReason`（差し戻しの行だけ。ほかは null）を最後の引数として足し、`toString` には出さない。
@@ -755,6 +755,21 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   `NOT_DECIDED` には contracts 7 の文「差し戻せるのは、承認・否決の申込だけです」を当てる（`switch` を網羅にする。`status-changes` から `NOT_DECIDED` が出ることはない。analyze の U1）。
   **完了の条件**：T106・T107・T108 が green。ほかの既存のテストが、上の表のもの以外は期待値を変えずに green（`./mvnw test` で確かめる。
   `CardApplicationApiTest` の「審査が終わった申込の状態は変えられない」も、この時点では今の文のまま green）
+
+**T106〜T109 の記録（2026-12-02）**
+
+- T106・T107・T108：テストを書いた（T106 は `isFinal` → `isDecided` と名前の変更だけ。T107 は16通りの表の8行を `CORRECTION_REQUIRED` に直し、
+  `changeStatus` の履歴に差し戻しの理由がない3通りと、`correct` の7通り（成功2・`NOT_DECIDED` 2・理由が null・元の申込が変わらない）を足した。T108 は1件）。
+- red の確かめ方（記録）：`./mvnw test-compile` は「Nothing to compile - all classes are up to date」で通ってしまった。エディターの Java の拡張機能が、
+  ソースを直した1秒後に、コンパイルできないテストの .class（「Unresolved compilation problems」を投げる形）を `target/test-classes` に書いていたため（とみられる。確定ではない）。
+  `target/test-classes` を消してやり直そうとした `rm -rf` は、PreToolUse の hook で止められたので、作業を止めてユーザーに報告した。
+  そのあと Stop の hook の `./mvnw verify`（`target/verify-on-stop.log`、00:38）で、エラーが今回足した3クラスだけ
+  （`PersonalDataToStringTest` 1件・`ApplicationStatusTest` 1件・`CardApplicationTest` 29件。どれも `isDecided`・`correct`・`NOT_DECIDED`・`correctionReason`・
+  6引数の `StatusHistoryEntry` がないこと）であることを確かめ、これを red とした
+- T109：実装した。`changeStatus` と `correct` の「状態と更新日時だけを変えた申込」は `withStatus` にまとめた。`CardApplicationRepository` の `findHistory`・
+  テスト（`PersonalDataToStringTest`・`CardApplicationRepositoryTest`）の `StatusHistoryEntry` には、差し戻しの理由に `null` を渡す形にだけ直した（確かめる中身は変えていない）。
+  `transitionMessage` は、`CORRECTION_REQUIRED` に今の文、`NOT_DECIDED` に contracts 7 の文を当てた。
+  `./mvnw test` でバックエンド 1023件すべて green（`CardApplicationApiTest` の「審査が終わった申込の状態は変えられない」も今の文のまま green）
 
 ### 差し戻し：入力チェック（テスト → 実装の1組）
 

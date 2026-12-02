@@ -141,6 +141,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.APPLIED,
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当A",
+                        null,
                         null);
         var reject =
                 new StatusHistoryEntry(
@@ -148,7 +149,8 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.UNDER_REVIEW,
                         ApplicationStatus.REJECTED,
                         "テスト 担当B",
-                        "テスト用の否決理由");
+                        "テスト用の否決理由",
+                        null);
 
         repository.insertHistory(number, review);
         repository.insertHistory(number, reject);

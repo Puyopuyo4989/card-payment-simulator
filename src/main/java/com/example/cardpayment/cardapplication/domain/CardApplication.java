@@ -41,11 +41,12 @@ public record CardApplication(
      */
     public StatusChange changeStatus(
             ApplicationStatus to, String staffName, String rejectionReason, Instant now) {
-        if (status.isFinal()) {
+        if (status.isDecided()) {
+            // 承認・否決は、審査中への変更も含めて状態の変更では変えない。差し戻し（correct）を使う（spec FR-032）
             throw new StatusTransitionException(
-                    StatusTransitionException.Reason.ALREADY_DECIDED, status, to);
+                    StatusTransitionException.Reason.CORRECTION_REQUIRED, status, to);
         }
-        if (status == ApplicationStatus.APPLIED && to.isFinal()) {
+        if (status == ApplicationStatus.APPLIED && to.isDecided()) {
             throw new StatusTransitionException(
                     StatusTransitionException.Reason.REVIEW_REQUIRED_FIRST, status, to);
         }
@@ -57,23 +58,46 @@ public record CardApplication(
         if (rejecting && rejectionReason == null) {
             throw new IllegalArgumentException("否決には理由が要ります");
         }
-        CardApplication changed =
-                new CardApplication(
-                        applicationNumber,
-                        nameKanji,
-                        nameKana,
-                        birthDate,
-                        annualIncome,
-                        employerName,
-                        phoneNumber,
-                        to,
-                        appliedAt,
-                        now,
-                        version);
         var history =
                 new StatusHistoryEntry(
-                        now, status, to, staffName, rejecting ? rejectionReason : null);
-        return new StatusChange(changed, history);
+                        now, status, to, staffName, rejecting ? rejectionReason : null, null);
+        return new StatusChange(withStatus(to, now), history);
+    }
+
+    /**
+     * 承認・否決の申込を審査中に差し戻す（data-model.md 8.2、spec FR-027・FR-032）。この申込は変えず、変更後の申込と、
+     * 差し戻しの理由のある履歴の1行を返す。version を増やすのは DB なので、ここでは変えない。
+     *
+     * @param correctionReason 差し戻しの理由。必須（入力チェックで先に確かめる）
+     * @throws StatusTransitionException 承認・否決でない申込（NOT_DECIDED）
+     */
+    public StatusChange correct(String staffName, String correctionReason, Instant now) {
+        ApplicationStatus to = ApplicationStatus.UNDER_REVIEW;
+        if (!status.isDecided()) {
+            throw new StatusTransitionException(
+                    StatusTransitionException.Reason.NOT_DECIDED, status, to);
+        }
+        if (correctionReason == null) {
+            throw new IllegalArgumentException("差し戻しには理由が要ります");
+        }
+        var history = new StatusHistoryEntry(now, status, to, staffName, null, correctionReason);
+        return new StatusChange(withStatus(to, now), history);
+    }
+
+    /** 状態と更新日時だけを変えた申込。 */
+    private CardApplication withStatus(ApplicationStatus to, Instant now) {
+        return new CardApplication(
+                applicationNumber,
+                nameKanji,
+                nameKana,
+                birthDate,
+                annualIncome,
+                employerName,
+                phoneNumber,
+                to,
+                appliedAt,
+                now,
+                version);
     }
 
     /** 個人情報を出さず、申込番号と状態だけを出す（research.md R11-1 の4）。 */

@@ -88,9 +88,24 @@ class PersonalDataToStringTest {
                         ApplicationStatus.UNDER_REVIEW,
                         ApplicationStatus.REJECTED,
                         "テスト 担当A",
-                        "テスト用の否決理由");
+                        "テスト用の否決理由",
+                        null);
 
         assertThat(entry.toString()).doesNotContain("テスト 担当A", "テスト用の否決理由");
+    }
+
+    @Test
+    void 差し戻しの履歴の行のtoStringに担当者名と差し戻しの理由を出さない() {
+        var entry =
+                new StatusHistoryEntry(
+                        NOW,
+                        ApplicationStatus.APPROVED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        "テスト 担当C",
+                        null,
+                        "テスト用の差し戻し理由");
+
+        assertThat(entry.toString()).doesNotContain("テスト 担当C", "テスト用の差し戻し理由");
     }
 
     // レスポンス。Spring MVC は DEBUG のとき本文の toString をログに書くので、設定（R11-1 の6）に加えて二重に守る

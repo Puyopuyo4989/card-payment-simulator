@@ -23,8 +23,11 @@ public enum ApplicationStatus {
         };
     }
 
-    /** 審査が終わった状態（承認・否決）。ここからはどの状態にも変えられない。 */
-    public boolean isFinal() {
+    /**
+     * 審査の結果が決まった状態（承認・否決）。状態の変更（changeStatus）ではどの状態にも変えられず、 差し戻し（correct）でだけ審査中に戻せる（spec
+     * FR-032、research.md R19。2026-12-01 に isFinal から名前を変えた）。
+     */
+    public boolean isDecided() {
         return this == APPROVED || this == REJECTED;
     }
 
