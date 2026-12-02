@@ -157,7 +157,17 @@ export default function StatusChangeForm({
             setChangedTo(changed.status)
             onChanged(changed)
           }}
-          onConflict={onConflict}
+          // 409 のメッセージは、読み直して欄が入れ替わっても消えないよう、この欄の外（このフォームの上）に出し、
+          // 次に操作するまで残す（spec FR-029。2026-12-02 の画面の確認での指摘）
+          onConflict={(title, detail) => {
+            setChangedTo(null)
+            setOutcome({ kind: 'conflict', title, detail })
+            onConflict()
+          }}
+          onSubmit={() => {
+            setOutcome(null)
+            setChangedTo(null)
+          }}
         />
       ) : (
         <div className="form">

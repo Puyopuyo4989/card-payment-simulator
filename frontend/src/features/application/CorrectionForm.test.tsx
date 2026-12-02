@@ -35,7 +35,10 @@ function renderForm(
   {
     onChanged = vi.fn(),
     onConflict = vi.fn(),
-  }: { onChanged?: () => void; onConflict?: () => void } = {},
+  }: {
+    onChanged?: () => void
+    onConflict?: (title: string, detail: string) => void
+  } = {},
 ) {
   return render(
     <CorrectionForm
@@ -256,7 +259,9 @@ test('状態や版のエラーは、フォームの上に出す', async () => {
 
 // (6) 409
 
-test('ほかの担当者とぶつかったとき、title と detail を出して知らせ、入力は残す', async () => {
+// 2026-12-02 に変えた：409 のメッセージは、読み直して欄が入れ替わっても消えないよう、この欄の中ではなく、
+// 外側の状態の変更のフォームに title と detail を渡して出してもらう（spec FR-029。画面の確認での指摘）
+test('ほかの担当者とぶつかったとき、title と detail を外に渡して知らせ、この欄の中には出さず、入力は残す', async () => {
   const user = userEvent.setup()
   const onConflict = vi.fn()
   correctMock.mockResolvedValue({
@@ -269,14 +274,41 @@ test('ほかの担当者とぶつかったとき、title と detail を出して
   await fillAndAsk(user)
   await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
 
-  const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
-  expect(alert).toHaveTextContent(
-    '最新の状態を確かめてから、もう一度操作してください',
+  await waitFor(() =>
+    expect(onConflict).toHaveBeenCalledWith(
+      'ほかの担当者が先に状態を変えました',
+      '最新の状態を確かめてから、もう一度操作してください',
+    ),
   )
   expect(onConflict).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByLabelText('担当者名')).toHaveValue(STAFF)
   expect(screen.getByLabelText('差し戻しの理由')).toHaveValue(REASON)
+})
+
+test('「差し戻しを確定する」を押したら、送る前に外に知らせる（前の 409 のメッセージを消してもらう）', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  correctMock.mockImplementation(async () => {
+    // 送る時点で、すでに知らせている
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    return { kind: 'unexpectedError' }
+  })
+  render(
+    <CorrectionForm
+      detail={detailIn('APPROVED')}
+      onChanged={vi.fn()}
+      onConflict={vi.fn()}
+      onSubmit={onSubmit}
+    />,
+  )
+
+  await fillAndAsk(user)
+  expect(onSubmit).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  await screen.findByRole('alert')
+  expect(correctMock).toHaveBeenCalledTimes(1)
 })
 
 // (7) 予期しないエラー

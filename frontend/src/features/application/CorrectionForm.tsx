@@ -9,8 +9,13 @@ type Props = {
   detail: ApplicationDetail
   /** 差し戻せたとき。変更後の詳細を渡す */
   onChanged: (detail: ApplicationDetail) => void
-  /** ほかの担当者が先に変えていたとき。詳細を読み直してもらう */
-  onConflict: () => void
+  /**
+   * ほかの担当者が先に変えていたとき。詳細を読み直してもらう。409 の title・detail は、この欄の中ではなく、
+   * 読み直して欄が入れ替わっても消えない外側に出してもらう（spec FR-029。2026-12-02 の画面の確認での指摘）
+   */
+  onConflict: (title: string, detail: string) => void
+  /** 「差し戻しを確定する」を押して送る前。外側に出している前の 409 のメッセージを消してもらう */
+  onSubmit?: () => void
 }
 
 /**
@@ -23,6 +28,7 @@ export default function CorrectionForm({
   detail,
   onChanged,
   onConflict,
+  onSubmit,
 }: Props) {
   const [staffName, setStaffName] = useState('')
   const [correctionReason, setCorrectionReason] = useState('')
@@ -77,6 +83,7 @@ export default function CorrectionForm({
   }
 
   async function handleConfirm() {
+    onSubmit?.()
     setSubmitting(true)
     const result = await correct(detail.applicationNumber, {
       staffName,
@@ -92,12 +99,13 @@ export default function CorrectionForm({
       onChanged(result.result)
       return
     }
-    setOutcome(result)
     setReturnFocus((count) => count + 1)
     if (result.kind === 'conflict') {
-      // 入力していた担当者名と理由は残し、最新の詳細を読み直してもらう（FR-029）
-      onConflict()
+      // 入力していた担当者名と理由は残し、最新の詳細を読み直してもらう。メッセージは外側に出してもらう（FR-029）
+      onConflict(result.title, result.detail)
+      return
     }
+    setOutcome(result)
   }
 
   return (
@@ -105,13 +113,6 @@ export default function CorrectionForm({
       {corrected && (
         <p ref={statusRef} role="status" tabIndex={-1} className="notice">
           審査中に変更しました
-        </p>
-      )}
-      {outcome?.kind === 'conflict' && (
-        <p className="field-error" role="alert">
-          {outcome.title}
-          <br />
-          {outcome.detail}
         </p>
       )}
       {outcome &&
