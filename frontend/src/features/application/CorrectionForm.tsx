@@ -22,7 +22,7 @@ type Props = {
  * 承認・否決の申込を「審査中」に差し戻すフォーム（2026-12-01。spec FR-027・FR-031、research.md R18 案A）。
  * 担当者名と理由を入れて「差し戻す」を押すと、同じ欄の中に確認を出す（ポップアップは使わない）。
  * 「差し戻しを確定する」で API を呼び、「やめる」で入力に戻る。入力のチェックはサーバーが行う（R1）。
- * 成功・409・入力エラー・予期しないエラーの出し方は、状態の変更のフォームと同じ
+ * 入力エラー・予期しないエラーはこの欄の中に出す。成功の知らせと 409 のメッセージは、この欄が外れても残るよう外側のフォームが出す
  */
 export default function CorrectionForm({
   detail,
@@ -34,7 +34,6 @@ export default function CorrectionForm({
   const [correctionReason, setCorrectionReason] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [corrected, setCorrected] = useState(false)
   const [outcome, setOutcome] = useState<ApiOutcome<
     ApplicationDetail,
     CorrectionField
@@ -44,7 +43,6 @@ export default function CorrectionForm({
 
   const confirmRef = useRef<HTMLParagraphElement>(null)
   const askRef = useRef<HTMLButtonElement>(null)
-  const statusRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     if (confirming) {
@@ -56,11 +54,6 @@ export default function CorrectionForm({
       askRef.current?.focus()
     }
   }, [returnFocus])
-  useEffect(() => {
-    if (corrected) {
-      statusRef.current?.focus()
-    }
-  }, [corrected])
 
   const errors = outcome?.kind === 'inputError' ? outcome.errors : []
   const { attributes: errorAttributes, message: errorMessage } =
@@ -73,7 +66,6 @@ export default function CorrectionForm({
 
   function handleAsk() {
     setOutcome(null)
-    setCorrected(false)
     setConfirming(true)
   }
 
@@ -93,9 +85,9 @@ export default function CorrectionForm({
     setSubmitting(false)
     setConfirming(false)
     if (result.kind === 'success') {
+      // 成功すると詳細が審査中になり、この欄は外れる。知らせは外側の状態の変更のフォームが出す（2026-12-02 の PR 前の確認での指摘1）
       setStaffName('')
       setCorrectionReason('')
-      setCorrected(true)
       onChanged(result.result)
       return
     }
@@ -110,11 +102,6 @@ export default function CorrectionForm({
 
   return (
     <div className="form">
-      {corrected && (
-        <p ref={statusRef} role="status" tabIndex={-1} className="notice">
-          審査中に変更しました
-        </p>
-      )}
       {outcome &&
         outcome.kind !== 'inputError' &&
         outcome.kind !== 'conflict' && (

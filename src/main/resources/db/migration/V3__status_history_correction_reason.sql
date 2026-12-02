@@ -10,6 +10,7 @@ ALTER TABLE card_application_status_history
 
 -- 差し戻しの行には理由が必ずあり、差し戻しでない行には理由がない。
 -- 既存の行には差し戻しの行がなく、correction_reason は NULL で足されるので、この制約に違反する行はない（research.md R19）
+-- 後で V4 から名前で外したり変えたりできるよう、名前を付ける（2026-12-02 の PR 前の確認での指摘。main に入る前に直した）
 ALTER TABLE card_application_status_history
-    ADD CHECK (((from_status IN ('APPROVED', 'REJECTED')) AND to_status = 'UNDER_REVIEW')
+    ADD CONSTRAINT status_history_correction_reason_check CHECK (((from_status IN ('APPROVED', 'REJECTED')) AND to_status = 'UNDER_REVIEW')
                = (correction_reason IS NOT NULL));

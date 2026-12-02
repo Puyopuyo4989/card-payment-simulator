@@ -155,7 +155,9 @@ test('「やめる」を押すと、確認を消し、API を呼ばず、入力�
 
 // (4) 確定
 
-test('「差し戻しを確定する」を押すと、入力のままの値と版を文字列にして1回だけ送り、成功したら詳細を渡して知らせにフォーカスを移す', async () => {
+// 2026-12-02 に期待を変えた（PR 前の確認での指摘1。ユーザーの指示）：成功するとこの欄は外れ、知らせは外側の状態の変更のフォームが出すので、
+// この欄の中には知らせを出さない（前は「知らせにフォーカスを移す」を確かめていた）
+test('「差し戻しを確定する」を押すと、入力のままの値と版を文字列にして1回だけ送り、成功したら詳細を外に渡し、この欄の中には知らせを出さない', async () => {
   const user = userEvent.setup()
   const onChanged = vi.fn()
   const corrected = { ...detailIn('UNDER_REVIEW', 3) }
@@ -184,10 +186,9 @@ test('「差し戻しを確定する」を押すと、入力のままの値と�
 
   resolve({ kind: 'success', result: corrected })
 
-  const status = await screen.findByRole('status')
-  expect(status).toHaveTextContent('審査中に変更しました')
-  expect(onChanged).toHaveBeenCalledWith(corrected)
-  await waitFor(() => expect(status).toHaveFocus())
+  await waitFor(() => expect(onChanged).toHaveBeenCalledWith(corrected))
+  expect(onChanged).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
 // (5) 入力エラー

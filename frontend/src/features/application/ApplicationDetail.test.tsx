@@ -351,6 +351,75 @@ test('状態の変更の 409 のメッセージは、入れ替わった差し戻
   ).not.toBeInTheDocument()
 })
 
+// 409 のあと読み直して欄が入れ替わると、押したボタンが消えてフォーカスの行き先がなくなる。
+// そのときは 409 のメッセージにフォーカスを移す（2026-12-02 の PR 前の確認での指摘4。状態の変更と差し戻しでそろえる）
+
+test('差し戻しで 409 になり、読み直して状態の変更の欄に入れ替わったら、409 のメッセージにフォーカスを移す', async () => {
+  const user = userEvent.setup()
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: approvedDetail })
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...approvedDetail, status: 'UNDER_REVIEW', version: 3 },
+    })
+  vi.mocked(correct).mockResolvedValue(CONFLICT)
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  await screen.findByRole('button', { name: '決定する' })
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('審査中で承認して 409 になり、読み直して差し戻しの欄に入れ替わったら、409 のメッセージにフォーカスを移す', async () => {
+  const user = userEvent.setup()
+
+  await conflictOnApproveThenRejectedByOther(user)
+
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('409 のあと読み直しても欄が入れ替わらなければ、押したボタンにフォーカスを戻す', async () => {
+  const user = userEvent.setup()
+  const underReview: Detail = {
+    ...rejected,
+    status: 'UNDER_REVIEW',
+    version: 1,
+    history: [rejected.history[0]],
+  }
+  // ほかの担当者が承認して差し戻したので、読み直しても審査中のまま（版だけが進む）
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: underReview })
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...underReview, version: 3 },
+    })
+  vi.mocked(changeStatus).mockResolvedValue(CONFLICT)
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  await waitFor(() => expect(getDetailMock).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'ほかの担当者が先に状態を変えました',
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '決定する' })).toHaveFocus(),
+  )
+})
+
 /** 表の見出しの行を除いた、各行のセルの文字 */
 function rowsOf(table: HTMLElement) {
   return within(table)

@@ -540,6 +540,23 @@ class CardApplicationApiTest {
     }
 
     @Test
+    void 差し戻しのversionはJSONの数値で送ってもよい() {
+        // contracts 7 の「JSON の数値でもよい」を、差し戻しの API でも確かめる（2026-12-02 の PR 前の確認での指摘）
+        registerApproved();
+
+        var result =
+                correct(
+                        "A00000001",
+                        """
+                        {"staffName":"テスト 担当C","correctionReason":"テスト用の差し戻し理由","version":2}
+                        """);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("UNDER_REVIEW");
+        assertUnchanged("UNDER_REVIEW", 3, 3);
+    }
+
+    @Test
     void 差し戻したあと否決に選び直せる() {
         registerApproved();
         assertThat(correct("A00000001", correction("2"))).hasStatus(HttpStatus.OK);

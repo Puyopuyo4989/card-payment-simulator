@@ -82,8 +82,8 @@ curl -s -X POST http://localhost:8080/api/card-applications/$N/status-changes \
 期待する結果：1つ目は 200（`UNDER_REVIEW`、`version` 1、履歴1行）。2つ目は **409**（何も変わらない）。3つ目は 200（`REJECTED`、`version` 2、履歴2行で、2行目に理由）。
 
 **許されない変更（US3-6・US3-7）**: 新しく登録した申込に `{"toStatus":"APPROVED","staffName":"テスト 担当A","version":"0"}` を送ると 400
-（`toStatus` に「先に「審査中」にしてください」）。上の否決した申込に `version` 2 で `UNDER_REVIEW` を送ると 400（「審査が終わった申込の状態は変えられません」）。
-【2026-12-01 に変更】差し戻しを作ったあとは、最後のメッセージは「承認・否決を変えるときは、先に「審査中」に差し戻してください」になる（9）。
+（`toStatus` に「先に「審査中」にしてください」）。上の否決した申込に `version` 2 で `UNDER_REVIEW` を送ると 400（「承認・否決を変えるときは、先に「審査中」に差し戻してください」）。
+【2026-12-01 に変更】差し戻しを作る前は「審査が終わった申込の状態は変えられません」だった（9。2026-12-02 に、今の動きに合わせて例の文を直した）。
 
 **一覧と詳細（US2）**: `GET /api/card-applications`、`GET /api/card-applications?status=REJECTED`、`GET /api/card-applications/$N`、
 `GET /api/card-applications/A99999999`（404）を呼び、contracts の形と並び順を確かめる。

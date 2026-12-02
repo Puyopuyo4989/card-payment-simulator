@@ -905,9 +905,10 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   「差し戻しを確定する」「やめる」のボタンが出る。確認の文にフォーカスがある。確認のあいだ、担当者名・理由の欄は変えられない（`readOnly` か `disabled`）。`window.confirm` を呼ばない（`vi.spyOn(window, 'confirm')`）、
   (3) 「やめる」を押すと、確認が消え、`correct` を呼ばず、入力は残り、「差し戻す」にフォーカスが戻る（US3-15）、
   (4) 「差し戻しを確定する」を押すと、`correct('A00000001', { staffName, correctionReason, version: '2' })` を1回だけ呼び、押しているあいだはボタンを押せない。
-  成功したら `onChanged` に結果を渡し、「審査中に変更しました」（`role="status"`）にフォーカスが移る、
+  成功したら `onChanged` に結果を渡す。【2026-12-02 に変更】この欄の中には知らせを出さない（成功するとこの欄は外れ、「審査中に変更しました」は外側の `StatusChangeForm` が出してフォーカスを移す。PR 前の確認での指摘1）、
   (5) 400 のとき、確認を閉じて入力に戻り、`staffName`・`correctionReason` の誤りをそれぞれの欄の下に一度に出す（`aria-invalid`・`aria-describedby` は今の状態の変更のフォームと同じ）。`status`・`version` の誤りはフォームの上に出す、
-  (6) 409 のとき、`title` と `detail` を `role="alert"` で出し、`onConflict` を呼ぶ。入力した担当者名と理由は残る、
+  (6) 409 のとき、【2026-12-02 に変更】`title` と `detail` を `onConflict(title, detail)` で外に渡し、この欄の中には出さない。
+  外側の `StatusChangeForm` が、読み直して欄が入れ替わっても消えない場所に `role="alert"` で出す（spec FR-029。T126 の画面の確認での指摘）。入力した担当者名と理由は残る、
   (7) 予期しないエラーのとき、「状態を変えられませんでした。もう一度お試しください」、
   (8) 空のまま「差し戻す」→「差し戻しを確定する」でも、API に空の文字列で送る（入力のチェックはサーバーだけ。R1）。
   `StatusChangeForm.test.tsx` は、上の表のとおり「%s のときはフォームの代わりにメッセージを出す」を、「%s のときは差し戻しの欄を出す」（担当者名・差し戻しの理由・「差し戻す」が出る。ラジオボタン・「決定する」・「審査中にする」は出ない）に直す。
@@ -991,6 +992,22 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   （最初は古い jar で見ていたため、直っていないように見えた）。見た目（確認の枠・360px）で直すものはなかった。T126 を完了にした
 - [ ] T127 PR を出す前に、スキル②（pre-pr-check）を使う（CLAUDE.md）。main に入ってデプロイしたあと、EC2 で Flyway の V3 が当たったこと（起動のログ）と、quickstart.md 9 の画面の #1・#2・#4 を確かめる。
   **完了の条件**：pre-pr-check の結果の一覧を PR の説明文に貼った。EC2 で確かめた結果をこのタスクの下に記録した。AI の出力を人が確かめた結果は、人が `docs/ai-review-log.md` に記録する
+
+**T127 の1回目の pre-pr-check（2026-12-02）で見つけたものと直したもの**
+
+- 1回目の結果：失敗0。要確認は、コミットしていない tasks.md の変更（ユーザーが頼んだ記録。`a88a047` でコミットした）と、レビューの Minor 5件。
+  analyze は CRITICAL 0・HIGH 0・MEDIUM 1・LOW 2。直し方はユーザーが決めた
+- 指摘1：`CorrectionForm` の「審査中に変更しました」の知らせとそこへのフォーカスは、画面では出ない（成功するとこの欄が外れ、外側の `StatusChangeForm` が知らせを出す）ので消した。
+  `CorrectionForm.test.tsx` の (4) は、ユーザーの指示で期待を「詳細を外に渡し、この欄の中には知らせを出さない」に変えた（変える前は red）
+- 指摘2：V3 の CHECK 制約に `status_history_correction_reason_check` の名前を付けた（main に入る前なので V3 を直した。ADR 0011）。
+  `SchemaMigrationTest` に名前を確かめるテストを足した（直す前は red：制約が見つからない）。
+  V3 を当てたことのある手元の DB は、Flyway の checksum が合わなくなる。そのときは手元の DB を作り直す
+- 指摘3：差し戻しの API に、`version` を JSON の数値で送っても 200 になるテストを足した（守るためのテスト。足したときから green）
+- 指摘4：409 のあと読み直して欄が入れ替わったら、409 のメッセージ（`tabIndex={-1}`）にフォーカスを移すようにした。状態の変更と差し戻しの両方で同じ。
+  入れ替わらないときは、今までどおり押したボタンに戻す。`ApplicationDetail.test.tsx` に3件を足した（入れ替わる2件は直す前は red、入れ替わらない1件は守るためのテストで直す前から green）
+- 指摘5：ADR 0013 と data-model.md の古い名前は書き換えず、「2026-12-02 から `isDecided`・`CORRECTION_REQUIRED`」の注記を足した
+- analyze の MEDIUM（T121 の (4)・(6) の説明）と LOW（quickstart.md の「許されない変更」の例の文）を、今の動きに合わせて直した。
+  LOW（T073・T101 の印）は、ユーザーがレビューログを書いたあとに印を付けるので触っていない
 
 **Checkpoint**: quickstart.md 9 がすべて通る。spec の US3-7・US3-9〜US3-16、FR-027〜FR-032、SC-004 を満たす。
 

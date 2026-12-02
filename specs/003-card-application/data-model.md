@@ -103,7 +103,7 @@
 | 今の状態 | 頼まれた状態 | 理由 | メッセージの意味 |
 |---|---|---|---|
 | `APPLIED` | `APPROVED`・`REJECTED` | `REVIEW_REQUIRED_FIRST` | 先に「審査中」にする必要がある（US3-6） |
-| `APPROVED`・`REJECTED` | どれでも | `ALREADY_DECIDED` | 審査が終わった申込の状態は変えられない（US3-7） |
+| `APPROVED`・`REJECTED` | どれでも | `ALREADY_DECIDED`（2026-12-02 から `CORRECTION_REQUIRED`。8 を参照） | 審査が終わった申込の状態は変えられない（US3-7） |
 | `APPLIED` | `APPLIED` | `NOT_ALLOWED` | この状態には変えられない |
 | `UNDER_REVIEW` | `APPLIED`・`UNDER_REVIEW` | `NOT_ALLOWED` | 同上 |
 
@@ -176,7 +176,7 @@
 | `CardApplication` | `domain` | 申込（保存されたもの）。`changeStatus` で遷移のルールを確かめ、変更後の申込と履歴の行を返す（自分は変えない） |
 | `NewCardApplication` | `domain` | 入力チェックを通った登録の内容（6項目） |
 | `StatusHistoryEntry` | `domain` | 履歴の1行 |
-| `StatusTransitionException` | `domain` | 許されない遷移。理由（`REVIEW_REQUIRED_FIRST`・`ALREADY_DECIDED`・`NOT_ALLOWED`）を持つ |
+| `StatusTransitionException` | `domain` | 許されない遷移。理由（`REVIEW_REQUIRED_FIRST`・`ALREADY_DECIDED`・`NOT_ALLOWED`）を持つ（2026-12-02 から `ALREADY_DECIDED` は `CORRECTION_REQUIRED`、`NOT_DECIDED` を足した。8 を参照） |
 | `CardApplicationRepository` | `repository` | `JdbcClient` で読み書きする。`updateStatus` は更新した行の数を返す |
 | `CardApplicationService` | `service` | `@Transactional`。登録・一覧・詳細・状態の変更の流れ（4 の 3〜7） |
 | `ApplicationNotFoundException`・`StatusConflictException` | `service` | 404・409 のもと。`ApiExceptionHandler` が Problem Details に変える |

@@ -59,6 +59,23 @@ export default function StatusChangeForm({
   const { attributes: errorAttributes, message: errorMessage } =
     fieldErrors(errors)
   const actions = nextActions(detail.status)
+  // 承認・否決のときは差し戻しの欄、それ以外は状態の変更の欄を出す
+  const decided = actions.length === 0
+
+  // 409 のあと読み直して欄が入れ替わると、押したボタンが消えてフォーカスの行き先がなくなるので、
+  // 409 のメッセージにフォーカスを移す（2026-12-02 の PR 前の確認での指摘4）。入れ替わらなければ押したボタンに戻したままにする
+  const conflictRef = useRef<HTMLParagraphElement>(null)
+  // 409 になったときにどちらの欄だったか。次に操作したら忘れる
+  const decidedAtConflict = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (
+      decidedAtConflict.current !== null &&
+      decidedAtConflict.current !== decided
+    ) {
+      decidedAtConflict.current = null
+      conflictRef.current?.focus()
+    }
+  }, [decided])
   const twoStep = actions.length > 1
   // 審査の結果を選ばずに送ったときの toStatus の誤りは、選ぶ欄の下に、画面の言葉で出す
   const decisionMissing =
@@ -76,6 +93,7 @@ export default function StatusChangeForm({
   async function submit(toStatus: ApplicationStatus | '') {
     setOutcome(null)
     setChangedTo(null)
+    decidedAtConflict.current = null
     setSubmitting(true)
     const result = await changeStatus(detail.applicationNumber, {
       toStatus,
@@ -96,6 +114,7 @@ export default function StatusChangeForm({
     setOutcome(result)
     if (result.kind === 'conflict') {
       // 入力していた担当者名と選んだ結果は残し、最新の詳細を読み直してもらう（FR-019）
+      decidedAtConflict.current = decided
       onConflict()
     }
   }
@@ -129,7 +148,7 @@ export default function StatusChangeForm({
         </p>
       )}
       {outcome?.kind === 'conflict' && (
-        <p className="field-error" role="alert">
+        <p ref={conflictRef} className="field-error" role="alert" tabIndex={-1}>
           {outcome.title}
           <br />
           {outcome.detail}
@@ -147,7 +166,7 @@ export default function StatusChangeForm({
           {error.message}
         </p>
       ))}
-      {actions.length === 0 ? (
+      {decided ? (
         // 承認・否決のときは、状態の変更の代わりに差し戻しの欄を出す（2026-12-01。spec FR-027・FR-032）。
         // 差し戻すと詳細が審査中になり、この欄は消えるので、成功の知らせはこのフォームの方で出す
         <CorrectionForm
@@ -162,11 +181,13 @@ export default function StatusChangeForm({
           onConflict={(title, detail) => {
             setChangedTo(null)
             setOutcome({ kind: 'conflict', title, detail })
+            decidedAtConflict.current = decided
             onConflict()
           }}
           onSubmit={() => {
             setOutcome(null)
             setChangedTo(null)
+            decidedAtConflict.current = null
           }}
         />
       ) : (

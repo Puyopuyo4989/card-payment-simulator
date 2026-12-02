@@ -163,6 +163,23 @@ class SchemaMigrationTest {
         assertThat(success).isTrue();
     }
 
+    @Test
+    void 差し戻しの理由の制約には名前が付いている() {
+        // 自動で付く名前に頼らず、後で V4 から名前で外したり変えたりできるようにする（ADR 0011。2026-12-02 の PR 前の確認での指摘）
+        String definition =
+                jdbcClient
+                        .sql(
+                                """
+                                SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                                WHERE conrelid = 'card_application_status_history'::regclass
+                                  AND conname = 'status_history_correction_reason_check'
+                                """)
+                        .query(String.class)
+                        .single();
+
+        assertThat(definition).startsWith("CHECK").contains("correction_reason IS NOT NULL");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"APPROVED", "REJECTED"})
     void 差し戻しの履歴は理由がないと入らない(String from) {
