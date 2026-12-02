@@ -386,6 +386,8 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   devcontainer の設定で `java.autobuild.enabled` を `false` にするかを検討する。
   あわせて、11/26・11/30 に誰かが動かした verify の件（テスト用の JVM が止まった件など）と関係があるかも調べる。
   それまでは、`target/` の古いクラスを消したいときは `rm -rf` ではなく `./mvnw clean` を使う（ユーザーの指示）
+- 2026-12-02 に足した（ユーザーが決定）：2026-12-02、スキル②の verify の最中に、Stop の hook が2つ目の verify を動かし、npm ci で node_modules が作り直されて1つ目が失敗した。
+  11/26・11/30 の、誰も動かしていない verify と同じ形。other_builds.py の検出が効かなかった理由を調べ、hook どうしがぶつからない仕組みを入れる
 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
   一覧の API が `search` を呼ぶようになり、本番のコードから呼ばれなくなったため）。Should を外すときの戻り先として、この1行は残す。
