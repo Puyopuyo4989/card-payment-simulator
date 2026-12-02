@@ -776,7 +776,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 テストと実装を1組ずつ進める（analyze の F2）。まだない型・メソッドを使うテストを書いたまま次のテストに進むと、テスト全体がコンパイルできず、
 次のテストの red を正しい理由で確かめられないため。
 
-- [ ] T110 [US3] 差し戻しの入力チェックのテストを、新しいファイル `{test}/{ca}/web/CorrectionInputValidatorTest.java` に書く（DB も Spring も使わない。data-model.md 8.3、contracts 7 のメッセージを一字一句で）。
+- [X] T110 [US3] 差し戻しの入力チェックのテストを、新しいファイル `{test}/{ca}/web/CorrectionInputValidatorTest.java` に書く（DB も Spring も使わない。data-model.md 8.3、contracts 7 のメッセージを一字一句で）。
   あわせて `{test}/{ca}/PersonalDataToStringTest.java` に、`CorrectionRequest`・`ValidCorrection` の `toString` に担当者名「テスト 担当C」と理由「テスト用の差し戻し理由」が含まれないことを足す（analyze の F1。T108 から移した）：
   (1) 正しい入力で `ValidCorrection(staffName, correctionReason, version)` を返し、前後の空白（全角スペースを含む）を取り除いた値になる、
   (2) `staffName` が未入力・空白だけ →「担当者名を入力してください」、50文字ちょうど（4バイトの文字を含む）は通り、51文字 →「担当者名は50文字以内で入力してください」、
@@ -785,11 +785,20 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   (5) 3項目とも誤りのとき、`errors` が `staffName` → `correctionReason` → `version` の順に3件（一度に返す。R17）、
   (6) 誤りのメッセージ（例外のメッセージを含む）に、入力した担当者名・理由が含まれない（R11-1）。
   **完了の条件**：型がないのでコンパイルに失敗する（red）ことを確かめ、記録した
-- [ ] T111 [US3] `{main}/{ca}/web/CorrectionRequest.java`（record。`staffName`・`correctionReason`・`version` の3つの文字列。JSON の数値も文字列として受ける。`toString` に担当者名・理由を出さない）、
+- [X] T111 [US3] `{main}/{ca}/web/CorrectionRequest.java`（record。`staffName`・`correctionReason`・`version` の3つの文字列。JSON の数値も文字列として受ける。`toString` に担当者名・理由を出さない）、
   `{main}/{ca}/web/ValidCorrection.java`（record。`String staffName`・`String correctionReason`・`int version`。`toString` は `version` だけ）、
   `{main}/{ca}/web/CorrectionInputValidator.java`（`@Component`。`staffName` の上限は50、`correctionReason` の上限は500、文字数はコードポイント、`version` の読み方は `StatusChangeInputValidator` と同じ。
   共通にできる部分（担当者名・version の確かめ）は、重ねて書かずに1か所にまとめる）を作る。
   **完了の条件**：T110 が green（`PersonalDataToStringTest` の足した分を含む）。`StatusChangeInputValidatorTest` が期待値を変えずに green。バックエンドのテストがすべて green
+
+**T110・T111 の記録（2026-12-02）**
+
+- T110：`CorrectionInputValidatorTest` を書いた（22通り）。`PersonalDataToStringTest` に `CorrectionRequest`・`ValidCorrection` の2件を足した。
+  `./mvnw test` が COMPILATION ERROR（`CorrectionInputValidator`・`CorrectionRequest`・`ValidCorrection` がない）になることを確かめ、red とした
+  （新しいファイルなので、今回は Maven がコンパイルし直した）
+- T111：3つの型を作った。担当者名・version・文字数の数え方は、新しいクラス `{main}/{ca}/web/OperationInputRules.java`（パッケージの中だけで使う）にまとめ、
+  `StatusChangeInputValidator` からも使う形に直した（重ねて書かない）。`CorrectionInputValidatorTest` 22件・`StatusChangeInputValidatorTest` 35件（期待値は変えていない）・
+  `PersonalDataToStringTest` 10件を含め、バックエンド 1047件すべて green
 
 ### 差し戻し：リポジトリ・サービス（テスト → 実装の1組）
 
