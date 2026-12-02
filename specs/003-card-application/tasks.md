@@ -377,6 +377,16 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   移った先の見出しや最初の入力欄にフォーカスを移すかを検討する
 - Minor 12【2026-12-01、同じレビューの Minor 4。今回はコードを変えない】：アプリは `main.tsx` で `StrictMode` を使うが、テストは `StrictMode` なしで描いている。
   FR-023 の描画の中の setState（`ApplicationPage` の `backToListSignal`）と、effect が2回動くことを前提にした作りなので、`App.test.tsx` の FR-023 のテストのどれか1つを `<StrictMode>` で包んで確かめる
+- Minor 13【2026-12-02、`feature/decision-correction` の2回目の pre-pr-check のコードレビューの Minor 2。今回は直さない（ユーザーが決定）】：
+  `isFinal` → `isDecided`、`ALREADY_DECIDED` → `CORRECTION_REQUIRED` の名前の変更に、日付が2つ書かれている。
+  コードのコメント（`ApplicationStatus.java:28`・`StatusTransitionException.java` など）は「2026-12-01 に変えた」、ADR 0013・data-model.md の注記は「2026-12-02 から」（変えたコミット `9a64b59` は 2026-12-02）。
+  どちらかにそろえるか、「2026-12-01 に決め、2026-12-02 の `9a64b59` で変えた」と書く
+- Minor 14【2026-12-02、同じレビューの Minor 3。今回は直さない】：`{fe}/StatusChangeForm.tsx` の `decidedAtConflict`（409 のときの欄の種類を覚える ref）は、
+  読み直しても欄が入れ替わらなかったときや、読み直しに失敗したときに、値が残ったままになる。今は「欄が入れ替わるのは、操作の成功（その前に null に戻す）か 409 のあとの読み直しだけ」なので不具合にならないが、
+  定期的に読み直す処理などを足すと、思わぬときに 409 のメッセージへフォーカスが移るおそれがある。前提をコメントに書くか、読み直しが終わったときに null に戻す
+- Minor 15【2026-12-02、同じレビューの Minor 4。今回は直さない】：`{fe}/ApplicationDetail.test.tsx` の「409 のあと読み直しても欄が入れ替わらなければ、押したボタンにフォーカスを戻す」は、
+  jsdom が押せなくなったボタンからフォーカスを外さないため、`useReturnFocus` がなくても通るおそれがある（レビューの見立てで、まだ確かめていない）。
+  `expect(alert).not.toHaveFocus()` を足すか、テストの名前を「409 のメッセージにはフォーカスを移さない」寄りにする
 - 2026-12-01 に T072 から移した（ユーザーが決定）：quickstart の 2（Flyway の V2 の適用）・4（curl で API）と、SC-006（100件で一覧が1秒以内）を行う。
   2026-11-25 から未実施。2026-11-30〜12-01 は、ペアレビューの指摘（FR-023〜FR-026）の取り込みを優先したため、次のスプリントで行う
 - C1（`/speckit-analyze`）：テストに、R11 で決めた架空の値以外の値がある（漢字の「テスト タロウ」「テスト%太郎」など）。どれも明らかに架空なので原則IV の違反ではないが、T061 の指示と R11 の決まりがもともと食い違っている。どちらに合わせるかを決める
@@ -1008,6 +1018,9 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - 指摘5：ADR 0013 と data-model.md の古い名前は書き換えず、「2026-12-02 から `isDecided`・`CORRECTION_REQUIRED`」の注記を足した
 - analyze の MEDIUM（T121 の (4)・(6) の説明）と LOW（quickstart.md の「許されない変更」の例の文）を、今の動きに合わせて直した。
   LOW（T073・T101 の印）は、ユーザーがレビューログを書いたあとに印を付けるので触っていない
+- 2回目の pre-pr-check（`25bfcaa`）：失敗0。analyze は CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（T073・T101）。コードレビューは Critical 0・Important 0・Minor 4。
+  Minor 1（V3 を直す前の V3 を当てた手元の DB は起動できなくなる）は、quickstart.md の 9 に手元の DB を作り直す手順を書いた（人が手で行う。EC2 では使わない）。
+  Minor 2〜4 は直さず、「次のスプリントで検討」の Minor 13〜15 に記録した（ユーザーが決定）
 
 **Checkpoint**: quickstart.md 9 がすべて通る。spec の US3-7・US3-9〜US3-16、FR-027〜FR-032、SC-004 を満たす。
 

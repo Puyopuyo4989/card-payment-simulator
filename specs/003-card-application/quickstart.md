@@ -158,8 +158,22 @@ Should を作ったときだけ行う（[research.md](research.md) R13）。
 
 research.md R17・R18 の決定（差し戻し専用の API、入力してから確認）で書いた。入力は架空の値だけにする。
 
+**手元の DB を作り直す（2026-12-02 に V3 を直す前の V3 を当てた、手元の DB だけ）**:
+2026-12-02 の PR 前の確認で、V3 の CHECK 制約に名前を付けた（`25bfcaa`。main に入る前なので V3 を直した。ADR 0011）。
+それより前の V3 を当てた手元の DB では、アプリを起動すると Flyway の validate が checksum の不一致で止まる。そのときは、次のとおり DB を作り直す。
+
+```bash
+docker compose down -v   # 手元の DB のボリューム（db-data）ごと消す
+docker compose up -d     # 空の DB で起動し直す。アプリを起動すると V1〜V3 が当たる
+```
+
+- **手元の開発用の DB（compose.yaml の `db-data`）だけに使う。EC2 では絶対に使わない。**
+  EC2 には古い V3 は当たっていない（V3 はまだ main に入っておらず、デプロイされていない）ので、作り直す必要もない
+- `docker compose down -v` で、手元で登録した架空の申込・変更履歴などの**データがすべて消える**
+- **この操作は人が手で行う。AI は行わない**
+
 **DB**: 2 の SQL に加えて、`SELECT version, success FROM flyway_schema_history WHERE version = '3';` が `3 | t`。
-`\d card_application_status_history` に `correction_reason` の列と、差し戻しの行だけに理由がある `CHECK` がある。
+`\d card_application_status_history` に `correction_reason` の列と、差し戻しの行だけに理由がある `CHECK`（名前は `status_history_correction_reason_check`）がある。
 
 **API**（4 で否決した申込 `$N`、`version` 2 のとき）:
 
