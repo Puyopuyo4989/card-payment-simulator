@@ -696,7 +696,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for 差し戻し：DB（先に書き、red を確かめる）
 
-- [ ] T104 [US3] V3 のテストを `{test}/{ca}/repository/SchemaMigrationTest.java` に足す（`JdbcClient` で SQL を直接実行。既存のテストは変えない）：
+- [X] T104 [US3] V3 のテストを `{test}/{ca}/repository/SchemaMigrationTest.java` に足す（`JdbcClient` で SQL を直接実行。既存のテストは変えない）：
   (1) `flyway_schema_history` に version `3`・`success = true` の行がある、
   (2) 差し戻しの行（`from_status` が `'APPROVED'`・`'REJECTED'`、`to_status = 'UNDER_REVIEW'`）で `correction_reason` が NULL の `INSERT` は `DataIntegrityViolationException`、
   (3) 差し戻しでない行（`APPLIED → UNDER_REVIEW`、`UNDER_REVIEW → APPROVED`、`UNDER_REVIEW → REJECTED`（`rejection_reason` あり））に `correction_reason` がある `INSERT` は失敗する、
@@ -707,12 +707,20 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for 差し戻し：DB
 
-- [ ] T105 [US3] `src/main/resources/db/migration/V3__status_history_correction_reason.sql` を作る（data-model.md 8.1 のとおり）：
+- [X] T105 [US3] `src/main/resources/db/migration/V3__status_history_correction_reason.sql` を作る（data-model.md 8.1 のとおり）：
   `ALTER TABLE card_application_status_history ADD COLUMN correction_reason varchar(500);` と、
   `ALTER TABLE card_application_status_history ADD CHECK (((from_status IN ('APPROVED', 'REJECTED')) AND to_status = 'UNDER_REVIEW') = (correction_reason IS NOT NULL));`。
   各文に日本語のコメント（何のための列・制約か、ADR 0013・research.md R19）を付ける。
   **完了の条件**：T104 が green。`git diff main -- src/main/resources/db/migration/V1__init.sql src/main/resources/db/migration/V2__card_application.sql` が空。
   DB を使う既存のテスト（`CardApplicationRepositoryTest`・`CardApplicationApiTest` など）が、期待値を変えずに green
+
+**T104・T105 の記録（2026-12-02）**
+
+- T104：`SchemaMigrationTest` に10件（パラメーターを含めて11通り）を足した。既存の16件は変えていない（`git diff` で消した行が0行）。
+  V3 の前に、(1)〜(5) の9通りが red になることを確かめた（V3 の行がない `EmptyResultDataAccessException`、列がない `BadSqlGrammarException`）。
+  (6)「差し戻しでない履歴は差し戻しの理由を指定しなくても今までどおり入る」は今も通ることを確かめた
+- T105：V3 を作った。`SchemaMigrationTest` 25件、`CardApplicationRepositoryTest`・`CardApplicationSearchRepositoryTest`・`CardApplicationApiTest`・`ConcurrentStatusChangeTest`・
+  `DatabaseErrorDetailTest` が、期待値を変えずにすべて green。`git diff main` で V1・V2 に変更がない
 
 ### Tests for 差し戻し：ドメイン（先に書き、red を確かめる）
 
