@@ -966,7 +966,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
     これは `StatusChangeInputValidatorTest` と同じ値で、カード番号の形ではない
   - (5) `CardApplicationController` で、`status-changes` の経路は `service.changeStatus` だけ、`corrections` の経路は `service.correct` だけを呼ぶ
 
-- [ ] T126 [quickstart.md](quickstart.md) の 9（DB・API・画面の #1〜#9）を、人が行う。
+- [X] T126 [quickstart.md](quickstart.md) の 9（DB・API・画面の #1〜#9）を、人が行う。
   **完了の条件**：人が確かめた結果をこのタスクの下に記録した。見た目（確認の枠・360px）で直すものが見つかったら、新しいタスクとして足し、直すかどうかは人が決める
 
 **T126 の途中で見つかったものと直したもの（2026-12-02）**
@@ -984,7 +984,9 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   (c) (b) のあと、差し戻しの欄で次に差し戻しを送ると前の 409 のメッセージが消える：直す前は red（残ったまま）
   `CorrectionForm.test.tsx` の (6)「409 のとき title と detail を出す」は、この直し方に合わせて「外に渡し、この欄の中には出さない」に変えた（ユーザーの指示による変更）。
   あわせて「確定を押したら送る前に外に知らせる」を足した（直す前は red）。フロント 342件すべて green
-- 残り：#7 をもう一度画面で確かめ、ほかの # の結果とあわせてここに記録する
+- 画面の確認の結果（ユーザー、2026-12-02）：quickstart.md 9 の画面の #1〜#9 は、すべて期待どおりだった。
+  #7 は、`aa61a32` の直しのあと、jar を作り直してアプリを起動し直したうえで、409 のメッセージが読み直しのあとも残ることを確かめた
+  （最初は古い jar で見ていたため、直っていないように見えた）。見た目（確認の枠・360px）で直すものはなかった。T126 を完了にした
 - [ ] T127 PR を出す前に、スキル②（pre-pr-check）を使う（CLAUDE.md）。main に入ってデプロイしたあと、EC2 で Flyway の V3 が当たったこと（起動のログ）と、quickstart.md 9 の画面の #1・#2・#4 を確かめる。
   **完了の条件**：pre-pr-check の結果の一覧を PR の説明文に貼った。EC2 で確かめた結果をこのタスクの下に記録した。AI の出力を人が確かめた結果は、人が `docs/ai-review-log.md` に記録する
 
