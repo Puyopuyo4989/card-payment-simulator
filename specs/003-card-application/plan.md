@@ -414,8 +414,8 @@ src/main/java/com/example/cardpayment/cardapplication/
 frontend/src/features/application/
 ├── api.ts                                      #（変）correct（POST …/corrections）。400・404・409 は changeStatus と同じ形で返す
 ├── types.ts                                    #（変）StatusHistory に correctionReason、差し戻しのリクエストと項目名の型
-├── statusLabels.ts                             #（変）承認・否決のときに差し戻しの欄を出すことを決める
-├── StatusChangeForm.tsx                        #（変）承認・否決のとき、「変えられません」の代わりに差し戻しの欄を出す
+├── StatusChangeForm.tsx                        #（変）承認・否決のとき（nextActions が空のとき）、「変えられません」の代わりに差し戻しの欄を出す。
+│                                               #      statusLabels.ts の NEXT_ACTIONS は変えない（差し戻しは状態の変更の操作ではない。FR-032。analyze の I1）
 ├── CorrectionForm.tsx                          #（新）担当者名・理由・「差し戻す」→ 画面の中の確認 →「差し戻しを確定する」「やめる」（R18）
 └── ApplicationDetail.tsx                       #（変）履歴の列「理由」と「否決：…」「差し戻し：…」（R20）
 ```
