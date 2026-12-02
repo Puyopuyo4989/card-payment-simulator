@@ -163,12 +163,27 @@ class PersonalDataToStringTest {
         assertThat(rejectedHistory().toString()).doesNotContain(STAFF_NAME, REJECTION_REASON);
     }
 
+    @Test
+    void 差し戻しの履歴の行のレスポンスのtoStringに担当者名と差し戻しの理由を出さない() {
+        var response =
+                new StatusHistoryResponse(
+                        NOW,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        "テスト 担当C",
+                        null,
+                        "テスト用の差し戻し理由");
+
+        assertThat(response.toString()).doesNotContain("テスト 担当C", "テスト用の差し戻し理由");
+    }
+
     private static StatusHistoryResponse rejectedHistory() {
         return new StatusHistoryResponse(
                 NOW,
                 ApplicationStatus.UNDER_REVIEW,
                 ApplicationStatus.REJECTED,
                 STAFF_NAME,
-                REJECTION_REASON);
+                REJECTION_REASON,
+                null);
     }
 }

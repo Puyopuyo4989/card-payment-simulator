@@ -832,7 +832,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for 差し戻し：API（先に書き、red を確かめる）
 
-- [ ] T115 [US3] `{test}/{ca}/web/CardApplicationApiTest.java` に、`POST /api/card-applications/{n}/corrections` のテストを足し、既存の1つを直す（Testcontainers。データは登録と状態の変更の API で作る。contracts 7 の文を一字一句で）：
+- [X] T115 [US3] `{test}/{ca}/web/CardApplicationApiTest.java` に、`POST /api/card-applications/{n}/corrections` のテストを足し、既存の1つを直す（Testcontainers。データは登録と状態の変更の API で作る。contracts 7 の文を一字一句で）：
   (1) 否決の申込（`version` 2）に正しい入力 → 200。`status` が `UNDER_REVIEW`、`version` 3、`history` が3行で、3行目が `REJECTED → UNDER_REVIEW`・担当者名・`correctionReason`・`rejectionReason` null。
   1・2行目は差し戻しの前の `GET` の結果と同じ値（2行目の否決の理由が残る。FR-028）、
   (2) 承認の申込でも 200（`APPROVED → UNDER_REVIEW`。US3-9）、
@@ -849,21 +849,34 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   「申込→審査中」「審査中→承認」「承認→審査中」「審査中→否決」「否決→審査中」「審査中→承認」。
   2回目の差し戻しのあとの1〜4行目は、2回目の差し戻しの前の `GET` の結果と同じ値（前の行が変わらない。4行目の否決の理由も残る。spec のエッジケース、FR-028。analyze の C1）。
   **完了の条件**：(1)〜(11) が、今のコードで失敗する（red。API がない・文が違う）ことを確かめ、記録した。ほかの既存のテストに変更がない
-- [ ] T116 [P] [US3] `{test}/{ca}/web/ConcurrentStatusChangeTest.java` に、同じ承認の申込に同じ `version` で2つのスレッドが同時に差し戻すテストを足す（今の同時の変更のテストと同じ書き方）：
+- [X] T116 [P] [US3] `{test}/{ca}/web/ConcurrentStatusChangeTest.java` に、同じ承認の申込に同じ `version` で2つのスレッドが同時に差し戻すテストを足す（今の同時の変更のテストと同じ書き方）：
   片方だけが 200、もう片方は 409。履歴は1行だけ増える（差し戻しの行が1つ）。`version` は1だけ増える（FR-029・US3-14）。
   **完了の条件**：API がないので失敗する（red）ことを確かめ、記録した。既存のテストに変更がない
 
-- [ ] T117 [US3] `{test}/{ca}/PersonalDataToStringTest.java` に、`correctionReason` を入れた `StatusHistoryResponse` の `toString` に、担当者名「テスト 担当C」と理由「テスト用の差し戻し理由」が含まれないことを足す
+- [X] T117 [US3] `{test}/{ca}/PersonalDataToStringTest.java` に、`correctionReason` を入れた `StatusHistoryResponse` の `toString` に、担当者名「テスト 担当C」と理由「テスト用の差し戻し理由」が含まれないことを足す
   （analyze の F1。T108 から移した。T115・T116 の red を確かめたあとに書く。先に書くと、テスト全体がコンパイルできず、T115・T116 を動かせないため）。
   **完了の条件**：`StatusHistoryResponse` に `correctionReason` がないのでコンパイルに失敗する（red）ことを確かめ、記録した
 
 ### Implementation for 差し戻し：API
 
-- [ ] T118 [US3] `{main}/{ca}/web/CardApplicationController.java` に `POST /{applicationNumber}/corrections` を足す（`CorrectionInputValidator` → `service.correct`）。
+- [X] T118 [US3] `{main}/{ca}/web/CardApplicationController.java` に `POST /{applicationNumber}/corrections` を足す（`CorrectionInputValidator` → `service.correct`）。
   `corrections` の経路の `StatusTransitionException`（`NOT_DECIDED`）は `InputValidationException(List.of(new FieldError("status", "差し戻せるのは、承認・否決の申込だけです")))` に変える。
   `transitionMessage` の `CORRECTION_REQUIRED` を「承認・否決を変えるときは、先に「審査中」に差し戻してください」にする。
   `{main}/{ca}/web/StatusHistoryResponse.java` に `correctionReason` を足し、`CardApplicationDetailResponse` で詰める。404・409 は今の `ApiExceptionHandler` のまま（変えない）。
   **完了の条件**：T115・T116・T117 がすべて green。バックエンドのテストがすべて green（`./mvnw test`）。`ApiExceptionHandler` に変更がない
+
+**T115〜T118 の記録（2026-12-02）**
+
+- T115：(1)〜(9)・(11) を12件のテストにし（(5) は申込・審査中の2件、(7) は古い版・選び直したあとの元の版の2件）、(6)・(10) は既存の2件
+  （「審査が終わった申込の状態は変えられない」「否決した申込も状態は変えられない」）の期待値を新しい文に直し、名前を
+  「承認した申込は状態の変更では審査中に戻せず差し戻しを促す」「否決した申込も状態の変更では審査中に戻せず差し戻しを促す」に変えた（状態・版・履歴が変わらないことの確かめはそのまま）。
+  前の行が変わらないことは、差し戻しの前の `GET` の `history` と、あとの `history` の先頭の行を、JSON の値として丸ごと比べて確かめる。
+  red：41件のうち、足した・直した14件がすべて失敗（API がない・文が違う）し、ほかの27件は通ることを確かめた
+- T116：同時に差し戻すテストを `@RepeatedTest(5)` で足した（承認は API で先に済ませる）。`send` は、URI を受け取る形を足し、既存のテストの呼び方は変えていない。
+  red：足した5回がすべて失敗し、既存の5回は通ることを確かめた
+- T117：1件を足し、既存の `rejectedHistory` の引数に `null` を足した。red：`StatusHistoryResponse` の引数の数が合わず、COMPILATION ERROR になることを確かめた
+- T118：実装した。`CardApplicationApiTest` 41件・`ConcurrentStatusChangeTest` 10件・`PersonalDataToStringTest` 11件を含め、バックエンド 1074件すべて green。
+  `ApiExceptionHandler`（`common/` の下）に変更がないことを `git diff main` で確かめた
 
 ### Tests for 差し戻し：画面（先に書き、red を確かめる）
 

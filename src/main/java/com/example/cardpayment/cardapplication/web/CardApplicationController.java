@@ -43,14 +43,17 @@ public class CardApplicationController {
 
     private final CardApplicationInputValidator validator;
     private final StatusChangeInputValidator statusChangeValidator;
+    private final CorrectionInputValidator correctionValidator;
     private final CardApplicationService service;
 
     public CardApplicationController(
             CardApplicationInputValidator validator,
             StatusChangeInputValidator statusChangeValidator,
+            CorrectionInputValidator correctionValidator,
             CardApplicationService service) {
         this.validator = validator;
         this.statusChangeValidator = statusChangeValidator;
+        this.correctionValidator = correctionValidator;
         this.service = service;
     }
 
@@ -119,13 +122,35 @@ public class CardApplicationController {
         return CardApplicationDetailResponse.from(detail.application(), detail.history());
     }
 
+    /**
+     * 承認・否決の申込を審査中に差し戻す（contracts 7）。入力チェック（DB を読まない）→ サービス（404・409・遷移）の順。 承認・否決でない申込は、400（field
+     * status）にする（spec FR-032）。
+     */
+    @PostMapping("/{applicationNumber}/corrections")
+    public CardApplicationDetailResponse correct(
+            @PathVariable String applicationNumber, @RequestBody CorrectionRequest request) {
+        ValidCorrection input = correctionValidator.validate(request);
+        CardApplicationDetail detail;
+        try {
+            detail =
+                    service.correct(
+                            applicationNumber,
+                            input.staffName(),
+                            input.correctionReason(),
+                            input.version());
+        } catch (StatusTransitionException e) {
+            throw new InputValidationException(
+                    List.of(new FieldError("status", transitionMessage(e.reason()))));
+        }
+        return CardApplicationDetailResponse.from(detail.application(), detail.history());
+    }
+
     private static String transitionMessage(StatusTransitionException.Reason reason) {
         return switch (reason) {
             case REVIEW_REQUIRED_FIRST -> "承認・否決の前に、先に「審査中」にしてください";
-            // 新しい文（先に差し戻す）にするのは tasks T118
-            case CORRECTION_REQUIRED -> "審査が終わった申込の状態は変えられません";
+            case CORRECTION_REQUIRED -> "承認・否決を変えるときは、先に「審査中」に差し戻してください";
             case NOT_ALLOWED -> "この状態には変えられません。変えられるのは「申込→審査中」「審査中→承認」「審査中→否決」だけです";
-            // status-changes から出ることはない（差し戻しだけが出す。spec FR-032）
+            // 差し戻し（corrections）だけが出す（spec FR-032）
             case NOT_DECIDED -> "差し戻せるのは、承認・否決の申込だけです";
         };
     }

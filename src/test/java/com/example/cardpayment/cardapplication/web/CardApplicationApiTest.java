@@ -10,12 +10,14 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.common.config.MutableTestClock;
 import com.example.cardpayment.common.config.TestClockConfiguration;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +41,8 @@ class CardApplicationApiTest {
             {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
              "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000"}
             """;
+
+    private static final String CORRECTION_REQUIRED = "承認・否決を変えるときは、先に「審査中」に差し戻してください";
 
     @Autowired private MockMvcTester mvc;
     @Autowired private JdbcClient jdbcClient;
@@ -405,29 +409,24 @@ class CardApplicationApiTest {
         assertUnchanged("APPLIED", 0, 0);
     }
 
+    /** 2026-12-01 に文と名前を変えた。承認・否決は、審査中への変更も状態の変更ではできず、差し戻しを使う（spec FR-032・US3-7）。 */
     @Test
-    void 審査が終わった申込の状態は変えられない() {
-        registerUnderReview();
-        changeStatus(
-                "A00000001",
-                """
-                {"toStatus":"APPROVED","staffName":"テスト 担当A","version":"1"}
-                """);
+    void 承認した申込は状態の変更では審査中に戻せず差し戻しを促す() {
+        registerApproved();
 
         var result = changeStatus("A00000001", review(2));
 
-        assertInputError(result, "toStatus", "審査が終わった申込の状態は変えられません");
+        assertInputError(result, "toStatus", CORRECTION_REQUIRED);
         assertUnchanged("APPROVED", 2, 2);
     }
 
     @Test
-    void 否決した申込も状態は変えられない() {
-        registerUnderReview();
-        changeStatus("A00000001", reject("テスト用の否決理由", "1"));
+    void 否決した申込も状態の変更では審査中に戻せず差し戻しを促す() {
+        registerRejected();
 
         var result = changeStatus("A00000001", review(2));
 
-        assertInputError(result, "toStatus", "審査が終わった申込の状態は変えられません");
+        assertInputError(result, "toStatus", CORRECTION_REQUIRED);
         assertUnchanged("REJECTED", 2, 2);
     }
 
@@ -496,6 +495,201 @@ class CardApplicationApiTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().doesNotHavePath("$.errors");
         assertUnchanged("APPLIED", 0, 0);
+    }
+
+    // 7. 承認・否決を審査中に差し戻す（2026-12-01。contracts 7、spec FR-027〜FR-032、tasks T115）
+
+    @Test
+    void 否決を差し戻すと審査中になり前の行を変えずに履歴が1行増える() throws Exception {
+        registerRejected();
+        clock.advance(Duration.ofMinutes(30));
+        List<Object> before = historyRows(getDetail("A00000001"));
+
+        var result = correct("A00000001", correction("2"));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.status").isEqualTo("UNDER_REVIEW");
+        json.extractingPath("$.version").isEqualTo(3);
+        json.extractingPath("$.updatedAt").isEqualTo("2026-11-25T02:00:00Z");
+        json.extractingPath("$.history").asArray().hasSize(3);
+        json.extractingPath("$.history[2].changedAt").isEqualTo("2026-11-25T02:00:00Z");
+        json.extractingPath("$.history[2].fromStatus").isEqualTo("REJECTED");
+        json.extractingPath("$.history[2].toStatus").isEqualTo("UNDER_REVIEW");
+        json.extractingPath("$.history[2].staffName").isEqualTo("テスト 担当C");
+        json.extractingPath("$.history[2].correctionReason").isEqualTo("テスト用の差し戻し理由");
+        json.extractingPath("$.history[2].rejectionReason").isNull();
+        // 前の行は差し戻しの前と同じ（否決の理由も残る。FR-028）
+        assertThat(before).hasSize(2);
+        assertThat(historyRows(result).subList(0, 2)).isEqualTo(before);
+        json.extractingPath("$.history[1].rejectionReason").isEqualTo("テスト用の否決理由");
+    }
+
+    @Test
+    void 承認も差し戻せる() {
+        registerApproved();
+
+        var result = correct("A00000001", correction("2"));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.status").isEqualTo("UNDER_REVIEW");
+        json.extractingPath("$.history[2].fromStatus").isEqualTo("APPROVED");
+        json.extractingPath("$.history[2].toStatus").isEqualTo("UNDER_REVIEW");
+        assertUnchanged("UNDER_REVIEW", 3, 3);
+    }
+
+    @Test
+    void 差し戻したあと否決に選び直せる() {
+        registerApproved();
+        assertThat(correct("A00000001", correction("2"))).hasStatus(HttpStatus.OK);
+
+        var result = changeStatus("A00000001", reject("テスト用の否決理由", "3"));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.status").isEqualTo("REJECTED");
+        json.extractingPath("$.history[*].fromStatus")
+                .asArray()
+                .containsExactly("APPLIED", "UNDER_REVIEW", "APPROVED", "UNDER_REVIEW");
+        json.extractingPath("$.history[*].toStatus")
+                .asArray()
+                .containsExactly("UNDER_REVIEW", "APPROVED", "UNDER_REVIEW", "REJECTED");
+    }
+
+    @Test
+    void 差し戻しの入力が3つとも誤りなら一度に返し何も変えない() {
+        registerRejected();
+
+        var result =
+                correct(
+                        "A00000001",
+                        """
+                        {"staffName":"","correctionReason":"　 ","version":"x"}
+                        """);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.title").isEqualTo("入力に誤りがあります");
+        json.extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("staffName", "correctionReason", "version");
+        json.extractingPath("$.errors[*].message")
+                .asArray()
+                .containsExactly("担当者名を入力してください", "差し戻しの理由を入力してください", "画面を開き直してから、もう一度操作してください");
+        assertUnchanged("REJECTED", 2, 2);
+    }
+
+    @Test
+    void 申込の段階の申込は差し戻せない() {
+        register(VALID_REQUEST);
+
+        var result = correct("A00000001", correction("0"));
+
+        assertInputError(result, "status", "差し戻せるのは、承認・否決の申込だけです");
+        assertUnchanged("APPLIED", 0, 0);
+    }
+
+    @Test
+    void 審査中の申込は差し戻せない() {
+        registerUnderReview();
+
+        var result = correct("A00000001", correction("1"));
+
+        assertInputError(result, "status", "差し戻せるのは、承認・否決の申込だけです");
+        assertUnchanged("UNDER_REVIEW", 1, 1);
+    }
+
+    @Test
+    void 古い版で差し戻すと409で何も変えない() {
+        registerRejected();
+
+        var result = correct("A00000001", correction("1"));
+
+        assertConflict(result, "/api/card-applications/A00000001/corrections");
+        assertUnchanged("REJECTED", 2, 2);
+    }
+
+    /** ほかの担当者が差し戻して選び直し、状態が同じ否決に戻っていても、版が違うので 409（research.md R21）。 */
+    @Test
+    void ほかの担当者が差し戻して選び直したあとに元の版で差し戻すと409() {
+        registerRejected();
+        assertThat(correct("A00000001", correction("2"))).hasStatus(HttpStatus.OK);
+        assertThat(changeStatus("A00000001", reject("テスト用の否決理由", "3"))).hasStatus(HttpStatus.OK);
+
+        var result = correct("A00000001", correction("2"));
+
+        assertConflict(result, "/api/card-applications/A00000001/corrections");
+        assertUnchanged("REJECTED", 4, 4);
+    }
+
+    @Test
+    void ない申込は差し戻せない() {
+        var result = correct("A99999999", correction("0"));
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("申込が見つかりません");
+    }
+
+    @Test
+    void 差し戻しの本文がJSONとして読めないときは400() {
+        registerRejected();
+
+        var result = correct("A00000001", "{");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().doesNotHavePath("$.errors");
+        assertUnchanged("REJECTED", 2, 2);
+    }
+
+    @Test
+    void 詳細の差し戻しでない行にも差し戻しの理由の項目がありnull() {
+        registerUnderReview();
+
+        var json = assertThat(getDetail("A00000001")).bodyJson();
+
+        json.hasPath("$.history[0].correctionReason");
+        json.extractingPath("$.history[0].correctionReason").isNull();
+    }
+
+    /** 2回差し戻しても、前の行は変わらず、履歴は6行になる（spec のエッジケース・FR-028。analyze の C1）。 */
+    @Test
+    void 二回差し戻すと履歴が6行になり前の行は変わらない() throws Exception {
+        registerApproved();
+        assertThat(correct("A00000001", correction("2"))).hasStatus(HttpStatus.OK);
+        assertThat(changeStatus("A00000001", reject("テスト用の否決理由", "3"))).hasStatus(HttpStatus.OK);
+        clock.advance(Duration.ofMinutes(5));
+        List<Object> before = historyRows(getDetail("A00000001"));
+
+        assertThat(correct("A00000001", correction("4"))).hasStatus(HttpStatus.OK);
+        var result = changeStatus("A00000001", approve("5"));
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.version").isEqualTo(6);
+        json.extractingPath("$.history[*].fromStatus")
+                .asArray()
+                .containsExactly(
+                        "APPLIED",
+                        "UNDER_REVIEW",
+                        "APPROVED",
+                        "UNDER_REVIEW",
+                        "REJECTED",
+                        "UNDER_REVIEW");
+        json.extractingPath("$.history[*].toStatus")
+                .asArray()
+                .containsExactly(
+                        "UNDER_REVIEW",
+                        "APPROVED",
+                        "UNDER_REVIEW",
+                        "REJECTED",
+                        "UNDER_REVIEW",
+                        "APPROVED");
+        // 2回目の差し戻しの前の4行は変わらない（4行目の否決の理由も残る）
+        assertThat(before).hasSize(4);
+        assertThat(historyRows(result).subList(0, 4)).isEqualTo(before);
+        json.extractingPath("$.history[3].rejectionReason").isEqualTo("テスト用の否決理由");
     }
 
     // 5. 登録・変更しないもの（spec FR-006。tasks.md T075）
@@ -576,6 +770,49 @@ class CardApplicationApiTest {
                 .param("staffName", staffName)
                 .param("reason", reason)
                 .update();
+    }
+
+    /** 1件登録し、審査中にしてから「テスト 担当B」が承認する（version 2・履歴2行）。 */
+    private void registerApproved() {
+        registerUnderReview();
+        assertThat(changeStatus("A00000001", approve("1"))).hasStatus(HttpStatus.OK);
+    }
+
+    /** 1件登録し、審査中にしてから「テスト 担当B」が理由つきで否決する（version 2・履歴2行）。 */
+    private void registerRejected() {
+        registerUnderReview();
+        assertThat(changeStatus("A00000001", reject("テスト用の否決理由", "1"))).hasStatus(HttpStatus.OK);
+    }
+
+    private static String approve(String version) {
+        return "{\"toStatus\":\"APPROVED\",\"staffName\":\"テスト 担当B\",\"version\":\""
+                + version
+                + "\"}";
+    }
+
+    /** 「テスト 担当C」が理由つきで差し戻す本文。 */
+    private static String correction(String version) {
+        return "{\"staffName\":\"テスト 担当C\",\"correctionReason\":\"テスト用の差し戻し理由\",\"version\":\""
+                + version
+                + "\"}";
+    }
+
+    private MvcTestResult correct(String number, String body) {
+        return mvc.post()
+                .uri("/api/card-applications/" + number + "/corrections")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    private MvcTestResult getDetail(String number) {
+        return mvc.get().uri("/api/card-applications/" + number).exchange();
+    }
+
+    /** レスポンスの history の各行（項目と値の組）。前後で同じ値かを比べるのに使う。 */
+    private static List<Object> historyRows(MvcTestResult result) throws Exception {
+        return JsonPath.read(
+                result.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.history");
     }
 
     /** 1件登録し、「テスト 担当A」が審査中にする（version 1・履歴1行）。 */

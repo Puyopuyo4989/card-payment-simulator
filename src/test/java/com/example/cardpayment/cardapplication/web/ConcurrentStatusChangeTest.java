@@ -49,6 +49,17 @@ class ConcurrentStatusChangeTest {
             {"toStatus":"REJECTED","staffName":"テスト 担当B","rejectionReason":"テスト用の否決理由","version":"1"}
             """;
 
+    private static final String CORRECTIONS_URI =
+            "/api/card-applications/" + NUMBER + "/corrections";
+    private static final String CORRECT_BY_A =
+            """
+            {"staffName":"テスト 担当A","correctionReason":"テスト用の差し戻し理由A","version":"2"}
+            """;
+    private static final String CORRECT_BY_B =
+            """
+            {"staffName":"テスト 担当B","correctionReason":"テスト用の差し戻し理由B","version":"2"}
+            """;
+
     @Autowired private MockMvcTester mvc;
     @Autowired private JdbcClient jdbcClient;
     @Autowired private MutableTestClock clock;
@@ -94,11 +105,60 @@ class ConcurrentStatusChangeTest {
         }
     }
 
+    /** 2人が同時に、同じ承認の申込を同じ版で差し戻す（2026-12-01。spec FR-029・US3-14、tasks T116）。 */
+    @RepeatedTest(5)
+    void 同じ版で同時に差し戻すと片方だけが通りもう片方は409() throws Exception {
+        assertThat(
+                        mvc.post()
+                                .uri(URI)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(APPROVE_BY_A)
+                                .exchange())
+                .hasStatus(HttpStatus.OK);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcTestResult> first =
+                    executor.submit(() -> send(CORRECTIONS_URI, CORRECT_BY_A, ready, start));
+            Future<MvcTestResult> second =
+                    executor.submit(() -> send(CORRECTIONS_URI, CORRECT_BY_B, ready, start));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            int firstStatus = first.get(30, TimeUnit.SECONDS).getResponse().getStatus();
+            int secondStatus = second.get(30, TimeUnit.SECONDS).getResponse().getStatus();
+
+            assertThat(List.of(firstStatus, secondStatus))
+                    .containsExactlyInAnyOrder(HttpStatus.OK.value(), HttpStatus.CONFLICT.value());
+            MvcTestResult loser = firstStatus == 409 ? first.get() : second.get();
+            CardApplicationApiTest.assertConflict(loser, CORRECTIONS_URI);
+
+            CardApplication saved = repository.findByNumber(NUMBER).orElseThrow();
+            assertThat(saved.status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+            assertThat(saved.version()).isEqualTo(3);
+            // 審査中・承認の2行と、通った方の差し戻しの1行だけ
+            assertThat(repository.findHistory(NUMBER))
+                    .extracting(entry -> entry.fromStatus() + "->" + entry.toStatus())
+                    .containsExactly(
+                            "APPLIED->UNDER_REVIEW",
+                            "UNDER_REVIEW->APPROVED",
+                            "APPROVED->UNDER_REVIEW");
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     private MvcTestResult send(String body, CountDownLatch ready, CountDownLatch start)
+            throws InterruptedException {
+        return send(URI, body, ready, start);
+    }
+
+    private MvcTestResult send(String uri, String body, CountDownLatch ready, CountDownLatch start)
             throws InterruptedException {
         ready.countDown();
         start.await();
-        return mvc.post().uri(URI).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
     }
 
     /** 1件登録し、審査中にする（version 1）。 */
