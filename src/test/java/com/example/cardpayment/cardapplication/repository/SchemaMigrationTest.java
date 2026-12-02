@@ -150,6 +150,126 @@ class SchemaMigrationTest {
         assertThat(version).isZero();
     }
 
+    // 以下は 2026-12-01 の差し戻し（V3。data-model.md 8.1、tasks T104）
+
+    @Test
+    void FlywayがV3を当てている() {
+        Boolean success =
+                jdbcClient
+                        .sql("SELECT success FROM flyway_schema_history WHERE version = '3'")
+                        .query(Boolean.class)
+                        .single();
+
+        assertThat(success).isTrue();
+    }
+
+    @Test
+    void 差し戻しの理由の制約には名前が付いている() {
+        // 自動で付く名前に頼らず、後で V4 から名前で外したり変えたりできるようにする（ADR 0011。2026-12-02 の PR 前の確認での指摘）
+        String definition =
+                jdbcClient
+                        .sql(
+                                """
+                                SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                                WHERE conrelid = 'card_application_status_history'::regclass
+                                  AND conname = 'status_history_correction_reason_check'
+                                """)
+                        .query(String.class)
+                        .single();
+
+        assertThat(definition).startsWith("CHECK").contains("correction_reason IS NOT NULL");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"APPROVED", "REJECTED"})
+    void 差し戻しの履歴は理由がないと入らない(String from) {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(
+                        () -> insertHistoryWithCorrection(number, from, "UNDER_REVIEW", null, null))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 申込から審査中の履歴は差し戻しの理由があると入らない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(() ->
+                        insertHistoryWithCorrection(
+                                number, "APPLIED", "UNDER_REVIEW", null, "テスト用の差し戻し理由"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 審査中から承認の履歴は差し戻しの理由があると入らない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(() ->
+                        insertHistoryWithCorrection(
+                                number, "UNDER_REVIEW", "APPROVED", null, "テスト用の差し戻し理由"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 否決の履歴は差し戻しの理由があると入らない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(() ->
+                        insertHistoryWithCorrection(
+                                number, "UNDER_REVIEW", "REJECTED", "テスト用の否決理由", "テスト用の差し戻し理由"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 差し戻しの履歴は否決の理由があると入らない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(() ->
+                        insertHistoryWithCorrection(
+                                number, "REJECTED", "UNDER_REVIEW", "テスト用の否決理由", "テスト用の差し戻し理由"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 差し戻しの理由は4バイトの文字を含めて500文字まで入る() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+        String fiveHundredChars = "𠮷".repeat(10) + "テ".repeat(490);
+
+        insertHistoryWithCorrection(number, "APPROVED", "UNDER_REVIEW", null, fiveHundredChars);
+
+        String saved =
+                jdbcClient
+                        .sql("SELECT correction_reason FROM card_application_status_history")
+                        .query(String.class)
+                        .single();
+        assertThat(saved).isEqualTo(fiveHundredChars);
+    }
+
+    @Test
+    void 差し戻しの理由が501文字のときは入らない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        assertThatThrownBy(() ->
+                        insertHistoryWithCorrection(
+                                number, "APPROVED", "UNDER_REVIEW", null, "テ".repeat(501)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 差し戻しでない履歴は差し戻しの理由を指定しなくても今までどおり入る() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        insertHistory(number, "APPLIED", "UNDER_REVIEW", null);
+        insertHistory(number, "UNDER_REVIEW", "REJECTED", "テスト用の否決理由");
+
+        Integer count =
+                jdbcClient
+                        .sql("SELECT count(*) FROM card_application_status_history")
+                        .query(Integer.class)
+                        .single();
+        assertThat(count).isEqualTo(2);
+    }
+
     private String insertApplication(String nameKanji, int annualIncome, String phoneNumber) {
         return jdbcClient
                 .sql(
@@ -182,6 +302,29 @@ class SchemaMigrationTest {
                 .param("from", from)
                 .param("to", to)
                 .param("reason", reason)
+                .update();
+    }
+
+    private void insertHistoryWithCorrection(
+            String number,
+            String from,
+            String to,
+            String rejectionReason,
+            String correctionReason) {
+        jdbcClient
+                .sql(
+                        """
+                        INSERT INTO card_application_status_history
+                          (application_number, changed_at, from_status, to_status, staff_name,
+                           rejection_reason, correction_reason)
+                        VALUES (:number, :now, :from, :to, 'テスト 担当C', :rejectionReason, :correctionReason)
+                        """)
+                .param("number", number)
+                .param("now", NOW)
+                .param("from", from)
+                .param("to", to)
+                .param("rejectionReason", rejectionReason)
+                .param("correctionReason", correctionReason)
                 .update();
     }
 }

@@ -98,8 +98,9 @@ public class CardApplicationRepository {
                 .sql(
                         """
                         INSERT INTO card_application_status_history
-                          (application_number, changed_at, from_status, to_status, staff_name, rejection_reason)
-                        VALUES (:number, :changedAt, :from, :to, :staffName, :reason)
+                          (application_number, changed_at, from_status, to_status, staff_name,
+                           rejection_reason, correction_reason)
+                        VALUES (:number, :changedAt, :from, :to, :staffName, :reason, :correctionReason)
                         """)
                 .param("number", applicationNumber)
                 .param("changedAt", toDb(entry.changedAt()))
@@ -107,6 +108,7 @@ public class CardApplicationRepository {
                 .param("to", entry.toStatus().name())
                 .param("staffName", entry.staffName())
                 .param("reason", entry.rejectionReason())
+                .param("correctionReason", entry.correctionReason())
                 .update();
     }
 
@@ -173,7 +175,8 @@ public class CardApplicationRepository {
         return jdbcClient
                 .sql(
                         """
-                        SELECT changed_at, from_status, to_status, staff_name, rejection_reason
+                        SELECT changed_at, from_status, to_status, staff_name, rejection_reason,
+                               correction_reason
                           FROM card_application_status_history
                          WHERE application_number = :number
                          ORDER BY changed_at, id
@@ -185,7 +188,8 @@ public class CardApplicationRepository {
                                 ApplicationStatus.valueOf(rs.getString("from_status")),
                                 ApplicationStatus.valueOf(rs.getString("to_status")),
                                 rs.getString("staff_name"),
-                                rs.getString("rejection_reason")))
+                                rs.getString("rejection_reason"),
+                                rs.getString("correction_reason")))
                 .list();
     }
 

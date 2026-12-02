@@ -1,7 +1,9 @@
 package com.example.cardpayment.cardapplication.web;
 
-import static com.example.cardpayment.common.web.InputRules.isInteger;
-import static com.example.cardpayment.common.web.InputRules.isTooLong;
+import static com.example.cardpayment.cardapplication.web.OperationInputRules.REASON_MAX_LENGTH;
+import static com.example.cardpayment.cardapplication.web.OperationInputRules.checkStaffName;
+import static com.example.cardpayment.cardapplication.web.OperationInputRules.checkVersion;
+import static com.example.cardpayment.cardapplication.web.OperationInputRules.length;
 import static com.example.cardpayment.common.web.InputRules.strip;
 
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
@@ -20,11 +22,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class StatusChangeInputValidator {
 
-    private static final int STAFF_NAME_MAX_LENGTH = 50;
-    private static final int REASON_MAX_LENGTH = 500;
-    private static final int INT_MAX_DIGITS = String.valueOf(Integer.MAX_VALUE).length();
-    private static final String VERSION_INVALID = "画面を開き直してから、もう一度操作してください";
-
     public ValidStatusChange validate(StatusChangeRequest request) {
         String toStatusText = strip(request.toStatus());
         String staffName = strip(request.staffName());
@@ -38,10 +35,7 @@ public class StatusChangeInputValidator {
         if (rejecting) {
             checkReason(reason, errors);
         }
-        Optional<Integer> version = parseVersion(versionText);
-        if (version.isEmpty()) {
-            errors.add(new FieldError("version", VERSION_INVALID));
-        }
+        Optional<Integer> version = checkVersion(versionText, errors);
         if (!errors.isEmpty()) {
             throw new InputValidationException(errors);
         }
@@ -66,37 +60,11 @@ public class StatusChangeInputValidator {
         return status;
     }
 
-    private static void checkStaffName(String value, List<FieldError> errors) {
-        if (value.isEmpty()) {
-            errors.add(new FieldError("staffName", "担当者名を入力してください"));
-        } else if (length(value) > STAFF_NAME_MAX_LENGTH) {
-            errors.add(new FieldError("staffName", "担当者名は50文字以内で入力してください"));
-        }
-    }
-
     private static void checkReason(String value, List<FieldError> errors) {
         if (value.isEmpty()) {
             errors.add(new FieldError("rejectionReason", "否決の理由を入力してください"));
         } else if (length(value) > REASON_MAX_LENGTH) {
             errors.add(new FieldError("rejectionReason", "否決の理由は500文字以内で入力してください"));
         }
-    }
-
-    /** 半角数字だけで、int に収まるときだけ読む。長すぎる文字列は数に変える前に除く（data-model.md 4）。 */
-    private static Optional<Integer> parseVersion(String value) {
-        if (!isInteger(value) || isTooLong(value)) {
-            return Optional.empty();
-        }
-        String digits = value.replaceFirst("^0+(?=.)", "");
-        if (digits.length() > INT_MAX_DIGITS) {
-            return Optional.empty();
-        }
-        long parsed = Long.parseLong(digits);
-        return parsed > Integer.MAX_VALUE ? Optional.empty() : Optional.of((int) parsed);
-    }
-
-    /** 文字数をコードポイントで数える（research.md R9）。 */
-    private static int length(String value) {
-        return value.codePointCount(0, value.length());
     }
 }

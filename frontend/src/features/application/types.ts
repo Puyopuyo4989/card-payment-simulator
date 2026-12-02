@@ -49,13 +49,16 @@ export type ListQuery = {
 /** 一覧の API が誤りを返す項目（contracts 2・6）。keyword・page は【Should】 */
 export type ListField = 'status' | 'keyword' | 'page'
 
-/** 変更履歴の1行（contracts 3）。否決でない行の rejectionReason は null */
+/**
+ * 変更履歴の1行（contracts 3・7）。否決でない行の rejectionReason、差し戻しでない行の correctionReason は null
+ */
 export type StatusHistory = {
   changedAt: string
   fromStatus: ApplicationStatus
   toStatus: ApplicationStatus
   staffName: string
   rejectionReason: string | null
+  correctionReason: string | null
 }
 
 /** 申込の詳細（contracts 3）。年収は万円の整数 */
@@ -83,6 +86,16 @@ export type StatusChangeRequest = {
 }
 
 export type StatusChangeField = keyof StatusChangeRequest
+
+/** 差し戻しのリクエスト（contracts 7）。行き先は審査中に決まっているので toStatus はない */
+export type CorrectionRequest = {
+  staffName: string
+  correctionReason: string
+  version: string
+}
+
+/** 差し戻しの API が誤りを返す項目。status は承認・否決でない申込のとき（spec FR-032） */
+export type CorrectionField = keyof CorrectionRequest | 'status'
 
 /** API を呼んだ結果 */
 export type ApiOutcome<R, F extends string> =

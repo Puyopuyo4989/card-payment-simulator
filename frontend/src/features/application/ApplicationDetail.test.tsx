@@ -2,10 +2,14 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationDetail from './ApplicationDetail'
-import { changeStatus, getDetail } from './api'
+import { changeStatus, correct, getDetail } from './api'
 import type { ApplicationDetail as Detail } from './types'
 
-vi.mock('./api', () => ({ getDetail: vi.fn(), changeStatus: vi.fn() }))
+vi.mock('./api', () => ({
+  getDetail: vi.fn(),
+  changeStatus: vi.fn(),
+  correct: vi.fn(),
+}))
 
 const getDetailMock = vi.mocked(getDetail)
 
@@ -29,6 +33,7 @@ const rejected: Detail = {
       toStatus: 'UNDER_REVIEW',
       staffName: 'テスト 担当A',
       rejectionReason: null,
+      correctionReason: null,
     },
     {
       changedAt: '2026-11-25T03:10:00Z',
@@ -36,6 +41,7 @@ const rejected: Detail = {
       toStatus: 'REJECTED',
       staffName: 'テスト 担当B',
       rejectionReason: 'テスト用の否決理由',
+      correctionReason: null,
     },
   ],
 }
@@ -44,6 +50,7 @@ beforeEach(() => {
   getDetailMock.mockReset()
   getDetailMock.mockResolvedValue({ kind: 'success', result: rejected })
   vi.mocked(changeStatus).mockReset()
+  vi.mocked(correct).mockReset()
 })
 
 /** 要約（dl）の「項目名 → 値」 */
@@ -89,21 +96,341 @@ test('変更履歴を API の順（古い順）で表に出す', async () => {
     within(table)
       .getAllByRole('columnheader')
       .map((header) => header.textContent),
-  ).toEqual(['変更日時', '変更前 → 変更後', '担当者名', '否決の理由'])
-  expect(
-    within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) =>
-        within(row)
-          .getAllByRole('cell')
-          .map((cell) => cell.textContent),
-      ),
-  ).toEqual([
+  ).toEqual(['変更日時', '変更前 → 変更後', '担当者名', '理由'])
+  expect(rowsOf(table)).toEqual([
     ['2026/11/25 11:00', '申込 → 審査中', 'テスト 担当A', ''],
-    ['2026/11/25 12:10', '審査中 → 否決', 'テスト 担当B', 'テスト用の否決理由'],
+    [
+      '2026/11/25 12:10',
+      '審査中 → 否決',
+      'テスト 担当B',
+      '否決：テスト用の否決理由',
+    ],
   ])
 })
+
+// 2026-12-01 の差し戻し（research.md R20、tasks T120）
+const correction = {
+  changedAt: '2026-11-26T01:00:00Z',
+  fromStatus: 'REJECTED',
+  toStatus: 'UNDER_REVIEW',
+  staffName: 'テスト 担当C',
+  rejectionReason: null,
+  correctionReason: 'テスト用の差し戻し理由',
+} as const
+
+test('差し戻しの行の理由は「差し戻し：」を付けて出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'UNDER_REVIEW',
+      version: 3,
+      history: [...rejected.history, correction],
+    },
+  })
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  const table = await screen.findByRole('table', { name: '変更履歴' })
+
+  expect(rowsOf(table)[2]).toEqual([
+    '2026/11/26 10:00',
+    '否決 → 審査中',
+    'テスト 担当C',
+    '差し戻し：テスト用の差し戻し理由',
+  ])
+  expect(rowsOf(table)[0][3]).toBe('')
+})
+
+test('差し戻して承認した4行の履歴を API の順に出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'APPROVED',
+      version: 4,
+      history: [
+        ...rejected.history,
+        correction,
+        {
+          changedAt: '2026-11-26T02:00:00Z',
+          fromStatus: 'UNDER_REVIEW',
+          toStatus: 'APPROVED',
+          staffName: 'テスト 担当D',
+          rejectionReason: null,
+          correctionReason: null,
+        },
+      ],
+    },
+  })
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  const table = await screen.findByRole('table', { name: '変更履歴' })
+
+  expect(rowsOf(table).map((cells) => cells[1])).toEqual([
+    '申込 → 審査中',
+    '審査中 → 否決',
+    '否決 → 審査中',
+    '審査中 → 承認',
+  ])
+  expect(rowsOf(table).map((cells) => cells[3])).toEqual([
+    '',
+    '否決：テスト用の否決理由',
+    '差し戻し：テスト用の差し戻し理由',
+    '',
+  ])
+})
+
+test('差し戻しが成功すると、審査中の詳細に置き換え、「審査中に変更しました」にフォーカスを移して承認・否決を選び直せる', async () => {
+  const user = userEvent.setup()
+  vi.mocked(correct).mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'UNDER_REVIEW',
+      version: 3,
+      history: [...rejected.history, correction],
+    },
+  })
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  const status = await screen.findByRole('status')
+  expect(status).toHaveTextContent('審査中に変更しました')
+  await waitFor(() => expect(status).toHaveFocus())
+  expect(summaryOf(container)['状態']).toBe('審査中')
+  expect(screen.getByRole('radio', { name: '承認' })).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: '否決' })).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '差し戻す' }),
+  ).not.toBeInTheDocument()
+  expect(rowsOf(screen.getByRole('table', { name: '変更履歴' }))).toHaveLength(
+    3,
+  )
+  expect(getDetailMock).toHaveBeenCalledTimes(1)
+})
+
+// 409 のメッセージは、読み直して欄が入れ替わっても、次に操作するまで残す（spec FR-029。2026-12-02 の画面の確認での指摘）
+
+const CONFLICT = {
+  kind: 'conflict',
+  title: 'ほかの担当者が先に状態を変えました',
+  detail: '最新の状態を確かめてから、もう一度操作してください',
+} as const
+
+const approvedDetail: Detail = {
+  ...rejected,
+  status: 'APPROVED',
+  history: [
+    rejected.history[0],
+    {
+      ...rejected.history[1],
+      toStatus: 'APPROVED',
+      rejectionReason: null,
+    },
+  ],
+}
+
+test('差し戻しで 409 になり、読み直して状態の変更の欄に入れ替わったあとも、次に操作するまでメッセージを出す', async () => {
+  const user = userEvent.setup()
+  const correctedByOther: Detail = {
+    ...approvedDetail,
+    status: 'UNDER_REVIEW',
+    version: 3,
+    history: [
+      ...approvedDetail.history,
+      { ...correction, fromStatus: 'APPROVED', staffName: 'テスト 担当D' },
+    ],
+  }
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: approvedDetail })
+    .mockResolvedValueOnce({ kind: 'success', result: correctedByOther })
+  vi.mocked(correct).mockResolvedValue(CONFLICT)
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  // 読み直して審査中になり、差し戻しの欄が状態の変更の欄に入れ替わる
+  expect(
+    await screen.findByRole('button', { name: '決定する' }),
+  ).toBeInTheDocument()
+  expect(getDetailMock).toHaveBeenCalledTimes(2)
+  expect(summaryOf(container)['状態']).toBe('審査中')
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  expect(alert).toHaveTextContent(
+    '最新の状態を確かめてから、もう一度操作してください',
+  )
+
+  // 次に操作したら消す
+  vi.mocked(changeStatus).mockResolvedValue({
+    kind: 'success',
+    result: { ...correctedByOther, status: 'APPROVED', version: 4 },
+  })
+  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当C')
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  expect(
+    await screen.findByRole('button', { name: '差し戻す' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByText('ほかの担当者が先に状態を変えました'),
+  ).not.toBeInTheDocument()
+})
+
+/** 審査中で承認して 409 になり、読み直すと（ほかの担当者が否決していて）差し戻しの欄に入れ替わるところまで進める */
+async function conflictOnApproveThenRejectedByOther(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  const underReview: Detail = {
+    ...rejected,
+    status: 'UNDER_REVIEW',
+    version: 1,
+    history: [rejected.history[0]],
+  }
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: underReview })
+    .mockResolvedValueOnce({ kind: 'success', result: rejected })
+  vi.mocked(changeStatus).mockResolvedValue(CONFLICT)
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+  await screen.findByRole('button', { name: '差し戻す' })
+}
+
+test('審査中で承認して 409 になり、読み直して差し戻しの欄に入れ替わったあとも、メッセージを出す', async () => {
+  const user = userEvent.setup()
+
+  await conflictOnApproveThenRejectedByOther(user)
+
+  expect(getDetailMock).toHaveBeenCalledTimes(2)
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  expect(alert).toHaveTextContent(
+    '最新の状態を確かめてから、もう一度操作してください',
+  )
+})
+
+test('状態の変更の 409 のメッセージは、入れ替わった差し戻しの欄で次に差し戻しを送ったときに消す', async () => {
+  const user = userEvent.setup()
+  await conflictOnApproveThenRejectedByOther(user)
+  vi.mocked(correct).mockResolvedValue({ kind: 'unexpectedError' })
+
+  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '状態を変えられませんでした。もう一度お試しください',
+  )
+  expect(
+    screen.queryByText('ほかの担当者が先に状態を変えました'),
+  ).not.toBeInTheDocument()
+})
+
+// 409 のあと読み直して欄が入れ替わると、押したボタンが消えてフォーカスの行き先がなくなる。
+// そのときは 409 のメッセージにフォーカスを移す（2026-12-02 の PR 前の確認での指摘4。状態の変更と差し戻しでそろえる）
+
+test('差し戻しで 409 になり、読み直して状態の変更の欄に入れ替わったら、409 のメッセージにフォーカスを移す', async () => {
+  const user = userEvent.setup()
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: approvedDetail })
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...approvedDetail, status: 'UNDER_REVIEW', version: 3 },
+    })
+  vi.mocked(correct).mockResolvedValue(CONFLICT)
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  await screen.findByRole('button', { name: '決定する' })
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('審査中で承認して 409 になり、読み直して差し戻しの欄に入れ替わったら、409 のメッセージにフォーカスを移す', async () => {
+  const user = userEvent.setup()
+
+  await conflictOnApproveThenRejectedByOther(user)
+
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('ほかの担当者が先に状態を変えました')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('409 のあと読み直しても欄が入れ替わらなければ、押したボタンにフォーカスを戻す', async () => {
+  const user = userEvent.setup()
+  const underReview: Detail = {
+    ...rejected,
+    status: 'UNDER_REVIEW',
+    version: 1,
+    history: [rejected.history[0]],
+  }
+  // ほかの担当者が承認して差し戻したので、読み直しても審査中のまま（版だけが進む）
+  getDetailMock
+    .mockResolvedValueOnce({ kind: 'success', result: underReview })
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...underReview, version: 3 },
+    })
+  vi.mocked(changeStatus).mockResolvedValue(CONFLICT)
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  await waitFor(() => expect(getDetailMock).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'ほかの担当者が先に状態を変えました',
+  )
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '決定する' })).toHaveFocus(),
+  )
+})
+
+/** 表の見出しの行を除いた、各行のセルの文字 */
+function rowsOf(table: HTMLElement) {
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    )
+}
 
 test('別の申込に切り替えたあと、前の申込の古い応答で上書きしない', async () => {
   let resolveFirst: (
@@ -231,6 +558,7 @@ test('ほかの担当者とぶつかったら、詳細を読み直して最新�
         toStatus: 'APPROVED',
         staffName: 'テスト 担当C',
         rejectionReason: null,
+        correctionReason: null,
       },
     ],
   }
@@ -251,8 +579,9 @@ test('ほかの担当者とぶつかったら、詳細を読み直して最新�
   await user.type(screen.getByLabelText('否決の理由'), 'テスト用の否決理由')
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
+  // 承認になったので、差し戻しの欄が出る（2026-12-01 に変えた。tasks T120）
   expect(
-    await screen.findByText('審査が終わった申込の状態は変えられません'),
+    await screen.findByRole('button', { name: '差し戻す' }),
   ).toBeInTheDocument()
   expect(getDetailMock).toHaveBeenCalledTimes(2)
   expect(summaryOf(container)['状態']).toBe('承認')
@@ -378,8 +707,9 @@ test('ぶつかったあとの読み直しに失敗しても、今の詳細と 4
   // 選んだ「承認」は残っているので、そのまま決定する
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
+  // 承認になったので、差し戻しの欄が出る（2026-12-01 に変えた。tasks T120）
   expect(
-    await screen.findByText('審査が終わった申込の状態は変えられません'),
+    await screen.findByRole('button', { name: '差し戻す' }),
   ).toBeInTheDocument()
   expect(
     screen.queryByText(

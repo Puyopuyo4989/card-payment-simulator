@@ -4,7 +4,11 @@ import { getDetail } from './api'
 import { formatManYen } from './formatManYen'
 import StatusChangeForm from './StatusChangeForm'
 import { STATUS_LABELS } from './statusLabels'
-import type { ApiOutcome, ApplicationDetail as Detail } from './types'
+import type {
+  ApiOutcome,
+  ApplicationDetail as Detail,
+  StatusHistory,
+} from './types'
 
 type Props = {
   applicationNumber: string
@@ -94,7 +98,7 @@ export default function ApplicationDetail({
                 <th scope="col">変更日時</th>
                 <th scope="col">変更前 → 変更後</th>
                 <th scope="col">担当者名</th>
-                <th scope="col">否決の理由</th>
+                <th scope="col">理由</th>
               </tr>
             </thead>
             <tbody>
@@ -106,7 +110,7 @@ export default function ApplicationDetail({
                     {STATUS_LABELS[entry.toStatus]}
                   </td>
                   <td>{entry.staffName}</td>
-                  <td>{entry.rejectionReason ?? ''}</td>
+                  <td>{reasonOf(entry)}</td>
                 </tr>
               ))}
             </tbody>
@@ -139,6 +143,20 @@ export default function ApplicationDetail({
       />
     </>
   )
+}
+
+/**
+ * 履歴の「理由」の列（research.md R20）。否決と差し戻しを見分けられるよう、種類を前に付ける（spec FR-018）。
+ * どちらでもない行は空
+ */
+function reasonOf(entry: StatusHistory) {
+  if (entry.correctionReason !== null) {
+    return `差し戻し：${entry.correctionReason}`
+  }
+  if (entry.rejectionReason !== null) {
+    return `否決：${entry.rejectionReason}`
+  }
+  return ''
 }
 
 function Item({ term, children }: { term: string; children: React.ReactNode }) {

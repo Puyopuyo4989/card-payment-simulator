@@ -10,15 +10,17 @@ import java.time.Instant;
  * @param toStatus 変更後の状態
  * @param staffName 担当者名（自己申告。ADR 0010）
  * @param rejectionReason 否決の理由。否決の行だけにあり、ほかの行は null
+ * @param correctionReason 差し戻しの理由。差し戻しの行（承認・否決 → 審査中）だけにあり、ほかの行は null（data-model.md 8）
  */
 public record StatusHistoryEntry(
         Instant changedAt,
         ApplicationStatus fromStatus,
         ApplicationStatus toStatus,
         String staffName,
-        String rejectionReason) {
+        String rejectionReason,
+        String correctionReason) {
 
-    /** 担当者名と否決の理由を出さず、状態の変化だけを出す（research.md R11-1 の4）。 */
+    /** 担当者名と理由（否決・差し戻し）を出さず、状態の変化だけを出す（research.md R11-1 の4）。 */
     @Override
     public String toString() {
         return "StatusHistoryEntry[" + fromStatus + " -> " + toStatus + "]";

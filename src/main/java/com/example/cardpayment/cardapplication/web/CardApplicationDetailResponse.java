@@ -53,7 +53,8 @@ public record CardApplicationDetailResponse(
                                         entry.fromStatus(),
                                         entry.toStatus(),
                                         entry.staffName(),
-                                        entry.rejectionReason()))
+                                        entry.rejectionReason(),
+                                        entry.correctionReason()))
                         .toList());
     }
 

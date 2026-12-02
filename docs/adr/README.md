@@ -25,6 +25,7 @@
 | [0010](0010-認証を作らない.md) | 認証を作らない | Accepted |
 | [0011](0011-DB.md) | DB：PostgreSQL＋Flyway | Accepted |
 | [0012](0012-フロントのビルドとテスト.md) | フロントのビルドとテスト：Vite＋Vitest | Accepted |
+| [0013](0013-承認・否決のあとの差し戻し.md) | 承認・否決のあとの差し戻しを認める | Accepted |
 
 ## TODO が残っているもの
 

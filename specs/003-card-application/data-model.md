@@ -5,6 +5,8 @@
 この文書は、[research.md](research.md) の R2〜R5 の案A（2026-11-25 のレビューで決定）で書いてある。
 
 - Must の内容は 1〜6。**Should（キーワード検索・ページ分け）は 7 にまとめ**、そこだけ外せるようにした。
+- **2026-12-01 の追加（承認・否決のあとの差し戻し。spec FR-027〜FR-032）は 8 にまとめた。** 1〜6 で変わるところには【2026-12-01 に変更】と書き、8 を参照させた。
+  8 は research.md R17 の案B・R18 の案A（2026-12-01 に決定）で書いてある。
 
 ---
 
@@ -48,6 +50,7 @@
 
 - 索引：`application_number`（詳細で履歴を読むため）。
 - 足すだけで、直さない・消さない。1件の申込に0〜2行（spec の Key Entities）。
+  【2026-12-01 に変更】差し戻しで行が増えるので、行数の上限はなくなった。列 `correction_reason` を V3 で足す（8.1）。
 - 並び順：`changed_at` の古い順、同じなら `id` の小さい順（FR-018）。
 
 ---
@@ -100,11 +103,14 @@
 | 今の状態 | 頼まれた状態 | 理由 | メッセージの意味 |
 |---|---|---|---|
 | `APPLIED` | `APPROVED`・`REJECTED` | `REVIEW_REQUIRED_FIRST` | 先に「審査中」にする必要がある（US3-6） |
-| `APPROVED`・`REJECTED` | どれでも | `ALREADY_DECIDED` | 審査が終わった申込の状態は変えられない（US3-7） |
+| `APPROVED`・`REJECTED` | どれでも | `ALREADY_DECIDED`（2026-12-02 から `CORRECTION_REQUIRED`。8 を参照） | 審査が終わった申込の状態は変えられない（US3-7） |
 | `APPLIED` | `APPLIED` | `NOT_ALLOWED` | この状態には変えられない |
 | `UNDER_REVIEW` | `APPLIED`・`UNDER_REVIEW` | `NOT_ALLOWED` | 同上 |
 
 4×4＝16 通りのうち、許されるのは3通り（FR-015）。16通りすべてを単体テストで確かめる。
+
+【2026-12-01 に変更】承認・否決は「最終の状態」ではなくなり、差し戻し（`CardApplication.correct`）で「審査中」に戻せる（8.2）。
+上の `changeStatus` の表は、`ALREADY_DECIDED` を `CORRECTION_REQUIRED`（先に差し戻す必要がある）に名前を変えるほかは、そのまま。
 
 ---
 
@@ -158,6 +164,7 @@
 | `toStatus` | string | 変更後の状態 |
 | `staffName` | string | 担当者名 |
 | `rejectionReason` | string または null | 否決の理由（否決の行だけ） |
+| `correctionReason` | string または null | 差し戻しの理由（差し戻しの行だけ）。【2026-12-01 に追加】8.4 |
 
 ---
 
@@ -169,7 +176,7 @@
 | `CardApplication` | `domain` | 申込（保存されたもの）。`changeStatus` で遷移のルールを確かめ、変更後の申込と履歴の行を返す（自分は変えない） |
 | `NewCardApplication` | `domain` | 入力チェックを通った登録の内容（6項目） |
 | `StatusHistoryEntry` | `domain` | 履歴の1行 |
-| `StatusTransitionException` | `domain` | 許されない遷移。理由（`REVIEW_REQUIRED_FIRST`・`ALREADY_DECIDED`・`NOT_ALLOWED`）を持つ |
+| `StatusTransitionException` | `domain` | 許されない遷移。理由（`REVIEW_REQUIRED_FIRST`・`ALREADY_DECIDED`・`NOT_ALLOWED`）を持つ（2026-12-02 から `ALREADY_DECIDED` は `CORRECTION_REQUIRED`、`NOT_DECIDED` を足した。8 を参照） |
 | `CardApplicationRepository` | `repository` | `JdbcClient` で読み書きする。`updateStatus` は更新した行の数を返す |
 | `CardApplicationService` | `service` | `@Transactional`。登録・一覧・詳細・状態の変更の流れ（4 の 3〜7） |
 | `ApplicationNotFoundException`・`StatusConflictException` | `service` | 404・409 のもと。`ApiExceptionHandler` が Problem Details に変える |
@@ -208,3 +215,84 @@
 | `totalItems` | integer | 条件に合う申込の件数 |
 
 - DB の変更はない（V2 のまま。索引も足さない）。
+
+---
+
+## 8. 【2026-12-01 に追加】承認・否決のあとの差し戻し（spec FR-027〜FR-032、ADR 0013）
+
+research.md R17〜R21。R17 は案B（差し戻し専用の API）、R18 は案A（入力してから確認）。どちらも 2026-12-01 に決定。
+
+**2つの操作の分け方（spec FR-032）**：
+
+- `changeStatus`（`status-changes`）は、承認・否決の申込を、`UNDER_REVIEW` を含むどの状態にも変えない（`CORRECTION_REQUIRED`）。
+- `correct`（`corrections`）は、承認・否決の申込だけを受け付ける。申込・審査中なら `NOT_DECIDED` で断る。
+- どちらもテストで確かめる：ドメインの単体テスト（`changeStatus` の承認・否決 → `UNDER_REVIEW` の2通り、`correct` の申込・審査中の2通り）と、API のテスト（それぞれ 400 と、状態・履歴が変わらないこと）。
+
+### 8.1 表の変更（Flyway の `V3__status_history_correction_reason.sql`）
+
+`card_application_status_history` に1列と1つの制約を足す。`V1`・`V2` は変えない（ADR 0011）。
+
+| 列 | 型 | 制約 | 内容 |
+|---|---|---|---|
+| `correction_reason` | `varchar(500)` | `CHECK (((from_status IN ('APPROVED', 'REJECTED')) AND to_status = 'UNDER_REVIEW') = (correction_reason IS NOT NULL))` | 差し戻しの理由。差し戻しの行だけにあり、ほかの行は NULL |
+
+- 既存の `rejection_reason` の列と制約は変えない。差し戻しの行は `to_status = 'UNDER_REVIEW'` なので、`rejection_reason` は NULL になる。
+- 既存の行には差し戻しの行がないので、制約を足しても違反する行はない（research.md R19）。
+- 申込の表（`card_application`）は変えない。差し戻しも `status`・`updated_at`・`version` だけを変える。
+
+### 8.2 状態の遷移（差し戻しを足したあと）
+
+```text
+  APPLIED（申込）──→ UNDER_REVIEW（審査中）──→ APPROVED（承認）
+                         ↑    ↑          └──→ REJECTED（否決）
+                         │    └─ 差し戻し ─────── APPROVED
+                         └────── 差し戻し ─────── REJECTED
+```
+
+| 操作 | 今の状態 | 結果 | 例外の理由（許されないとき） |
+|---|---|---|---|
+| `changeStatus(to, …)` | `APPLIED`・`UNDER_REVIEW` | 3 の表のとおり（変えない） | `REVIEW_REQUIRED_FIRST`・`NOT_ALLOWED` |
+| `changeStatus(to, …)` | `APPROVED`・`REJECTED` | どの `to` でも許さない | `CORRECTION_REQUIRED`（もとの `ALREADY_DECIDED`） |
+| `correct(staffName, correctionReason, now)` | `APPROVED`・`REJECTED` | `UNDER_REVIEW` にし、履歴の行（`correctionReason` あり）を返す | — |
+| `correct(…)` | `APPLIED`・`UNDER_REVIEW` | 許さない | `NOT_DECIDED` |
+
+- `ApplicationStatus.isFinal()` は `isDecided()` に名前を変える（承認・否決か）。`canChangeTo` は変えない。
+- 差し戻したあとの「審査中」は、ほかの「審査中」と同じ（spec FR-030）。差し戻されたかどうかを申込の表には持たない（履歴で分かる）。
+- 差し戻しの回数に上限はない（spec の Assumptions）。
+
+### 8.3 差し戻しの入力（`CorrectionRequest`）と処理の順番
+
+| 項目（API） | 必須 | 形式 | 範囲 | 備考 |
+|---|---|---|---|---|
+| `staffName` | ○ | なし | 1〜50文字 | 状態の変更（4）と同じ |
+| `correctionReason` | ○ | なし | 1〜500文字 | 前後の空白を取り除く。空白だけは未入力 |
+| `version` | ○ | 半角数字だけ | 20文字以下で、`int` に収まる | 状態の変更（4）と同じ |
+
+処理の順番は 4 と同じ。どこかで止まったら、その後は行わない。
+
+1. 本文が JSON として読めない → 400（`errors` なし）。
+2. 上の表の入力チェック（DB を読まない）→ 誤りがあれば 400 ＋ `errors[]`（並びは `staffName` → `correctionReason` → `version`。誤りはすべて返す）。
+3. 申込を読む。ない → 404。
+4. 読んだ `version` ≠ 送られた `version` → 409。
+5. `CardApplication.correct(staffName, correctionReason, now)` → 承認・否決でなければ 400 ＋ `errors[]`（`field: "status"`。contracts 7）。
+6. 1つのトランザクションで：`UPDATE … WHERE application_number = ? AND version = ?` → 0行なら 409 → 履歴に1行 `INSERT`（`correction_reason` あり）。
+7. 変更後の詳細を返す（200）。
+
+### 8.4 詳細の `history[]`
+
+5 の表に `correctionReason`（string または null）を足す。差し戻しの行だけに値があり、ほかは null。
+否決の行の `rejectionReason` は、差し戻したあとも元のまま返す（spec FR-028）。
+
+### 8.5 Java の型（変えるもの・足すもの）
+
+| 型 | 場所 | 変えること |
+|---|---|---|
+| `ApplicationStatus` | `domain` | `isFinal` → `isDecided` |
+| `CardApplication` | `domain` | `correct(…)` を足す |
+| `StatusHistoryEntry` | `domain` | `correctionReason` を足す（`toString` には出さない） |
+| `StatusTransitionException` | `domain` | 理由：`ALREADY_DECIDED` → `CORRECTION_REQUIRED`、`NOT_DECIDED` を足す |
+| `CardApplicationRepository` | `repository` | 履歴の `INSERT`・`SELECT` に `correction_reason` を足す |
+| `CardApplicationService` | `service` | `correct(…)` を足す。`changeStatus` と共通の流れ（version・`UPDATE`・履歴）は1つのメソッドにまとめる |
+| `CardApplicationController` | `web` | `POST …/corrections` を足す。遷移のメッセージを変える（contracts 4・7） |
+| `CorrectionInputValidator`・`CorrectionRequest`・`ValidCorrection` | `web` | 新しく作る。`toString` に担当者名・理由を出さない（research.md R11-1） |
+| `StatusHistoryResponse` | `web` | `correctionReason` を足す |

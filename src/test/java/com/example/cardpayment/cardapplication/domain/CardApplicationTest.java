@@ -20,6 +20,8 @@ class CardApplicationTest {
     private static final Instant NOW = Instant.parse("2026-11-25T02:00:00.123456Z");
     private static final String STAFF = "テスト 担当A";
     private static final String REASON = "テスト用の否決理由";
+    private static final String CORRECTION_STAFF = "テスト 担当C";
+    private static final String CORRECTION_REASON = "テスト用の差し戻し理由";
 
     /** 許される3通り。否決のときは理由を渡す。 */
     @ParameterizedTest(name = "{0} → {1} は許される")
@@ -51,19 +53,22 @@ class CardApplicationTest {
         assertThat(history.rejectionReason()).isEqualTo(reason);
     }
 
-    /** 許されない13通りと、その理由（data-model.md 3 の表）。 */
+    /**
+     * 許されない13通りと、その理由（data-model.md 3 の表）。承認・否決からは、審査中への変更も含めて CORRECTION_REQUIRED （2026-12-01 に
+     * ALREADY_DECIDED から変えた。審査中に戻すのは差し戻し（correct）だけ。spec FR-032）。
+     */
     @ParameterizedTest(name = "{0} → {1} は {2}")
     @CsvSource({
         "APPLIED,      APPROVED,     REVIEW_REQUIRED_FIRST",
         "APPLIED,      REJECTED,     REVIEW_REQUIRED_FIRST",
-        "APPROVED,     APPLIED,      ALREADY_DECIDED",
-        "APPROVED,     UNDER_REVIEW, ALREADY_DECIDED",
-        "APPROVED,     APPROVED,     ALREADY_DECIDED",
-        "APPROVED,     REJECTED,     ALREADY_DECIDED",
-        "REJECTED,     APPLIED,      ALREADY_DECIDED",
-        "REJECTED,     UNDER_REVIEW, ALREADY_DECIDED",
-        "REJECTED,     APPROVED,     ALREADY_DECIDED",
-        "REJECTED,     REJECTED,     ALREADY_DECIDED",
+        "APPROVED,     APPLIED,      CORRECTION_REQUIRED",
+        "APPROVED,     UNDER_REVIEW, CORRECTION_REQUIRED",
+        "APPROVED,     APPROVED,     CORRECTION_REQUIRED",
+        "APPROVED,     REJECTED,     CORRECTION_REQUIRED",
+        "REJECTED,     APPLIED,      CORRECTION_REQUIRED",
+        "REJECTED,     UNDER_REVIEW, CORRECTION_REQUIRED",
+        "REJECTED,     APPROVED,     CORRECTION_REQUIRED",
+        "REJECTED,     REJECTED,     CORRECTION_REQUIRED",
         "APPLIED,      APPLIED,      NOT_ALLOWED",
         "UNDER_REVIEW, APPLIED,      NOT_ALLOWED",
         "UNDER_REVIEW, UNDER_REVIEW, NOT_ALLOWED",
@@ -106,6 +111,84 @@ class CardApplicationTest {
         StatusChange change = applicationIn(from, 0).changeStatus(to, STAFF, REASON, NOW);
 
         assertThat(change.history().rejectionReason()).isNull();
+    }
+
+    @ParameterizedTest(name = "{0} → {1} の履歴に差し戻しの理由はない")
+    @CsvSource({
+        "APPLIED,      UNDER_REVIEW",
+        "UNDER_REVIEW, APPROVED",
+        "UNDER_REVIEW, REJECTED",
+    })
+    void 状態の変更の履歴には差し戻しの理由を残さない(ApplicationStatus from, ApplicationStatus to) {
+        String reason = to == ApplicationStatus.REJECTED ? REASON : null;
+
+        StatusChange change = applicationIn(from, 0).changeStatus(to, STAFF, reason, NOW);
+
+        assertThat(change.history().correctionReason()).isNull();
+    }
+
+    // 以下は 2026-12-01 の差し戻し（data-model.md 8.2、spec FR-027・FR-032、tasks T107）
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ApplicationStatus.class,
+            names = {"APPROVED", "REJECTED"})
+    void 承認と否決は審査中に差し戻せる(ApplicationStatus from) {
+        CardApplication application = applicationIn(from, 2);
+
+        StatusChange change = application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW);
+
+        CardApplication changed = change.application();
+        assertThat(changed.status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+        assertThat(changed.updatedAt()).isEqualTo(NOW);
+        // version を増やすのは DB
+        assertThat(changed.version()).isEqualTo(2);
+        assertThat(changed.applicationNumber()).isEqualTo("A00000001");
+        assertThat(changed.appliedAt()).isEqualTo(APPLIED_AT);
+
+        StatusHistoryEntry history = change.history();
+        assertThat(history.changedAt()).isEqualTo(NOW);
+        assertThat(history.fromStatus()).isEqualTo(from);
+        assertThat(history.toStatus()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+        assertThat(history.staffName()).isEqualTo(CORRECTION_STAFF);
+        assertThat(history.correctionReason()).isEqualTo(CORRECTION_REASON);
+        assertThat(history.rejectionReason()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ApplicationStatus.class,
+            names = {"APPLIED", "UNDER_REVIEW"})
+    void 承認と否決でない申込は差し戻せない(ApplicationStatus from) {
+        CardApplication application = applicationIn(from, 0);
+
+        StatusTransitionException exception =
+                catchThrowableOfType(
+                        StatusTransitionException.class,
+                        () -> application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW));
+
+        assertThat(exception.reason()).isEqualTo(Reason.NOT_DECIDED);
+        assertThat(exception.getMessage()).doesNotContain(CORRECTION_STAFF, CORRECTION_REASON);
+    }
+
+    @Test
+    void 差し戻しで理由がnullならコードの誤り() {
+        CardApplication application = applicationIn(ApplicationStatus.APPROVED, 0);
+
+        assertThatThrownBy(() -> application.correct(CORRECTION_STAFF, null, NOW))
+                .isInstanceOf(IllegalArgumentException.class)
+                .message()
+                .doesNotContain(CORRECTION_STAFF);
+    }
+
+    @Test
+    void 差し戻しても元の申込は変わらない() {
+        CardApplication application = applicationIn(ApplicationStatus.REJECTED, 2);
+
+        application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW);
+
+        assertThat(application.status()).isEqualTo(ApplicationStatus.REJECTED);
+        assertThat(application.updatedAt()).isEqualTo(APPLIED_AT);
     }
 
     @Test

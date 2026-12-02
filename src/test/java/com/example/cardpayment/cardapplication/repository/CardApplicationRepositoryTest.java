@@ -141,6 +141,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.APPLIED,
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当A",
+                        null,
                         null);
         var reject =
                 new StatusHistoryEntry(
@@ -148,12 +149,95 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.UNDER_REVIEW,
                         ApplicationStatus.REJECTED,
                         "テスト 担当B",
-                        "テスト用の否決理由");
+                        "テスト用の否決理由",
+                        null);
 
         repository.insertHistory(number, review);
         repository.insertHistory(number, reject);
 
         assertThat(repository.findHistory(number)).containsExactly(review, reject);
+    }
+
+    // 差し戻し（2026-12-01。data-model.md 8、tasks T112）
+
+    @Test
+    void 差し戻しの行は差し戻しの理由とともに読める() {
+        String number = repository.insert(taro(), NOW);
+        var correction =
+                new StatusHistoryEntry(
+                        NOW.plusSeconds(60),
+                        ApplicationStatus.APPROVED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        "テスト 担当C",
+                        null,
+                        "テスト用の差し戻し理由");
+
+        repository.insertHistory(number, correction);
+
+        assertThat(repository.findHistory(number))
+                .singleElement()
+                .extracting(StatusHistoryEntry::correctionReason)
+                .isEqualTo("テスト用の差し戻し理由");
+    }
+
+    @Test
+    void 差し戻しでない行の差し戻しの理由はnull() {
+        String number = repository.insert(taro(), NOW);
+        repository.insertHistory(
+                number,
+                new StatusHistoryEntry(
+                        NOW.plusSeconds(60),
+                        ApplicationStatus.APPLIED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        "テスト 担当A",
+                        null,
+                        null));
+
+        assertThat(repository.findHistory(number))
+                .singleElement()
+                .extracting(StatusHistoryEntry::correctionReason)
+                .isNull();
+    }
+
+    @Test
+    void 否決して差し戻して承認した4行を入れた順に読める() {
+        String number = repository.insert(taro(), NOW);
+        var review =
+                entry(60, ApplicationStatus.APPLIED, ApplicationStatus.UNDER_REVIEW, null, null);
+        var reject =
+                entry(
+                        120,
+                        ApplicationStatus.UNDER_REVIEW,
+                        ApplicationStatus.REJECTED,
+                        "テスト用の否決理由",
+                        null);
+        var correction =
+                entry(
+                        180,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        null,
+                        "テスト用の差し戻し理由");
+        var approve =
+                entry(240, ApplicationStatus.UNDER_REVIEW, ApplicationStatus.APPROVED, null, null);
+
+        for (var e : List.of(review, reject, correction, approve)) {
+            repository.insertHistory(number, e);
+        }
+
+        List<StatusHistoryEntry> history = repository.findHistory(number);
+        assertThat(history).containsExactly(review, reject, correction, approve);
+        assertThat(history.get(1).rejectionReason()).isEqualTo("テスト用の否決理由");
+    }
+
+    private static StatusHistoryEntry entry(
+            long seconds,
+            ApplicationStatus from,
+            ApplicationStatus to,
+            String rejectionReason,
+            String correctionReason) {
+        return new StatusHistoryEntry(
+                NOW.plusSeconds(seconds), from, to, "テスト 担当A", rejectionReason, correctionReason);
     }
 
     // 一覧（US2）
