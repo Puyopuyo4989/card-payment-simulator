@@ -8,8 +8,10 @@ import com.example.cardpayment.cardapplication.repository.CardApplicationReposit
 import com.example.cardpayment.cardapplication.repository.CardApplicationSearchResult;
 import com.example.cardpayment.common.time.BusinessTime;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +68,30 @@ public class CardApplicationService {
             String staffName,
             String rejectionReason,
             int version) {
+        return apply(
+                applicationNumber,
+                version,
+                (current, now) -> current.changeStatus(to, staffName, rejectionReason, now));
+    }
+
+    /**
+     * 承認・否決の申込を審査中に差し戻し、差し戻しの理由のある履歴を1行足す（data-model.md 8.3、spec FR-027・FR-032）。 申込がない → 404、版が違う →
+     * 409、承認・否決でない → StatusTransitionException（NOT_DECIDED）、 保存の時点で0行 → 409。
+     */
+    @Transactional
+    public CardApplicationDetail correct(
+            String applicationNumber, String staffName, String correctionReason, int version) {
+        return apply(
+                applicationNumber,
+                version,
+                (current, now) -> current.correct(staffName, correctionReason, now));
+    }
+
+    /** 状態の変更と差し戻しで共通の流れ：読む → 404 → 版 → ドメイン → 保存（0行なら 409）→ 履歴 → 詳細（research.md R19）。 */
+    private CardApplicationDetail apply(
+            String applicationNumber,
+            int version,
+            BiFunction<CardApplication, Instant, StatusChange> operation) {
         CardApplication current =
                 repository
                         .findByNumber(applicationNumber)
@@ -73,10 +99,10 @@ public class CardApplicationService {
         if (current.version() != version) {
             throw new StatusConflictException(applicationNumber);
         }
-        StatusChange change =
-                current.changeStatus(to, staffName, rejectionReason, BusinessTime.now(clock));
+        StatusChange change = operation.apply(current, BusinessTime.now(clock));
+        CardApplication changed = change.application();
         if (repository.updateStatus(
-                        applicationNumber, to, change.application().updatedAt(), version)
+                        applicationNumber, changed.status(), changed.updatedAt(), version)
                 == 0) {
             throw new StatusConflictException(applicationNumber);
         }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
+import com.example.cardpayment.cardapplication.domain.StatusTransitionException;
+import com.example.cardpayment.cardapplication.domain.StatusTransitionException.Reason;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -16,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * 状態の変更の処理の順番（data-model.md 4 の 3〜6）。DB では起こしにくい「読んだあと、保存の前にほかの人が変えた」場合を、
@@ -26,6 +30,9 @@ class CardApplicationServiceTest {
     private static final Instant APPLIED_AT = Instant.parse("2026-11-25T01:30:00Z");
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-11-25T02:00:00Z"), ZoneOffset.UTC);
+
+    private static final String CORRECTION_STAFF = "テスト 担当C";
+    private static final String CORRECTION_REASON = "テスト用の差し戻し理由";
 
     private final StubRepository repository = new StubRepository();
     private final CardApplicationService service = new CardApplicationService(repository, CLOCK);
@@ -66,7 +73,84 @@ class CardApplicationServiceTest {
         assertThat(repository.updateCalls).isZero();
     }
 
+    // 差し戻し（2026-12-01。data-model.md 8.3、tasks T113）
+
+    @Test
+    void ない申込は差し戻せない() {
+        repository.stored = Optional.empty();
+
+        assertThatThrownBy(
+                        () -> service.correct("A99999999", CORRECTION_STAFF, CORRECTION_REASON, 0))
+                .isInstanceOf(ApplicationNotFoundException.class);
+        assertThat(repository.updateCalls).isZero();
+    }
+
+    @Test
+    void 差し戻しで読んだ版と送られた版が違うときは保存しない() {
+        repository.stored = Optional.of(in(ApplicationStatus.APPROVED, 2));
+
+        assertThatThrownBy(
+                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 1))
+                .isInstanceOf(StatusConflictException.class);
+        assertThat(repository.updateCalls).isZero();
+        assertThat(repository.insertedHistory).isEmpty();
+    }
+
+    @Test
+    void 差し戻しの保存の時点でほかの人が変えていたらぶつかったことにし履歴を足さない() {
+        repository.stored = Optional.of(in(ApplicationStatus.REJECTED, 2));
+        repository.updatedRows = 0;
+
+        assertThatThrownBy(
+                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 2))
+                .isInstanceOf(StatusConflictException.class);
+        assertThat(repository.updateCalls).isEqualTo(1);
+        assertThat(repository.insertedHistory).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ApplicationStatus.class,
+            names = {"APPLIED", "UNDER_REVIEW"})
+    void 承認と否決でない申込は差し戻さず何も保存しない(ApplicationStatus status) {
+        repository.stored = Optional.of(in(status, 1));
+
+        assertThatThrownBy(
+                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 1))
+                .isInstanceOfSatisfying(
+                        StatusTransitionException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.NOT_DECIDED));
+        assertThat(repository.updateCalls).isZero();
+        assertThat(repository.insertedHistory).isEmpty();
+    }
+
+    @Test
+    void 承認の申込を審査中に差し戻し履歴を1行足して詳細を返す() {
+        repository.stored = Optional.of(in(ApplicationStatus.APPROVED, 2));
+
+        CardApplicationDetail detail =
+                service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 2);
+
+        assertThat(repository.updateCalls).isEqualTo(1);
+        assertThat(repository.updatedTo).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+        assertThat(repository.updatedExpectedVersion).isEqualTo(2);
+        assertThat(repository.insertedHistory)
+                .singleElement()
+                .satisfies(entry -> {
+                    assertThat(entry.fromStatus()).isEqualTo(ApplicationStatus.APPROVED);
+                    assertThat(entry.toStatus()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
+                    assertThat(entry.staffName()).isEqualTo(CORRECTION_STAFF);
+                    assertThat(entry.correctionReason()).isEqualTo(CORRECTION_REASON);
+                    assertThat(entry.changedAt()).isEqualTo(CLOCK.instant());
+                });
+        assertThat(detail.history()).isEqualTo(repository.insertedHistory);
+    }
+
     private static CardApplication underReview(int version) {
+        return in(ApplicationStatus.UNDER_REVIEW, version);
+    }
+
+    private static CardApplication in(ApplicationStatus status, int version) {
         return new CardApplication(
                 "A00000001",
                 "テスト 太郎",
@@ -75,7 +159,7 @@ class CardApplicationServiceTest {
                 new BigDecimal("450"),
                 "テスト株式会社",
                 "0000000000",
-                ApplicationStatus.UNDER_REVIEW,
+                status,
                 APPLIED_AT,
                 APPLIED_AT,
                 version);
@@ -87,6 +171,8 @@ class CardApplicationServiceTest {
         Optional<CardApplication> stored = Optional.empty();
         int updatedRows = 1;
         int updateCalls;
+        ApplicationStatus updatedTo;
+        int updatedExpectedVersion;
         final List<StatusHistoryEntry> insertedHistory = new ArrayList<>();
 
         StubRepository() {
@@ -102,6 +188,8 @@ class CardApplicationServiceTest {
         public int updateStatus(
                 String applicationNumber, ApplicationStatus to, Instant now, int expectedVersion) {
             updateCalls++;
+            updatedTo = to;
+            updatedExpectedVersion = expectedVersion;
             return updatedRows;
         }
 

@@ -802,23 +802,33 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### 差し戻し：リポジトリ・サービス（テスト → 実装の1組）
 
-- [ ] T112 [US3] `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に足す（Testcontainers。`@BeforeEach` で `CardApplicationTables.clear`）：
+- [X] T112 [US3] `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に足す（Testcontainers。`@BeforeEach` で `CardApplicationTables.clear`）：
   (1) `correctionReason` のある差し戻しの行を `insertHistory` で入れると、`findHistory` が同じ `correctionReason` を返す、
   (2) 差し戻しでない行の `correctionReason` は null で返る、
   (3) 「申込→審査中」「審査中→否決」「否決→審査中」「審査中→承認」の4行を入れると、`findHistory` が4行を入れた順（`changed_at`・`id` の古い順）に返し、2行目の `rejectionReason` は入れたときと同じ値。
   **完了の条件**：(1)・(3) が、`correction_reason` を読み書きしていないので失敗する（red）ことを確かめ、記録した。(2) は通ることを確かめた
-- [ ] T113 [US3] `{test}/{ca}/service/CardApplicationServiceTest.java` に `correct` のテストを足す（今の `changeStatus` のテストと同じ書き方で。既存のテストは変えない）：
+- [X] T113 [US3] `{test}/{ca}/service/CardApplicationServiceTest.java` に `correct` のテストを足す（今の `changeStatus` のテストと同じ書き方で。既存のテストは変えない）：
   (1) 申込がない → `ApplicationNotFoundException`、
   (2) 読んだ `version` と送られた `version` が違う → `StatusConflictException`、状態の `UPDATE` も履歴の `INSERT` もしない、
   (3) `UPDATE … WHERE version = ?` が0行 → `StatusConflictException`、履歴の `INSERT` をしない（トランザクションが戻る）、
   (4) 申込・審査中の申込 → `StatusTransitionException`（`NOT_DECIDED`）、何も保存しない、
   (5) 承認の申込 → 状態 `UNDER_REVIEW` で `UPDATE` し、差し戻しの履歴を1行 `INSERT` し、変更後の詳細を返す。
   **完了の条件**：`correct` がないので失敗する（red。コンパイルの失敗）ことを確かめ、記録した。T112 の red は、T113 を書く前に確かめておく
-- [ ] T114 [US3] `{main}/{ca}/repository/CardApplicationRepository.java` の `insertHistory` の `INSERT` と `findHistory` の `SELECT` に `correction_reason` を足す。
+- [X] T114 [US3] `{main}/{ca}/repository/CardApplicationRepository.java` の `insertHistory` の `INSERT` と `findHistory` の `SELECT` に `correction_reason` を足す。
   `{main}/{ca}/service/CardApplicationService.java` に `CardApplicationDetail correct(String applicationNumber, String staffName, String correctionReason, int version)` を足す
   （`@Transactional`。読む → 404 → version → `CardApplication.correct` → `updateStatus` が0行なら 409 → `insertHistory` → 詳細を返す）。
   `changeStatus` と共通の流れ（読む・version・`updateStatus`・`insertHistory`・詳細）は1つの private メソッドにまとめ、ドメインの呼び出しだけを渡す（research.md R19）。
   **完了の条件**：T112・T113 が green。`CardApplicationServiceTest` の既存の `changeStatus` のテストが、期待値を変えずに green。バックエンドのテストがすべて green
+
+**T112〜T114 の記録（2026-12-02）**
+
+- T112：3件を足した。(1)・(3) が、`correction_reason` を書かないので V3 の CHECK に反して `DataIntegrityViolationException` になる（red）ことを確かめた。(2) は通った
+- T113：`correct` のテストを6通り（(4) は申込・審査中の2通り）足した。既存の3件は変えず、スタブに `updatedTo`・`updatedExpectedVersion` を記録する形だけを足した
+  （`underReview` は、新しい `in(status, version)` を使う形にした）。red は、エディターが先に書いた .class のため Maven はコンパイルし直さず、
+  9件すべてが「Unresolved compilation problems」（`correct` がない）のエラーになることで確かめた
+- T114：`insertHistory`・`findHistory` に `correction_reason` を足した。`CardApplicationService` は、読む・版・保存・履歴・詳細の流れを private の `apply` にまとめ、
+  `changeStatus` と `correct` はドメインの呼び出しだけを渡す形にした（`UPDATE` の状態は、ドメインが返した変更後の申込の状態を使う）。
+  `CardApplicationServiceTest` 9件・`CardApplicationRepositoryTest` 19件を含め、バックエンド 1056件すべて green
 
 ### Tests for 差し戻し：API（先に書き、red を確かめる）
 
