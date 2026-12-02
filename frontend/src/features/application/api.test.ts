@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { changeStatus, getDetail, list, register } from './api'
+import { changeStatus, correct, getDetail, list, register } from './api'
 import type { ApplicationDetail } from './types'
 
 // 値はすべて架空のもの
@@ -133,6 +133,75 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
     expect(init.method).toBe('POST')
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
     expect(init.body).toBe(JSON.stringify(statusChange))
+  })
+})
+
+// 2026-12-01 の差し戻し（contracts 7、tasks T119）
+describe('correct（差し戻し）', () => {
+  const correction = {
+    staffName: 'テスト 担当C',
+    correctionReason: 'テスト用の差し戻し理由',
+    version: '2',
+  }
+
+  test('3項目を文字列のまま corrections に POST する', async () => {
+    const fetchMock = stubFetch(Response.json(detail))
+
+    await correct('A00000001', correction)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/card-applications/A00000001/corrections')
+    expect(init.method).toBe('POST')
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(init.body).toBe(JSON.stringify(correction))
+  })
+
+  test('200 は success', async () => {
+    stubFetch(Response.json(detail))
+
+    await expect(correct('A00000001', correction)).resolves.toEqual({
+      kind: 'success',
+      result: detail,
+    })
+  })
+
+  test('errors のある 400 は inputError（4つの項目名）', async () => {
+    const errors = [
+      { field: 'staffName', message: '担当者名を入力してください' },
+      {
+        field: 'correctionReason',
+        message: '差し戻しの理由を入力してください',
+      },
+      {
+        field: 'version',
+        message: '画面を開き直してから、もう一度操作してください',
+      },
+      { field: 'status', message: '差し戻せるのは、承認・否決の申込だけです' },
+    ]
+    stubFetch(problem(400, { errors }))
+
+    await expect(correct('A00000001', correction)).resolves.toEqual({
+      kind: 'inputError',
+      errors,
+    })
+  })
+
+  test('404 は notFound', async () => {
+    stubFetch(problem(404, { title: '申込が見つかりません' }))
+
+    await expect(correct('A99999999', correction)).resolves.toEqual({
+      kind: 'notFound',
+    })
+  })
+
+  test('409 は conflict で、title と detail を持つ', async () => {
+    stubFetch(problem(409, { title: '本文のtitle', detail: '本文のdetail' }))
+
+    await expect(correct('A00000001', correction)).resolves.toEqual({
+      kind: 'conflict',
+      title: '本文のtitle',
+      detail: '本文のdetail',
+    })
   })
 })
 

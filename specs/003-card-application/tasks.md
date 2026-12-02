@@ -380,6 +380,12 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - 2026-12-01 に T072 から移した（ユーザーが決定）：quickstart の 2（Flyway の V2 の適用）・4（curl で API）と、SC-006（100件で一覧が1秒以内）を行う。
   2026-11-25 から未実施。2026-11-30〜12-01 は、ペアレビューの指摘（FR-023〜FR-026）の取り込みを優先したため、次のスプリントで行う
 - C1（`/speckit-analyze`）：テストに、R11 で決めた架空の値以外の値がある（漢字の「テスト タロウ」「テスト%太郎」など）。どれも明らかに架空なので原則IV の違反ではないが、T061 の指示と R11 の決まりがもともと食い違っている。どちらに合わせるかを決める
+- 2026-12-02 に足した（ユーザーが決定。Phase 12 の T106〜T109・T113 で気づいた）：VS Code の Java の拡張機能と Maven が `target/` を取り合う。
+  拡張機能が、ソースを直した直後に、コンパイルできないテストの .class（「Unresolved compilation problems」を投げる形）を `target/test-classes` に書くため、
+  `./mvnw test-compile` が「Nothing to compile」で通ってしまい、コンパイルの失敗として red を確かめられないことがあった。
+  devcontainer の設定で `java.autobuild.enabled` を `false` にするかを検討する。
+  あわせて、11/26・11/30 に誰かが動かした verify の件（テスト用の JVM が止まった件など）と関係があるかも調べる。
+  それまでは、`target/` の古いクラスを消したいときは `rm -rf` ではなく `./mvnw clean` を使う（ユーザーの指示）
 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
   一覧の API が `search` を呼ぶようになり、本番のコードから呼ばれなくなったため）。Should を外すときの戻り先として、この1行は残す。
@@ -880,18 +886,18 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Tests for 差し戻し：画面（先に書き、red を確かめる）
 
-- [ ] T119 [P] [US3] `{fe}/api.test.ts` に `correct` のテストを足す（今の `changeStatus` のテストと同じ書き方。`fetch` を差し替える）：
+- [X] T119 [P] [US3] `{fe}/api.test.ts` に `correct` のテストを足す（今の `changeStatus` のテストと同じ書き方。`fetch` を差し替える）：
   (1) `POST /api/card-applications/A00000001/corrections` に、本文 `{ staffName, correctionReason, version }` を JSON で送る、
   (2) 200 → `success`、400 → `inputError`（`errors` の `field` は `staffName`・`correctionReason`・`version`・`status`）、404 → `notFound`、409 → `conflict`（`title`・`detail`）。
   **完了の条件**：`correct` がないので失敗する（red）ことを確かめ、記録した
-- [ ] T120 [P] [US3] `{fe}/ApplicationDetail.test.tsx` の変更履歴の表のテストを直し・足す（R20）：
+- [X] T120 [P] [US3] `{fe}/ApplicationDetail.test.tsx` の変更履歴の表のテストを直し・足す（R20）：
   上の表のとおり、「変更履歴を API の順（古い順）で表に出す」の列名を `['変更日時', '変更前 → 変更後', '担当者名', '理由']`、否決の行のセルを「否決：テスト用の否決理由」に直し、
   (1) 差し戻しの行（`REJECTED → UNDER_REVIEW`、`correctionReason`「テスト用の差し戻し理由」）のセルが「差し戻し：テスト用の差し戻し理由」、ほかの行は空、
   (2) 4行の履歴が API の順に出る、を足す。
   あわせて、上の表のとおり、状態が「承認」になったあとに「審査が終わった申込の状態は変えられません」を待っていた2つのテストを、「差し戻す」のボタンが出るのを待つ形に直す（ほかの期待値は変えない）。
   テストのデータの `StatusHistory` には `correctionReason: null` を足す。
   **完了の条件**：直したテストと (1)・(2) が、今の `ApplicationDetail.tsx` で失敗する（red）ことを確かめ、記録した
-- [ ] T121 [US3] 差し戻しのフォームのテストを、新しいファイル `{fe}/CorrectionForm.test.tsx` に書き、`{fe}/StatusChangeForm.test.tsx` の1つを直す（`api.ts` は `vi.mock`。R18 案A。props は `detail`・`onChanged`・`onConflict`）：
+- [X] T121 [US3] 差し戻しのフォームのテストを、新しいファイル `{fe}/CorrectionForm.test.tsx` に書き、`{fe}/StatusChangeForm.test.tsx` の1つを直す（`api.ts` は `vi.mock`。R18 案A。props は `detail`・`onChanged`・`onConflict`）：
   (1) 「承認」「否決」の詳細で、担当者名・差し戻しの理由（`textarea`）の欄と「差し戻す」のボタンが出る。ラジオボタンと「決定する」は出ない、
   (2) 入力して「差し戻す」を押すと、`correct` を**呼ばず**、同じ欄の中に「この申込を「審査中」に差し戻します。元の承認の履歴は消えずに残ります。」（否決のときは「元の否決の履歴」）と、
   「差し戻しを確定する」「やめる」のボタンが出る。確認の文にフォーカスがある。確認のあいだ、担当者名・理由の欄は変えられない（`readOnly` か `disabled`）。`window.confirm` を呼ばない（`vi.spyOn(window, 'confirm')`）、
@@ -907,15 +913,29 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 
 ### Implementation for 差し戻し：画面
 
-- [ ] T122 [US3] `{fe}/types.ts` の `StatusHistory` に `correctionReason: string | null` を、差し戻しのリクエストの型 `CorrectionRequest`（`staffName`・`correctionReason`・`version` の文字列）と項目名の型 `CorrectionField`（`staffName`・`correctionReason`・`version`・`status`）を足す。
+- [X] T122 [US3] `{fe}/types.ts` の `StatusHistory` に `correctionReason: string | null` を、差し戻しのリクエストの型 `CorrectionRequest`（`staffName`・`correctionReason`・`version` の文字列）と項目名の型 `CorrectionField`（`staffName`・`correctionReason`・`version`・`status`）を足す。
   `{fe}/api.ts` に `correct(applicationNumber, request)` を足す（今の `call`・`postJson` を使う）。
   `{fe}/ApplicationDetail.tsx` の履歴の列を「理由」にし、否決の行は「否決：…」、差し戻しの行は「差し戻し：…」、ほかは空を出す。
   **完了の条件**：T119 と、T120 のうち変更履歴の表の分が green。`api.test.ts` の既存のテストが期待値を変えずに green
-- [ ] T123 [US3] `{fe}/CorrectionForm.tsx` を作り（R18 案A：入力 →「差し戻す」→ 同じ欄の中の確認 →「差し戻しを確定する」「やめる」。成功の知らせとフォーカスは T085 と同じ形、409・400・予期しないエラーの表示は `StatusChangeForm` と同じ形）、
+- [X] T123 [US3] `{fe}/CorrectionForm.tsx` を作り（R18 案A：入力 →「差し戻す」→ 同じ欄の中の確認 →「差し戻しを確定する」「やめる」。成功の知らせとフォーカスは T085 と同じ形、409・400・予期しないエラーの表示は `StatusChangeForm` と同じ形）、
   `{fe}/StatusChangeForm.tsx` で、承認・否決のとき（`nextActions` が空のとき）に「審査が終わった申込の状態は変えられません」の代わりに `CorrectionForm` を出す。
   `{fe}/statusLabels.ts` の `NEXT_ACTIONS` は変えない（差し戻しは状態の変更の操作ではないため。FR-032）。
   確認の枠に今の部品（`.notice`・`.form-actions`・`.button`・`.button-secondary`）で足りなければ、`frontend/src/index.css` に1つだけ足し、色は `tokens.css` の既存の変数だけを使う（足したら `styles/contrast.test.ts` の `PAIRS` にも足す）。
   **完了の条件**：T120・T121 がすべて green。フロントのテストがすべて green。`window.confirm` を使っていない（`grep -rn 'confirm(' frontend/src --include='*.tsx' | grep -v '\.test\.'` が何も出さない）。`styles/tokens.css` に変更がない
+
+**T119〜T123 の記録（2026-12-02）**
+
+- T119：`correct` のテストを5件足した。red：5件すべて `correct is not a function` で失敗
+- T120：表のテスト1件を直し（列「理由」、否決の行は「否決：…」）、2件を足した（差し戻しの行、4行）。表のセルを読む部分は `rowsOf` にまとめた。
+  「承認」になったあとを待つ2件は、「差し戻す」のボタンが出るのを待つ形に直した（ほかの期待値は変えていない）。データの `StatusHistory` に `correctionReason: null` を足した。
+  `api` の `vi.mock` に `correct` を足した。red：直した・足した5件がすべて失敗し、ほかの9件は通った
+- T121：`CorrectionForm.test.tsx` を書いた（(1)〜(8) を13件。(1)・(2) は承認・否決の2通り、確認のあいだ欄を変えられないこと、版・状態のエラーをフォームの上に出すことを1件ずつ）。
+  `StatusChangeForm.test.tsx` の1件を、表のとおり「%s のときは差し戻しの欄を出す」に直した。red：`CorrectionForm` がなくテストファイルを読み込めないこと、`StatusChangeForm` の2件が失敗することを確かめた
+- T122：型・`correct`・履歴の「理由」の列（`reasonOf`）を足した。T119 と、T120 のうち表の3件が green。`api.test.ts` の既存のテストも green
+- T123：`CorrectionForm.tsx` を作った。確認の枠は今の部品（`.notice`・`.stack`・`.form-actions`・`.button`・`.button-secondary`）で足りたので、`index.css` は変えていない。
+  確認のあいだは、担当者名・理由の欄を `readOnly` にした。`StatusChangeForm` は、承認・否決のときに `CorrectionForm` を出す。差し戻すと詳細が審査中になり `CorrectionForm` は消えるので、
+  「審査中に変更しました」の知らせとフォーカスは、`StatusChangeForm` の今の知らせ（`changedTo`）で出す形にした。
+  フロントのテスト 337件すべて green、`tsc --noEmit` も通った。`window.confirm` を使っていない（grep で何も出ない）。`styles/tokens.css` に変更がない
 
 ### Polish（Phase 12）
 

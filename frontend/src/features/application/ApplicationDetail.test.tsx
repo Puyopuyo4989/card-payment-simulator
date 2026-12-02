@@ -5,7 +5,11 @@ import ApplicationDetail from './ApplicationDetail'
 import { changeStatus, getDetail } from './api'
 import type { ApplicationDetail as Detail } from './types'
 
-vi.mock('./api', () => ({ getDetail: vi.fn(), changeStatus: vi.fn() }))
+vi.mock('./api', () => ({
+  getDetail: vi.fn(),
+  changeStatus: vi.fn(),
+  correct: vi.fn(),
+}))
 
 const getDetailMock = vi.mocked(getDetail)
 
@@ -29,6 +33,7 @@ const rejected: Detail = {
       toStatus: 'UNDER_REVIEW',
       staffName: 'テスト 担当A',
       rejectionReason: null,
+      correctionReason: null,
     },
     {
       changedAt: '2026-11-25T03:10:00Z',
@@ -36,6 +41,7 @@ const rejected: Detail = {
       toStatus: 'REJECTED',
       staffName: 'テスト 担当B',
       rejectionReason: 'テスト用の否決理由',
+      correctionReason: null,
     },
   ],
 }
@@ -89,21 +95,101 @@ test('変更履歴を API の順（古い順）で表に出す', async () => {
     within(table)
       .getAllByRole('columnheader')
       .map((header) => header.textContent),
-  ).toEqual(['変更日時', '変更前 → 変更後', '担当者名', '否決の理由'])
-  expect(
-    within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) =>
-        within(row)
-          .getAllByRole('cell')
-          .map((cell) => cell.textContent),
-      ),
-  ).toEqual([
+  ).toEqual(['変更日時', '変更前 → 変更後', '担当者名', '理由'])
+  expect(rowsOf(table)).toEqual([
     ['2026/11/25 11:00', '申込 → 審査中', 'テスト 担当A', ''],
-    ['2026/11/25 12:10', '審査中 → 否決', 'テスト 担当B', 'テスト用の否決理由'],
+    [
+      '2026/11/25 12:10',
+      '審査中 → 否決',
+      'テスト 担当B',
+      '否決：テスト用の否決理由',
+    ],
   ])
 })
+
+// 2026-12-01 の差し戻し（research.md R20、tasks T120）
+const correction = {
+  changedAt: '2026-11-26T01:00:00Z',
+  fromStatus: 'REJECTED',
+  toStatus: 'UNDER_REVIEW',
+  staffName: 'テスト 担当C',
+  rejectionReason: null,
+  correctionReason: 'テスト用の差し戻し理由',
+} as const
+
+test('差し戻しの行の理由は「差し戻し：」を付けて出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'UNDER_REVIEW',
+      version: 3,
+      history: [...rejected.history, correction],
+    },
+  })
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  const table = await screen.findByRole('table', { name: '変更履歴' })
+
+  expect(rowsOf(table)[2]).toEqual([
+    '2026/11/26 10:00',
+    '否決 → 審査中',
+    'テスト 担当C',
+    '差し戻し：テスト用の差し戻し理由',
+  ])
+  expect(rowsOf(table)[0][3]).toBe('')
+})
+
+test('差し戻して承認した4行の履歴を API の順に出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      status: 'APPROVED',
+      version: 4,
+      history: [
+        ...rejected.history,
+        correction,
+        {
+          changedAt: '2026-11-26T02:00:00Z',
+          fromStatus: 'UNDER_REVIEW',
+          toStatus: 'APPROVED',
+          staffName: 'テスト 担当D',
+          rejectionReason: null,
+          correctionReason: null,
+        },
+      ],
+    },
+  })
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  const table = await screen.findByRole('table', { name: '変更履歴' })
+
+  expect(rowsOf(table).map((cells) => cells[1])).toEqual([
+    '申込 → 審査中',
+    '審査中 → 否決',
+    '否決 → 審査中',
+    '審査中 → 承認',
+  ])
+  expect(rowsOf(table).map((cells) => cells[3])).toEqual([
+    '',
+    '否決：テスト用の否決理由',
+    '差し戻し：テスト用の差し戻し理由',
+    '',
+  ])
+})
+
+/** 表の見出しの行を除いた、各行のセルの文字 */
+function rowsOf(table: HTMLElement) {
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    )
+}
 
 test('別の申込に切り替えたあと、前の申込の古い応答で上書きしない', async () => {
   let resolveFirst: (
@@ -231,6 +317,7 @@ test('ほかの担当者とぶつかったら、詳細を読み直して最新�
         toStatus: 'APPROVED',
         staffName: 'テスト 担当C',
         rejectionReason: null,
+        correctionReason: null,
       },
     ],
   }
@@ -251,8 +338,9 @@ test('ほかの担当者とぶつかったら、詳細を読み直して最新�
   await user.type(screen.getByLabelText('否決の理由'), 'テスト用の否決理由')
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
+  // 承認になったので、差し戻しの欄が出る（2026-12-01 に変えた。tasks T120）
   expect(
-    await screen.findByText('審査が終わった申込の状態は変えられません'),
+    await screen.findByRole('button', { name: '差し戻す' }),
   ).toBeInTheDocument()
   expect(getDetailMock).toHaveBeenCalledTimes(2)
   expect(summaryOf(container)['状態']).toBe('承認')
@@ -378,8 +466,9 @@ test('ぶつかったあとの読み直しに失敗しても、今の詳細と 4
   // 選んだ「承認」は残っているので、そのまま決定する
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
+  // 承認になったので、差し戻しの欄が出る（2026-12-01 に変えた。tasks T120）
   expect(
-    await screen.findByText('審査が終わった申込の状態は変えられません'),
+    await screen.findByRole('button', { name: '差し戻す' }),
   ).toBeInTheDocument()
   expect(
     screen.queryByText(

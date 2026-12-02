@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { useReturnFocus } from '../../shared/useReturnFocus'
 import { changeStatus } from './api'
+import CorrectionForm from './CorrectionForm'
 import { nextActions, STATUS_LABELS } from './statusLabels'
 import type {
   ApiOutcome,
@@ -147,7 +148,17 @@ export default function StatusChangeForm({
         </p>
       ))}
       {actions.length === 0 ? (
-        <p>審査が終わった申込の状態は変えられません</p>
+        // 承認・否決のときは、状態の変更の代わりに差し戻しの欄を出す（2026-12-01。spec FR-027・FR-032）。
+        // 差し戻すと詳細が審査中になり、この欄は消えるので、成功の知らせはこのフォームの方で出す
+        <CorrectionForm
+          detail={detail}
+          onChanged={(changed) => {
+            setOutcome(null)
+            setChangedTo(changed.status)
+            onChanged(changed)
+          }}
+          onConflict={onConflict}
+        />
       ) : (
         <div className="form">
           <div className="form-field">

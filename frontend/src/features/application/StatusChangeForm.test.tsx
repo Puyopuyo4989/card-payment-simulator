@@ -5,7 +5,7 @@ import StatusChangeForm from './StatusChangeForm'
 import { changeStatus } from './api'
 import type { ApplicationDetail, ApplicationStatus } from './types'
 
-vi.mock('./api', () => ({ changeStatus: vi.fn() }))
+vi.mock('./api', () => ({ changeStatus: vi.fn(), correct: vi.fn() }))
 
 const changeStatusMock = vi.mocked(changeStatus)
 
@@ -244,17 +244,21 @@ test('理由を入れてから「承認」に選び直したときは、見え�
 
 // 審査が終わったとき
 
+// 2026-12-01 に変えた：状態の変更の代わりに、差し戻しの欄を出す（spec FR-027、research.md R18、tasks T121）
 test.each(['APPROVED', 'REJECTED'] as const)(
-  '%s のときはフォームの代わりにメッセージを出す',
+  '%s のときは差し戻しの欄を出す',
   (status) => {
     renderForm(status)
 
+    expect(screen.getByLabelText('担当者名')).toBeInTheDocument()
+    expect(screen.getByLabelText('差し戻しの理由')).toBeInTheDocument()
     expect(
-      screen.getByText('審査が終わった申込の状態は変えられません'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['差し戻す'])
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('担当者名')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('審査が終わった申込の状態は変えられません'),
+    ).not.toBeInTheDocument()
   },
 )
 

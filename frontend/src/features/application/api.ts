@@ -4,6 +4,8 @@ import type {
   ApplicationList,
   ApplicationStatus,
   CardApplicationRequest,
+  CorrectionField,
+  CorrectionRequest,
   FieldError,
   ListField,
   RegistrationField,
@@ -63,6 +65,17 @@ export function changeStatus(
 ): Promise<ApiOutcome<ApplicationDetail, StatusChangeField>> {
   return call(
     `${BASE}/${encodeURIComponent(applicationNumber)}/status-changes`,
+    postJson(request),
+  )
+}
+
+/** POST /api/card-applications/{applicationNumber}/corrections（contracts 7） */
+export function correct(
+  applicationNumber: string,
+  request: CorrectionRequest,
+): Promise<ApiOutcome<ApplicationDetail, CorrectionField>> {
+  return call(
+    `${BASE}/${encodeURIComponent(applicationNumber)}/corrections`,
     postJson(request),
   )
 }
