@@ -212,7 +212,7 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### Tests for User Story 1（先に書き、red を確かめる）
 
-- [ ] T019 [P] [US1] `{test}/{staff}/web/LoginApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。contracts/auth-api.md 1・3）：
+- [X] T019 [P] [US1] `{test}/{staff}/web/LoginApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。contracts/auth-api.md 1・3）：
   (1) `TestStaff` の値で `POST /api/auth/login`（`application/x-www-form-urlencoded`、`loginId`・`password`、CSRF のトークン付き）→ 200、本文 `{ "loginId": "test-staff-a", "staffName": "テスト 担当A" }`、リダイレクトしない、
   (2) ログインIDの前後に空白（`"  test-staff-a "`）でもログインできる、大文字（`TEST-STAFF-A`）ではできない（spec FR-004、エッジケース）、
   (3) パスワードが違う・ログインIDがない・パスワードが65文字 → どれも 401、本文の `title`「ログインIDまたはパスワードが正しくありません」、3つの本文が同じ（spec FR-005）、
@@ -224,7 +224,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   (9) どの応答の本文にも、送ったパスワードが含まれない、
   (10) 同じ担当者で2回ログインした2つのセッションが、どちらも `GET /api/auth/me` で 200 になる（同時ログインの数を制限しない。spec のエッジケース）。
   **完了の条件**：(1)〜(10) のテストがあり、ログインの API がない状態で red を確かめた。
-- [ ] T020 [P] [US1] `{test}/{staff}/web/SessionFixationTest.java` を書く（`webEnvironment = RANDOM_PORT`。spec FR-010）：ログインの前に Cookie `JSESSIONID` を得る（`GET /api/auth/me` の 401 で作られるセッション、
+- [X] T020 [P] [US1] `{test}/{staff}/web/SessionFixationTest.java` を書く（`webEnvironment = RANDOM_PORT`。spec FR-010）：ログインの前に Cookie `JSESSIONID` を得る（`GET /api/auth/me` の 401 で作られるセッション、
   または `XSRF-TOKEN` を得るリクエスト）→ ログインする → 応答の `JSESSIONID` が前の値と違う → 前の値の Cookie で `GET /api/auth/me` が 401、新しい値で 200。あわせて、ログインのあと Cookie `XSRF-TOKEN` が新しい値になる。
   **完了の条件**：テストがあり、ログインの API がない状態で red を確かめた。
 - [ ] T021 [P] [US1] `{auth}/csrf.test.ts` を書く：`document.cookie` から `XSRF-TOKEN` の値を読む関数が、(1) ほかの Cookie と並んでいても値を返す、(2) URL エンコードされた値を戻す、(3) ないときは `undefined`。
@@ -245,7 +245,7 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### Implementation for User Story 1
 
-- [ ] T025 [US1] `{main}/{staff}/web/` に、ログインの成功（200 と担当者の JSON）・失敗（401。未入力は 400 と `errors[]`）を書くハンドラーと、`AuthController`（`GET /api/auth/me`）を作り、
+- [X] T025 [US1] `{main}/{staff}/web/` に、ログインの成功（200 と担当者の JSON）・失敗（401。未入力は 400 と `errors[]`）を書くハンドラーと、`AuthController`（`GET /api/auth/me`）を作り、
   `SecurityConfig` の `formLogin`（`loginProcessingUrl("/api/auth/login")`、`usernameParameter("loginId")`、`passwordParameter("password")`）につなぐ（research.md R8、T002 の結果に従う）。
   65文字以上のパスワードは照合せずに 401（research.md R4）。未入力の判定は、照合の前に行う（data-model.md 4）。
   **完了の条件**：T019・T020 のテストがすべて通る。T014 のテストが通ったまま。
