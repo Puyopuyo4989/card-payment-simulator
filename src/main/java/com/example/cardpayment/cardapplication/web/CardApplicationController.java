@@ -4,18 +4,21 @@ import static com.example.cardpayment.common.web.InputRules.strip;
 
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
+import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusTransitionException;
 import com.example.cardpayment.cardapplication.repository.CardApplicationSearchResult;
 import com.example.cardpayment.cardapplication.service.CardApplicationDetail;
 import com.example.cardpayment.cardapplication.service.CardApplicationService;
 import com.example.cardpayment.common.web.InputValidationException;
 import com.example.cardpayment.common.web.InputValidationException.FieldError;
+import com.example.cardpayment.staff.domain.LoggedInStaff;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -104,7 +107,9 @@ public class CardApplicationController {
      */
     @PostMapping("/{applicationNumber}/status-changes")
     public CardApplicationDetailResponse changeStatus(
-            @PathVariable String applicationNumber, @RequestBody StatusChangeRequest request) {
+            @PathVariable String applicationNumber,
+            @RequestBody StatusChangeRequest request,
+            @AuthenticationPrincipal LoggedInStaff staff) {
         ValidStatusChange input = statusChangeValidator.validate(request);
         CardApplicationDetail detail;
         try {
@@ -112,7 +117,7 @@ public class CardApplicationController {
                     service.changeStatus(
                             applicationNumber,
                             input.toStatus(),
-                            input.staffName(),
+                            operator(staff),
                             input.rejectionReason(),
                             input.version());
         } catch (StatusTransitionException e) {
@@ -128,14 +133,16 @@ public class CardApplicationController {
      */
     @PostMapping("/{applicationNumber}/corrections")
     public CardApplicationDetailResponse correct(
-            @PathVariable String applicationNumber, @RequestBody CorrectionRequest request) {
+            @PathVariable String applicationNumber,
+            @RequestBody CorrectionRequest request,
+            @AuthenticationPrincipal LoggedInStaff staff) {
         ValidCorrection input = correctionValidator.validate(request);
         CardApplicationDetail detail;
         try {
             detail =
                     service.correct(
                             applicationNumber,
-                            input.staffName(),
+                            operator(staff),
                             input.correctionReason(),
                             input.version());
         } catch (StatusTransitionException e) {
@@ -143,6 +150,11 @@ public class CardApplicationController {
                     List.of(new FieldError("status", transitionMessage(e.reason()))));
         }
         return CardApplicationDetailResponse.from(detail.application(), detail.history());
+    }
+
+    /** ログイン中の担当者を、履歴に残す担当者にする（004 spec FR-018・FR-019）。 */
+    private static Operator operator(LoggedInStaff staff) {
+        return new Operator(staff.id(), staff.staffName());
     }
 
     private static String transitionMessage(StatusTransitionException.Reason reason) {

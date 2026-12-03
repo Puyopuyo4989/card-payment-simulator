@@ -1,7 +1,6 @@
 package com.example.cardpayment.cardapplication.web;
 
 import static com.example.cardpayment.cardapplication.web.OperationInputRules.REASON_MAX_LENGTH;
-import static com.example.cardpayment.cardapplication.web.OperationInputRules.checkStaffName;
 import static com.example.cardpayment.cardapplication.web.OperationInputRules.checkVersion;
 import static com.example.cardpayment.cardapplication.web.OperationInputRules.length;
 import static com.example.cardpayment.common.web.InputRules.strip;
@@ -15,8 +14,8 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * 状態の変更の入力を確かめる（data-model.md 4 の表、contracts 4 のメッセージの一覧）。DB は読まない。 誤りは toStatus → staffName →
- * rejectionReason → version の順で返す。toStatus が未入力・値の誤りのときは、 否決の理由が要るかどうかが決まらないので、rejectionReason
+ * 状態の変更の入力を確かめる（data-model.md 4 の表、contracts 4 のメッセージの一覧）。DB は読まない。 誤りは toStatus → rejectionReason
+ * → version の順で返す（004 で担当者名の項目をなくした）。toStatus が未入力・値の誤りのときは、 否決の理由が要るかどうかが決まらないので、rejectionReason
  * は確かめない。メッセージに入力の値を入れない（research.md R11-1）。
  */
 @Component
@@ -24,13 +23,11 @@ public class StatusChangeInputValidator {
 
     public ValidStatusChange validate(StatusChangeRequest request) {
         String toStatusText = strip(request.toStatus());
-        String staffName = strip(request.staffName());
         String reason = strip(request.rejectionReason());
         String versionText = strip(request.version());
 
         List<FieldError> errors = new ArrayList<>();
         Optional<ApplicationStatus> toStatus = checkToStatus(toStatusText, errors);
-        checkStaffName(staffName, errors);
         boolean rejecting = toStatus.isPresent() && toStatus.get() == ApplicationStatus.REJECTED;
         if (rejecting) {
             checkReason(reason, errors);
@@ -40,8 +37,7 @@ public class StatusChangeInputValidator {
             throw new InputValidationException(errors);
         }
 
-        return new ValidStatusChange(
-                toStatus.get(), staffName, rejecting ? reason : null, version.get());
+        return new ValidStatusChange(toStatus.get(), rejecting ? reason : null, version.get());
     }
 
     private static Optional<ApplicationStatus> checkToStatus(

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
+import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import com.example.cardpayment.cardapplication.web.CardApplicationDetailResponse;
 import com.example.cardpayment.cardapplication.web.CardApplicationRequest;
@@ -93,6 +94,7 @@ class PersonalDataToStringTest {
                         ApplicationStatus.UNDER_REVIEW,
                         ApplicationStatus.REJECTED,
                         "テスト 担当A",
+                        1L,
                         "テスト用の否決理由",
                         null);
 
@@ -107,6 +109,7 @@ class PersonalDataToStringTest {
                         ApplicationStatus.APPROVED,
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当C",
+                        3L,
                         null,
                         "テスト用の差し戻し理由");
 
@@ -114,17 +117,25 @@ class PersonalDataToStringTest {
     }
 
     @Test
-    void 差し戻しのリクエストのtoStringに担当者名と差し戻しの理由を出さない() {
-        var request = new CorrectionRequest("テスト 担当C", "テスト用の差し戻し理由", "2");
+    void 差し戻しのリクエストのtoStringに差し戻しの理由を出さない() {
+        // 004 で担当者名の項目をなくした
+        var request = new CorrectionRequest("テスト用の差し戻し理由", "2");
 
-        assertThat(request.toString()).doesNotContain("テスト 担当C", "テスト用の差し戻し理由");
+        assertThat(request.toString()).doesNotContain("テスト用の差し戻し理由");
     }
 
     @Test
-    void 確かめた差し戻しのtoStringに担当者名と差し戻しの理由を出さない() {
-        var correction = new ValidCorrection("テスト 担当C", "テスト用の差し戻し理由", 2);
+    void 確かめた差し戻しのtoStringに差し戻しの理由を出さない() {
+        var correction = new ValidCorrection("テスト用の差し戻し理由", 2);
 
-        assertThat(correction.toString()).doesNotContain("テスト 担当C", "テスト用の差し戻し理由");
+        assertThat(correction.toString()).doesNotContain("テスト用の差し戻し理由");
+    }
+
+    @Test
+    void 操作した担当者のtoStringに担当者名を出さない() {
+        var operator = new Operator(1L, STAFF_NAME);
+
+        assertThat(operator.toString()).doesNotContain(STAFF_NAME);
     }
 
     // レスポンス。Spring MVC は DEBUG のとき本文の toString をログに書くので、設定（R11-1 の6）に加えて二重に守る

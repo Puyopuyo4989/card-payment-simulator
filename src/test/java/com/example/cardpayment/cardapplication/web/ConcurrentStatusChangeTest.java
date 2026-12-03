@@ -44,22 +44,22 @@ class ConcurrentStatusChangeTest {
 
     private static final String APPROVE_BY_A =
             """
-            {"toStatus":"APPROVED","staffName":"テスト 担当A","version":"1"}
+            {"toStatus":"APPROVED","version":"1"}
             """;
     private static final String REJECT_BY_B =
             """
-            {"toStatus":"REJECTED","staffName":"テスト 担当B","rejectionReason":"テスト用の否決理由","version":"1"}
+            {"toStatus":"REJECTED","rejectionReason":"テスト用の否決理由","version":"1"}
             """;
 
     private static final String CORRECTIONS_URI =
             "/api/card-applications/" + NUMBER + "/corrections";
     private static final String CORRECT_BY_A =
             """
-            {"staffName":"テスト 担当A","correctionReason":"テスト用の差し戻し理由A","version":"2"}
+            {"correctionReason":"テスト用の差し戻し理由A","version":"2"}
             """;
     private static final String CORRECT_BY_B =
             """
-            {"staffName":"テスト 担当B","correctionReason":"テスト用の差し戻し理由B","version":"2"}
+            {"correctionReason":"テスト用の差し戻し理由B","version":"2"}
             """;
 
     @Autowired private MockMvcTester mvc;
@@ -190,7 +190,7 @@ class ConcurrentStatusChangeTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(
                                 """
-                                {"toStatus":"UNDER_REVIEW","staffName":"テスト 担当C","version":"0"}
+                                {"toStatus":"UNDER_REVIEW","version":"0"}
                                 """)
                         .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();

@@ -3,6 +3,7 @@ package com.example.cardpayment.cardapplication.service;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
+import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusChange;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.cardapplication.repository.CardApplicationSearchResult;
@@ -65,13 +66,13 @@ public class CardApplicationService {
     public CardApplicationDetail changeStatus(
             String applicationNumber,
             ApplicationStatus to,
-            String staffName,
+            Operator operator,
             String rejectionReason,
             int version) {
         return apply(
                 applicationNumber,
                 version,
-                (current, now) -> current.changeStatus(to, staffName, rejectionReason, now));
+                (current, now) -> current.changeStatus(to, operator, rejectionReason, now));
     }
 
     /**
@@ -80,11 +81,11 @@ public class CardApplicationService {
      */
     @Transactional
     public CardApplicationDetail correct(
-            String applicationNumber, String staffName, String correctionReason, int version) {
+            String applicationNumber, Operator operator, String correctionReason, int version) {
         return apply(
                 applicationNumber,
                 version,
-                (current, now) -> current.correct(staffName, correctionReason, now));
+                (current, now) -> current.correct(operator, correctionReason, now));
     }
 
     /** 状態の変更と差し戻しで共通の流れ：読む → 404 → 版 → ドメイン → 保存（0行なら 409）→ 履歴 → 詳細（research.md R19）。 */

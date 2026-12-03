@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
+import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import com.example.cardpayment.cardapplication.domain.StatusTransitionException;
 import com.example.cardpayment.cardapplication.domain.StatusTransitionException.Reason;
@@ -33,6 +34,9 @@ class CardApplicationServiceTest {
 
     private static final String CORRECTION_STAFF = "テスト 担当C";
     private static final String CORRECTION_REASON = "テスト用の差し戻し理由";
+    // 004：操作した担当者（ログイン中の担当者。data-model.md 2）
+    private static final Operator OPERATOR = new Operator(1L, "テスト 担当A");
+    private static final Operator CORRECTION_OPERATOR = new Operator(3L, CORRECTION_STAFF);
 
     private final StubRepository repository = new StubRepository();
     private final CardApplicationService service = new CardApplicationService(repository, CLOCK);
@@ -44,7 +48,7 @@ class CardApplicationServiceTest {
 
         assertThatThrownBy(() ->
                         service.changeStatus(
-                                "A00000001", ApplicationStatus.APPROVED, "テスト 担当A", null, 1))
+                                "A00000001", ApplicationStatus.APPROVED, OPERATOR, null, 1))
                 .isInstanceOf(StatusConflictException.class);
         assertThat(repository.updateCalls).isEqualTo(1);
         assertThat(repository.insertedHistory).isEmpty();
@@ -56,7 +60,7 @@ class CardApplicationServiceTest {
 
         assertThatThrownBy(() ->
                         service.changeStatus(
-                                "A00000001", ApplicationStatus.APPROVED, "テスト 担当A", null, 0))
+                                "A00000001", ApplicationStatus.APPROVED, OPERATOR, null, 0))
                 .isInstanceOf(StatusConflictException.class);
         assertThat(repository.updateCalls).isZero();
         assertThat(repository.insertedHistory).isEmpty();
@@ -68,7 +72,7 @@ class CardApplicationServiceTest {
 
         assertThatThrownBy(() ->
                         service.changeStatus(
-                                "A99999999", ApplicationStatus.APPROVED, "テスト 担当A", null, 0))
+                                "A99999999", ApplicationStatus.APPROVED, OPERATOR, null, 0))
                 .isInstanceOf(ApplicationNotFoundException.class);
         assertThat(repository.updateCalls).isZero();
     }
@@ -79,8 +83,8 @@ class CardApplicationServiceTest {
     void ない申込は差し戻せない() {
         repository.stored = Optional.empty();
 
-        assertThatThrownBy(
-                        () -> service.correct("A99999999", CORRECTION_STAFF, CORRECTION_REASON, 0))
+        assertThatThrownBy(() ->
+                        service.correct("A99999999", CORRECTION_OPERATOR, CORRECTION_REASON, 0))
                 .isInstanceOf(ApplicationNotFoundException.class);
         assertThat(repository.updateCalls).isZero();
     }
@@ -89,8 +93,8 @@ class CardApplicationServiceTest {
     void 差し戻しで読んだ版と送られた版が違うときは保存しない() {
         repository.stored = Optional.of(in(ApplicationStatus.APPROVED, 2));
 
-        assertThatThrownBy(
-                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 1))
+        assertThatThrownBy(() ->
+                        service.correct("A00000001", CORRECTION_OPERATOR, CORRECTION_REASON, 1))
                 .isInstanceOf(StatusConflictException.class);
         assertThat(repository.updateCalls).isZero();
         assertThat(repository.insertedHistory).isEmpty();
@@ -101,8 +105,8 @@ class CardApplicationServiceTest {
         repository.stored = Optional.of(in(ApplicationStatus.REJECTED, 2));
         repository.updatedRows = 0;
 
-        assertThatThrownBy(
-                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 2))
+        assertThatThrownBy(() ->
+                        service.correct("A00000001", CORRECTION_OPERATOR, CORRECTION_REASON, 2))
                 .isInstanceOf(StatusConflictException.class);
         assertThat(repository.updateCalls).isEqualTo(1);
         assertThat(repository.insertedHistory).isEmpty();
@@ -115,8 +119,8 @@ class CardApplicationServiceTest {
     void 承認と否決でない申込は差し戻さず何も保存しない(ApplicationStatus status) {
         repository.stored = Optional.of(in(status, 1));
 
-        assertThatThrownBy(
-                        () -> service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 1))
+        assertThatThrownBy(() ->
+                        service.correct("A00000001", CORRECTION_OPERATOR, CORRECTION_REASON, 1))
                 .isInstanceOfSatisfying(
                         StatusTransitionException.class,
                         e -> assertThat(e.reason()).isEqualTo(Reason.NOT_DECIDED));
@@ -129,7 +133,7 @@ class CardApplicationServiceTest {
         repository.stored = Optional.of(in(ApplicationStatus.APPROVED, 2));
 
         CardApplicationDetail detail =
-                service.correct("A00000001", CORRECTION_STAFF, CORRECTION_REASON, 2);
+                service.correct("A00000001", CORRECTION_OPERATOR, CORRECTION_REASON, 2);
 
         assertThat(repository.updateCalls).isEqualTo(1);
         assertThat(repository.updatedTo).isEqualTo(ApplicationStatus.UNDER_REVIEW);
@@ -140,6 +144,7 @@ class CardApplicationServiceTest {
                     assertThat(entry.fromStatus()).isEqualTo(ApplicationStatus.APPROVED);
                     assertThat(entry.toStatus()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
                     assertThat(entry.staffName()).isEqualTo(CORRECTION_STAFF);
+                    assertThat(entry.staffId()).isEqualTo(3L);
                     assertThat(entry.correctionReason()).isEqualTo(CORRECTION_REASON);
                     assertThat(entry.changedAt()).isEqualTo(CLOCK.instant());
                 });

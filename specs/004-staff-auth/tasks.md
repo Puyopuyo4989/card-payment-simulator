@@ -268,34 +268,35 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### Tests for User Story 2（先に書き、red を確かめる）
 
-- [ ] T030 [P] [US2] `{test}/{ca}/domain/CardApplicationTest.java` を直す：`changeStatus`・`correct` に担当者名の文字ではなく `Operator`（`id`・`staffName`）を渡し、できた `StatusHistoryEntry` の
+- [X] T030 [P] [US2] `{test}/{ca}/domain/CardApplicationTest.java` を直す：`changeStatus`・`correct` に担当者名の文字ではなく `Operator`（`id`・`staffName`）を渡し、できた `StatusHistoryEntry` の
   `staffId` と `staffName` が `Operator` の値になることを確かめる（data-model.md 2）。遷移のルールのテストの期待値は変えない。
   **完了の条件**：直したテストが、`Operator` がない状態で red（コンパイルの失敗）になることを確かめた。
-- [ ] T031 [P] [US2] `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に足す：(1) 履歴の行を足すと、`staff_id` に `Operator` の ID が入り、読み出した `StatusHistoryEntry` の `staffId` が同じ、
+- [X] T031 [P] [US2] `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に足す：(1) 履歴の行を足すと、`staff_id` に `Operator` の ID が入り、読み出した `StatusHistoryEntry` の `staffId` が同じ、
   (2) `staff_id` が `NULL` の行（この機能の前の行。テストの中で SQL で直接入れる）も読め、`staffId` が `null`、`staffName` が入れた名前のまま（spec FR-020）。
   **完了の条件**：テストがあり、red を確かめた。
-- [ ] T032 [P] [US2] `{test}/{ca}/service/CardApplicationServiceTest.java` を直す：`changeStatus`・`correct` に `Operator` を渡す。**完了の条件**：直したテストが red（コンパイルの失敗）になることを確かめた。
-- [ ] T033 [P] [US2] `{test}/{ca}/web/StatusChangeInputValidatorTest.java`・`CorrectionInputValidatorTest.java` を直す：`staffName` の確かめのテストを消し、`errors[]` の順番を
+- [X] T032 [P] [US2] `{test}/{ca}/service/CardApplicationServiceTest.java` を直す：`changeStatus`・`correct` に `Operator` を渡す。**完了の条件**：直したテストが red（コンパイルの失敗）になることを確かめた。
+- [X] T033 [P] [US2] `{test}/{ca}/web/StatusChangeInputValidatorTest.java`・`CorrectionInputValidatorTest.java` を直す：`staffName` の確かめのテストを消し、`errors[]` の順番を
   `toStatus` → `rejectionReason` → `version`（状態の変更）、`correctionReason` → `version`（差し戻し）にする（contracts/card-application-api-changes.md 2・3）。
   リクエストに `staffName` がない（項目ごとない）形で書く。
   **完了の条件**：直したテストが red になることを確かめた。消したテストが、spec「003 の要件の変更」の表の US3-5・US3-12・FR-016 の行に当たることを、テストのコメントに書いた。
-- [ ] T034 [US2] `{test}/{ca}/web/CardApplicationApiTest.java`・`ConcurrentStatusChangeTest.java` を直し、足す：(1) 状態の変更・差し戻しのリクエストから `staffName` をなくし、
+- [X] T034 [US2] `{test}/{ca}/web/CardApplicationApiTest.java`・`ConcurrentStatusChangeTest.java` を直し、足す：(1) 状態の変更・差し戻しのリクエストから `staffName` をなくし、
   履歴の最後の行の `staffName` の期待値を「テスト 担当A」（ログイン中の担当者）にする（spec US2-1〜3）、
   (2) リクエストに `"staffName": "テスト 担当Z"` を入れても、履歴は「テスト 担当A」で、400 にならない（spec FR-019、US2-5）、
   (3) 「テスト 担当B」（`test-staff-b`。このテストの中で足し、最後に消す。消す前に、その担当者を参照する履歴を `CardApplicationTables.clear` で消す）でログインして変えると、履歴は「テスト 担当B」で、
   `staff_id` がその担当者の ID（SC-003）。あわせて「テスト 担当B」で、承認の申込を差し戻せる（役割を分けないので、どの担当者でも差し戻せる。spec FR-017）、(4) `staffName` の未入力・50文字超えの 400 のテストを消す（T033 と同じ理由）。
   **完了の条件**：(1)〜(3) が red になることを確かめた。直したのは、担当者名に関わる行だけであることを `git diff` で確かめた。
+  - 2026-12-03：T030〜T034 の red は、まとめて `test-compile` のコンパイルの失敗（`Operator`・`staffId()`・コンストラクタの引数）で確かめた。T034 の (2)(3) を、実装の前に実行して失敗することは個別には確かめていない
 - [ ] T035 [P] [US2] `{fe}/StatusChangeForm.test.tsx`・`{fe}/CorrectionForm.test.tsx` を直す：(1) 担当者名の入力欄がない（ラベル「担当者名」がない。spec US2-4）、(2) 送るリクエストに `staffName` がない、
   (3) `staffName` のエラーの表示のテストを消す。否決の理由・差し戻しの理由・確認・409 のテストは変えない。
   **完了の条件**：直したテストが red になることを確かめた。
 
 ### Implementation for User Story 2
 
-- [ ] T036 [US2] `{main}/{ca}/domain/Operator.java` を作り、`StatusHistoryEntry` に `staffId`（`Long`、この機能の前の行は `null`）を足し、`CardApplication.changeStatus`・`correct` が `Operator` を受けるようにする。
+- [X] T036 [US2] `{main}/{ca}/domain/Operator.java` を作り、`StatusHistoryEntry` に `staffId`（`Long`、この機能の前の行は `null`）を足し、`CardApplication.changeStatus`・`correct` が `Operator` を受けるようにする。
   **完了の条件**：T030 のテストがすべて通る。
-- [ ] T037 [US2] `{main}/{ca}/repository/CardApplicationRepository.java` で、履歴の行を足すときに `staff_id` を書き、読むときに `staff_id` を読む。**完了の条件**：T031 のテストがすべて通る。
-- [ ] T038 [US2] `{main}/{ca}/service/CardApplicationService.java` の `changeStatus`・`correct` が `Operator` を受けるようにする。**完了の条件**：T032 のテストがすべて通る。
-- [ ] T039 [US2] `{main}/{ca}/web/` の `StatusChangeRequest`・`CorrectionRequest`・`StatusChangeInputValidator`・`CorrectionInputValidator`・`ValidStatusChange`・`ValidCorrection`・`OperationInputRules` から
+- [X] T037 [US2] `{main}/{ca}/repository/CardApplicationRepository.java` で、履歴の行を足すときに `staff_id` を書き、読むときに `staff_id` を読む。**完了の条件**：T031 のテストがすべて通る。
+- [X] T038 [US2] `{main}/{ca}/service/CardApplicationService.java` の `changeStatus`・`correct` が `Operator` を受けるようにする。**完了の条件**：T032 のテストがすべて通る。
+- [X] T039 [US2] `{main}/{ca}/web/` の `StatusChangeRequest`・`CorrectionRequest`・`StatusChangeInputValidator`・`CorrectionInputValidator`・`ValidStatusChange`・`ValidCorrection`・`OperationInputRules` から
   `staffName` と担当者名の確かめ（`checkStaffName`・`STAFF_NAME_MAX_LENGTH`）を消す。`CardApplicationController` の `changeStatus`・`correct` が `@AuthenticationPrincipal LoggedInStaff` から `Operator` を作って渡す。
   Jackson が知らない項目（`staffName`）を無視することを、設定に頼らずにテスト（T034 (2)）で確かめる。`StatusChangeRequest`・`CorrectionRequest` の `toString` は、理由を出さないまま残す。
   `StatusHistoryEntry` の Javadoc の「担当者名（自己申告。ADR 0010）」を、「操作した担当者の名前の写し。この機能の前の行は自己申告（ADR 0014、004 spec FR-020）」に直す。

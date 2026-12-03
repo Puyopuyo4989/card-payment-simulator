@@ -40,7 +40,7 @@ public record CardApplication(
      * @throws StatusTransitionException 許されない変更
      */
     public StatusChange changeStatus(
-            ApplicationStatus to, String staffName, String rejectionReason, Instant now) {
+            ApplicationStatus to, Operator operator, String rejectionReason, Instant now) {
         if (status.isDecided()) {
             // 承認・否決は、審査中への変更も含めて状態の変更では変えない。差し戻し（correct）を使う（spec FR-032）
             throw new StatusTransitionException(
@@ -60,7 +60,13 @@ public record CardApplication(
         }
         var history =
                 new StatusHistoryEntry(
-                        now, status, to, staffName, rejecting ? rejectionReason : null, null);
+                        now,
+                        status,
+                        to,
+                        operator.staffName(),
+                        operator.id(),
+                        rejecting ? rejectionReason : null,
+                        null);
         return new StatusChange(withStatus(to, now), history);
     }
 
@@ -71,7 +77,7 @@ public record CardApplication(
      * @param correctionReason 差し戻しの理由。必須（入力チェックで先に確かめる）
      * @throws StatusTransitionException 承認・否決でない申込（NOT_DECIDED）
      */
-    public StatusChange correct(String staffName, String correctionReason, Instant now) {
+    public StatusChange correct(Operator operator, String correctionReason, Instant now) {
         ApplicationStatus to = ApplicationStatus.UNDER_REVIEW;
         if (!status.isDecided()) {
             throw new StatusTransitionException(
@@ -80,7 +86,15 @@ public record CardApplication(
         if (correctionReason == null) {
             throw new IllegalArgumentException("差し戻しには理由が要ります");
         }
-        var history = new StatusHistoryEntry(now, status, to, staffName, null, correctionReason);
+        var history =
+                new StatusHistoryEntry(
+                        now,
+                        status,
+                        to,
+                        operator.staffName(),
+                        operator.id(),
+                        null,
+                        correctionReason);
         return new StatusChange(withStatus(to, now), history);
     }
 
