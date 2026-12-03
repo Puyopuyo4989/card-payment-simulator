@@ -66,26 +66,26 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 **⚠️ 結果が plan の前提と違ったら、T005 で記録したあと、Phase 2 に進まずに止まり、人に報告する。**
 
-- [ ] T001 使い捨てのブランチ `spike/staff-auth-checks` で、`pom.xml` に `spring-boot-starter-security` と `spring-security-test`（test）を足し、Spring Security の版を記録する。
+- [X] T001 使い捨てのブランチ `spike/staff-auth-checks` で、`pom.xml` に `spring-boot-starter-security` と `spring-security-test`（test）を足し、Spring Security の版を記録する。
   `{test}/spike/SpaCsrfSpikeTest.java`（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers）と、テストの中だけの `SecurityFilterChain` で、
   `http.csrf(csrf -> csrf.spa())` がコンパイルでき、次のとおりに動くかを確かめる：(1) `GET` の応答で Cookie `XSRF-TOKEN` が届き、`HttpOnly` が付いていない。
   ログインしていない `GET /api/auth/me`（ログインが要るパス。401 を返す応答）でも `XSRF-TOKEN` が届く（画面はログインの前に、ここでトークンを受け取るため。contracts/auth-api.md「CSRF のトークン」）、
   (2) `POST` にヘッダー `X-XSRF-TOKEN`（Cookie の値）を付けると通り、付けないと 403。
   **完了の条件**：`./mvnw dependency:tree` で見た Spring Security の版と、(1)(2) の結果（`csrf.spa()` があるか。ないときは、`CookieCsrfTokenRepository.withHttpOnlyFalse()` と
   トークンをそのまま受け付けるハンドラーで (1)(2) を満たせたか）を、メモ（scratchpad）に書いた。
-- [ ] T002 同じブランチで、`{test}/spike/JsonFormLoginSpikeTest.java` と、テストの中だけの設定（`formLogin` の `loginProcessingUrl("/api/auth/login")`、`usernameParameter("loginId")`、
+- [X] T002 同じブランチで、`{test}/spike/JsonFormLoginSpikeTest.java` と、テストの中だけの設定（`formLogin` の `loginProcessingUrl("/api/auth/login")`、`usernameParameter("loginId")`、
   `passwordParameter("password")`、成功・失敗のハンドラーを JSON を書くものに差し替え、メモリ上の担当者1人）で、次を確かめる：
   (1) 正しい値の `POST /api/auth/login`（`application/x-www-form-urlencoded`、CSRF のトークン付き）が 200 と JSON を返し、リダイレクト（302）しない、
   (2) 誤ったパスワードで 401 と JSON、(3) ログインの前と後で、セッション ID が変わる（`MockHttpSession` ではなく、`RANDOM_PORT` の本物のサーバーで Cookie `JSESSIONID` を比べる）、
   (4) ログインのあと Cookie `XSRF-TOKEN` が新しい値になる、(5) ログインせずに保護したパスを `GET` すると、`authenticationEntryPoint` を差し替えれば 401（リダイレクトしない）を返せる。
   **完了の条件**：(1)〜(5) の結果をメモに書いた。どれかを満たせないときは、満たせない理由（エラーの文・実際の応答）も書いた。
-- [ ] T003 同じブランチで、`{test}/spike/HtpasswdHashSpikeTest.java` で、`htpasswd` が出す `$2y$` のハッシュを Spring Security が読めるかを確かめる：
+- [X] T003 同じブランチで、`{test}/spike/HtpasswdHashSpikeTest.java` で、`htpasswd` が出す `$2y$` のハッシュを Spring Security が読めるかを確かめる：
   `docker run --rm httpd:2.4 htpasswd -nbBC 10 "" <架空のパスワード>` で作ったハッシュ（このテストの中だけの架空の値。例：`spike-password-0001`）を定数に貼り、
   (1) `PasswordEncoderFactories.createDelegatingPasswordEncoder().matches(<架空のパスワード>, "{bcrypt}" + ハッシュ)` が `true`、違うパスワードで `false`、
   (2) 同じエンコーダーで作ったハッシュが `{bcrypt}$2a$10$` で始まり、長さが 68 文字（data-model.md 1.1 の `varchar(100)` に入る）、
   (3) 72 バイトを超えるパスワードの `encode` が例外を出すか（research.md R4 の前提）。
   **完了の条件**：(1)〜(3) の結果と、使った `httpd` のイメージの版（ダイジェスト）をメモに書いた。(1) が `false` なら、quickstart.md 6 の手順が使えないことをメモに書いた。
-- [ ] T004 同じブランチで、`{test}/spike/SessionAccessSpikeTest.java`（`webEnvironment = RANDOM_PORT`、T002 の設定に、`/api/installment-simulations`・`/api/revolving-simulations` を
+- [X] T004 同じブランチで、`{test}/spike/SessionAccessSpikeTest.java`（`webEnvironment = RANDOM_PORT`、T002 の設定に、`/api/installment-simulations`・`/api/revolving-simulations` を
   `permitAll()` にし、CSRF の対象から外す設定を足す）で、シミュレーションを使うとログインの期限が延びるかを確かめる：
   ログインして Cookie `JSESSIONID` を得る → Tomcat の `Manager`（`ServletWebServerApplicationContext` → `TomcatWebServer` → `Context#getManager()`）の `findSession(id).getLastAccessedTime()` を読む →
   1秒待つ → その Cookie を付けて `POST /api/installment-simulations`（正しい入力）→ もう一度 `getLastAccessedTime()` を読む。比べのために、Cookie を付けて `GET` の保護したパスを呼んだときも同じように読む。
@@ -93,7 +93,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   延びるときは、Spring Security のどの処理がセッションを読んでいるか（分かる範囲で）も書いた。
   **保護したパスで操作するたびに `lastAccessedTime` が更新されることを確かめられたら、spec US3-3（29分で操作すると期限が延びる）を満たすとみなす。**
   29分を実際に待つ確かめは、人も自動のテストも行わない。理由：Tomcat の期限は分単位でしか設定できず、自動のテストで待つと重くなるため（2026-12-03 にユーザーが決定）。
-- [ ] T005 `feature/staff-auth` に戻り（`git branch --show-current` で確かめる）、T001〜T004 の結果を research.md の末尾に「R16. 実装の前の確かめの結果（Phase 1）」として記録する。
+- [X] T005 `feature/staff-auth` に戻り（`git branch --show-current` で確かめる）、T001〜T004 の結果を research.md の末尾に「R16. 実装の前の確かめの結果（Phase 1）」として記録する。
   plan の前提（`csrf.spa()` がある、`formLogin` で JSON と 401 を返せる、セッション ID が変わる、`$2y$` を読める、72 バイトを超えると例外、シミュレーションで延びない）と違うものを、はっきり分けて書く。
   使い捨てのブランチ `spike/staff-auth-checks` は、確かめのコードをコミットして（hook を飛ばさない）残し、push もマージもしない。消すのは 004 が終わったあと（T058）。
   **完了の条件**：research.md に R16 があり、4つの確かめのそれぞれに「前提どおり」か「前提と違う（何が・どう）」が書いてある。前提と違うものが1つでもあれば、人に報告して判断を待っている
