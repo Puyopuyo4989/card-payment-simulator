@@ -12,6 +12,7 @@ import com.example.cardpayment.cardapplication.web.CardApplicationSummaryRespons
 import com.example.cardpayment.cardapplication.web.CorrectionRequest;
 import com.example.cardpayment.cardapplication.web.StatusHistoryResponse;
 import com.example.cardpayment.cardapplication.web.ValidCorrection;
+import com.example.cardpayment.staff.domain.InitialStaffSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -175,6 +176,16 @@ class PersonalDataToStringTest {
                         "テスト用の差し戻し理由");
 
         assertThat(response.toString()).doesNotContain("テスト 担当C", "テスト用の差し戻し理由");
+    }
+
+    // 004 の担当者（research.md R13）。パスワード・ハッシュ・ログインIDを出さない
+
+    @Test
+    void 最初の担当者の値のtoStringにログインIDと担当者名とパスワードを出さない() {
+        var settings = InitialStaffSettings.of("test-staff-a", STAFF_NAME, "test-password-0001");
+
+        assertThat(settings.toString())
+                .doesNotContain("test-staff-a", STAFF_NAME, "test-password-0001");
     }
 
     private static StatusHistoryResponse rejectedHistory() {

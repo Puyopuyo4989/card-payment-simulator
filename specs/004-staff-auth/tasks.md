@@ -124,7 +124,7 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### 最初の担当者の値（Spring なし）
 
-- [ ] T008 [P] `{test}/{staff}/domain/InitialStaffSettingsTest.java` を書く（Spring を起動しない。red を確かめる）。data-model.md 3 の表のとおり、3項目（ログインID・担当者名・パスワード）を受け取り、正しい値なら
+- [X] T008 [P] `{test}/{staff}/domain/InitialStaffSettingsTest.java` を書く（Spring を起動しない。red を確かめる）。data-model.md 3 の表のとおり、3項目（ログインID・担当者名・パスワード）を受け取り、正しい値なら
   `Staff` を作る材料（前後の空白を取り除いたログインIDと担当者名、パスワードはそのまま）を返し、誤りなら3項目まとめて1つの例外にする型を確かめる：
   (1) ログインID：`null`・`""`・`"  "` →「APP_INITIAL_STAFF_LOGIN_ID がありません」、`" test-staff-a "` → `test-staff-a`、`"テスト"`・`"a b"`・51文字 →
   「APP_INITIAL_STAFF_LOGIN_ID は半角英数字と . _ - だけで、50文字以内にしてください」、50文字は通る、
@@ -136,7 +136,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   (4) 3項目とも誤り → 例外のメッセージに3つの文が、ログインID → 担当者名 → パスワードの順で入る、
   (5) 例外のメッセージと `toString()` に、入力した値（ログインID・担当者名・パスワード）が含まれない。
   **完了の条件**：(1)〜(5) のテストがあり、型がない状態で red（コンパイルの失敗）を確かめた。
-- [ ] T009 [P] `{main}/{staff}/domain/InitialStaffSettings.java`（と、誤りを表す例外 `InitialStaffSettingsException`）を作る。Spring に依存しない。`toString` でパスワードを出さない。
+- [X] T009 [P] `{main}/{staff}/domain/InitialStaffSettings.java`（と、誤りを表す例外 `InitialStaffSettingsException`）を作る。Spring に依存しない。`toString` でパスワードを出さない。
   前後の空白の取り除きは `InputRules.strip`（全角も）を使う。パスワードの文字は `[!-~]` だけ（半角の英数字と記号。research.md R4 案A）。文字数はコードポイントで数える。
   **完了の条件**：T008 のテストがすべて通る。`PersonalDataToStringTest` に `InitialStaffSettings` を足し、パスワードが出ないことを確かめた。
 
