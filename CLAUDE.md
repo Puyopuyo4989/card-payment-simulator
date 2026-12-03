@@ -8,6 +8,8 @@
   - `git restore .`・`git checkout .`・`git checkout -- .` のように、まとめて戻す操作はしない。まだコミットしていない変更が消える。必要なときは作業を止めて、人に聞く（`.claude/hooks/guard_dangerous_ops.py` でも止めている）
   - 理由：hook の判定と、PostToolUse の自動フォーマット・テストが正しく働くようにするため
 - PR を出す前には、必ずスキル②（pre-pr-check）を使い、その結果の一覧を PR の説明文に貼る
+- 作業を始める前と、コミットの前に、今のブランチが合っているかを確かめる（`git branch --show-current`）。違っていたら、コミットせずに人に報告する
+  - 理由：2026-12-03 に、作業の途中で main に戻っていた（人が VS Code から PR #46 をマージしたためと思われる）。気づかずにコミットしかけた
 
 ## ./mvnw verify でテスト用の JVM が止まったとき
 
