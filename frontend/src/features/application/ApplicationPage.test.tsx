@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationPage from './ApplicationPage'
+import { getMe, login } from '../auth/api'
 import { getDetail, list, register } from './api'
 import type { ApplicationDetail } from './types'
 
@@ -11,6 +12,10 @@ vi.mock('./api', () => ({
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
 }))
+// 004：申込管理はログインが要る。今までのテストは、ログインしている状態（getMe が success）で動かす
+vi.mock('../auth/api', () => ({ getMe: vi.fn(), login: vi.fn() }))
+
+const loggedInStaff = { loginId: 'test-staff-a', staffName: 'テスト 担当A' }
 
 // 値はすべて架空のもの
 const registered: ApplicationDetail = {
@@ -29,6 +34,9 @@ const registered: ApplicationDetail = {
 }
 
 beforeEach(() => {
+  vi.mocked(getMe).mockReset()
+  vi.mocked(getMe).mockResolvedValue({ kind: 'success', staff: loggedInStaff })
+  vi.mocked(login).mockReset()
   vi.mocked(register).mockReset()
   vi.mocked(list).mockReset()
   vi.mocked(list).mockResolvedValue({
@@ -40,6 +48,59 @@ beforeEach(() => {
     kind: 'success',
     result: registered,
   })
+})
+
+// 004 のログイン（spec US1-1・US1-2・US1-7・FR-006、tasks T024）
+
+test('ログインしていなければログインの画面を出し、一覧を読まない', async () => {
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '新規登録' }),
+  ).not.toBeInTheDocument()
+  expect(list).not.toHaveBeenCalled()
+})
+
+test('ログインに成功すると一覧とログイン中の担当者名を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  vi.mocked(login).mockResolvedValue({ kind: 'success', staff: loggedInStaff })
+  render(<ApplicationPage />)
+
+  await user.type(await screen.findByLabelText('ログインID'), 'test-staff-a')
+  await user.type(screen.getByLabelText('パスワード'), 'test-password-0001')
+  await user.click(screen.getByRole('button', { name: 'ログイン' }))
+
+  expect(
+    await screen.findByRole('button', { name: '新規登録' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+  expect(list).toHaveBeenCalled()
+})
+
+test('ログインしていればログインの画面を出さずに一覧を出す', async () => {
+  render(<ApplicationPage />)
+
+  expect(
+    await screen.findByRole('button', { name: '新規登録' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+test('ログインの状態を確かめられないときは、もう一度試すよう出す', async () => {
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  expect(
+    await screen.findByText(
+      'ログインの状態を確かめられませんでした。画面を開き直してください',
+    ),
+  ).toBeInTheDocument()
+  expect(list).not.toHaveBeenCalled()
 })
 
 test('「新規登録」を押すと登録のフォームが出る', async () => {

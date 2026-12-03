@@ -233,12 +233,12 @@ description: "申込管理の担当者のログインのタスク一覧"
   (2) 400 → `{ kind: 'inputError', errors }`、(3) 401 → `{ kind: 'loginFailed', title }`、(4) 403・500・ネットワークの誤り → `{ kind: 'unexpectedError' }`、
   (5) `getMe()` が `GET /api/auth/me` を呼び、200 → `{ kind: 'success', staff }`、401 → `{ kind: 'unauthorized' }`。
   **完了の条件**：テストがあり、`api.ts` がない状態で red を確かめた。
-- [ ] T023 [P] [US1] `{auth}/LoginForm.test.tsx` を書く：(1) ラベル「ログインID」（`autocomplete="username"`）と「パスワード」（`type="password"`、`autocomplete="current-password"`）の入力欄と「ログイン」ボタンがある。
+- [X] T023 [P] [US1] `{auth}/LoginForm.test.tsx` を書く：(1) ラベル「ログインID」（`autocomplete="username"`）と「パスワード」（`type="password"`、`autocomplete="current-password"`）の入力欄と「ログイン」ボタンがある。
   「*」と「* は必須項目です」はない（spec の Assumptions）、(2) 送ると `login` を呼び、成功したら `onLoggedIn(staff)` を呼ぶ、(3) 400 の `errors[]` を、003 と同じ部品（`shared/fieldErrors`）で各欄の下に出す、
   (4) 401 の `title`「ログインIDまたはパスワードが正しくありません」を出す。このときパスワードの欄を空にする、(5) `expired` が真のとき、フォームの上に「ログインの期限が切れました。もう一度ログインしてください」を出す（US3 で使う）、
   (6) 送っているあいだはボタンを押せない。
   **完了の条件**：テストがあり、`LoginForm.tsx` がない状態で red を確かめた。
-- [ ] T024 [US1] `{fe}/ApplicationPage.test.tsx` に足す（`{auth}/api` をモック）：(1) `getMe` が `unauthorized` → ログインの画面が出て、一覧の API（`list`）を呼ばない（spec US1-1）、
+- [X] T024 [US1] `{fe}/ApplicationPage.test.tsx` に足す（`{auth}/api` をモック）：(1) `getMe` が `unauthorized` → ログインの画面が出て、一覧の API（`list`）を呼ばない（spec US1-1）、
   (2) ログインに成功 → 一覧が出て、「ログイン中：テスト 担当A」が出る（spec US1-2・FR-006）、(3) `getMe` が `success` → ログインの画面を出さずに一覧が出る（spec US1-7）。
   今の `ApplicationPage` のテストは、`getMe` が `success` を返すモックを足して、今までどおり通るようにする。`{fe}/api.test.ts` に、`POST`（登録・状態の変更・差し戻し）が `X-XSRF-TOKEN` ヘッダーを付けることのテストを足す。
   **完了の条件**：足したテストが red になることを確かめた。今あるテストは、モックを足しただけで、期待値を変えていない。
@@ -251,8 +251,8 @@ description: "申込管理の担当者のログインのタスク一覧"
   **完了の条件**：T019・T020 のテストがすべて通る。T014 のテストが通ったまま。
 - [X] T026 [P] [US1] `{auth}/csrf.ts` と `{auth}/api.ts`・`{auth}/types.ts` を作る。**完了の条件**：T021・T022 のテストがすべて通る。
 - [X] T027 [US1] `{fe}/api.ts` の `postJson` に、`X-XSRF-TOKEN`（`{auth}/csrf.ts` で読む）を付ける。**完了の条件**：T024 で足した `api.test.ts` のテストが通る。今ある `api.test.ts` のテストが通ったまま。
-- [ ] T028 [US1] `{auth}/LoginForm.tsx` を作る。色と部品は `tokens.css`・`index.css` の既存のものだけを使う。**完了の条件**：T023 のテストがすべて通る。`styles/contrast.test.ts` が通る。
-- [ ] T029 [US1] `{fe}/ApplicationPage.tsx` に、ログインの状態（`getMe` の結果）を足す：確かめているあいだは何も出さず、`unauthorized` なら `LoginForm`、ログインしていれば今の画面と「ログイン中：<担当者名>」を出す。
+- [X] T028 [US1] `{auth}/LoginForm.tsx` を作る。色と部品は `tokens.css`・`index.css` の既存のものだけを使う。**完了の条件**：T023 のテストがすべて通る。`styles/contrast.test.ts` が通る。
+- [X] T029 [US1] `{fe}/ApplicationPage.tsx` に、ログインの状態（`getMe` の結果）を足す：確かめているあいだは何も出さず、`unauthorized` なら `LoginForm`、ログインしていれば今の画面と「ログイン中：<担当者名>」を出す。
   `App.tsx` は変えない（タブは今のまま。申込管理のタブを開いたときに `ApplicationPage` が確かめる。research.md R11）。
   **完了の条件**：T024 のテストがすべて通る。`npm test` のテストがすべて通り、フロントの行・分岐カバレッジが90%以上。
 
