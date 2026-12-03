@@ -136,6 +136,38 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
   })
 })
 
+// 004 の CSRF のトークン（contracts/auth-api.md「CSRF のトークン」、tasks T024）
+describe('POST に CSRF のトークンを付ける', () => {
+  afterEach(() => {
+    document.cookie =
+      'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
+
+  test('登録・状態の変更・差し戻しは、Cookie の XSRF-TOKEN を X-XSRF-TOKEN ヘッダーで送る', async () => {
+    document.cookie = 'XSRF-TOKEN=test-token-0001; path=/'
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json(detail, { status: 200 })),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await register(registration)
+    await changeStatus('A00000001', statusChange)
+    await correct('A00000001', {
+      staffName: 'テスト 担当A',
+      correctionReason: 'テスト用の差し戻し理由',
+      version: '2',
+    })
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
+      expect(init.headers['Content-Type']).toBe('application/json')
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+})
+
 // 2026-12-01 の差し戻し（contracts 7、tasks T119）
 describe('correct（差し戻し）', () => {
   const correction = {

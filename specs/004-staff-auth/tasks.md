@@ -227,9 +227,9 @@ description: "申込管理の担当者のログインのタスク一覧"
 - [X] T020 [P] [US1] `{test}/{staff}/web/SessionFixationTest.java` を書く（`webEnvironment = RANDOM_PORT`。spec FR-010）：ログインの前に Cookie `JSESSIONID` を得る（`GET /api/auth/me` の 401 で作られるセッション、
   または `XSRF-TOKEN` を得るリクエスト）→ ログインする → 応答の `JSESSIONID` が前の値と違う → 前の値の Cookie で `GET /api/auth/me` が 401、新しい値で 200。あわせて、ログインのあと Cookie `XSRF-TOKEN` が新しい値になる。
   **完了の条件**：テストがあり、ログインの API がない状態で red を確かめた。
-- [ ] T021 [P] [US1] `{auth}/csrf.test.ts` を書く：`document.cookie` から `XSRF-TOKEN` の値を読む関数が、(1) ほかの Cookie と並んでいても値を返す、(2) URL エンコードされた値を戻す、(3) ないときは `undefined`。
+- [X] T021 [P] [US1] `{auth}/csrf.test.ts` を書く：`document.cookie` から `XSRF-TOKEN` の値を読む関数が、(1) ほかの Cookie と並んでいても値を返す、(2) URL エンコードされた値を戻す、(3) ないときは `undefined`。
   **完了の条件**：テストがあり、`csrf.ts` がない状態で red を確かめた。
-- [ ] T022 [P] [US1] `{auth}/api.test.ts` を書く（`fetch` をモック）：(1) `login(loginId, password)` が `POST /api/auth/login` に `application/x-www-form-urlencoded` の本文と `X-XSRF-TOKEN` ヘッダーを付けて送り、200 → `{ kind: 'success', staff }`、
+- [X] T022 [P] [US1] `{auth}/api.test.ts` を書く（`fetch` をモック）：(1) `login(loginId, password)` が `POST /api/auth/login` に `application/x-www-form-urlencoded` の本文と `X-XSRF-TOKEN` ヘッダーを付けて送り、200 → `{ kind: 'success', staff }`、
   (2) 400 → `{ kind: 'inputError', errors }`、(3) 401 → `{ kind: 'loginFailed', title }`、(4) 403・500・ネットワークの誤り → `{ kind: 'unexpectedError' }`、
   (5) `getMe()` が `GET /api/auth/me` を呼び、200 → `{ kind: 'success', staff }`、401 → `{ kind: 'unauthorized' }`。
   **完了の条件**：テストがあり、`api.ts` がない状態で red を確かめた。
@@ -249,8 +249,8 @@ description: "申込管理の担当者のログインのタスク一覧"
   `SecurityConfig` の `formLogin`（`loginProcessingUrl("/api/auth/login")`、`usernameParameter("loginId")`、`passwordParameter("password")`）につなぐ（research.md R8、T002 の結果に従う）。
   65文字以上のパスワードは照合せずに 401（research.md R4）。未入力の判定は、照合の前に行う（data-model.md 4）。
   **完了の条件**：T019・T020 のテストがすべて通る。T014 のテストが通ったまま。
-- [ ] T026 [P] [US1] `{auth}/csrf.ts` と `{auth}/api.ts`・`{auth}/types.ts` を作る。**完了の条件**：T021・T022 のテストがすべて通る。
-- [ ] T027 [US1] `{fe}/api.ts` の `postJson` に、`X-XSRF-TOKEN`（`{auth}/csrf.ts` で読む）を付ける。**完了の条件**：T024 で足した `api.test.ts` のテストが通る。今ある `api.test.ts` のテストが通ったまま。
+- [X] T026 [P] [US1] `{auth}/csrf.ts` と `{auth}/api.ts`・`{auth}/types.ts` を作る。**完了の条件**：T021・T022 のテストがすべて通る。
+- [X] T027 [US1] `{fe}/api.ts` の `postJson` に、`X-XSRF-TOKEN`（`{auth}/csrf.ts` で読む）を付ける。**完了の条件**：T024 で足した `api.test.ts` のテストが通る。今ある `api.test.ts` のテストが通ったまま。
 - [ ] T028 [US1] `{auth}/LoginForm.tsx` を作る。色と部品は `tokens.css`・`index.css` の既存のものだけを使う。**完了の条件**：T023 のテストがすべて通る。`styles/contrast.test.ts` が通る。
 - [ ] T029 [US1] `{fe}/ApplicationPage.tsx` に、ログインの状態（`getMe` の結果）を足す：確かめているあいだは何も出さず、`unauthorized` なら `LoginForm`、ログインしていれば今の画面と「ログイン中：<担当者名>」を出す。
   `App.tsx` は変えない（タブは今のまま。申込管理のタブを開いたときに `ApplicationPage` が確かめる。research.md R11）。
