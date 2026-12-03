@@ -270,6 +270,205 @@ class SchemaMigrationTest {
         assertThat(count).isEqualTo(2);
     }
 
+    // 以下は 004 の担当者（V4。004 data-model.md 1、tasks T006）。
+    // ここで足す担当者は、各テストの中で消す。TestStaff の担当者（test-staff-a）には触らない
+
+    @Test
+    void FlywayがV4を当てている() {
+        Boolean success =
+                jdbcClient
+                        .sql("SELECT success FROM flyway_schema_history WHERE version = '4'")
+                        .query(Boolean.class)
+                        .single();
+
+        assertThat(success).isTrue();
+    }
+
+    @Test
+    void 担当者の表の列は決めた型と制約になっている() {
+        var columns =
+                jdbcClient
+                        .sql(
+                                """
+                                SELECT column_name, data_type, character_maximum_length, is_nullable, is_identity
+                                FROM information_schema.columns
+                                WHERE table_name = 'staff' ORDER BY ordinal_position
+                                """)
+                        .query((rs, i) ->
+                                rs.getString(1)
+                                        + ":"
+                                        + rs.getString(2)
+                                        + ":"
+                                        + rs.getString(3)
+                                        + ":"
+                                        + rs.getString(4)
+                                        + ":"
+                                        + rs.getString(5))
+                        .list();
+
+        assertThat(columns)
+                .containsExactly(
+                        "id:bigint:null:NO:YES",
+                        "login_id:character varying:50:NO:NO",
+                        "staff_name:character varying:50:NO:NO",
+                        "password_hash:character varying:100:NO:NO",
+                        "created_at:timestamp with time zone:null:NO:NO");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"schema-test", "A.b_c-1"})
+    void ログインIDは半角英数字とドットと下線とハイフンなら入る(String loginId) {
+        try {
+            insertStaff(loginId, "テスト 担当B");
+        } finally {
+            deleteStaff(loginId);
+        }
+    }
+
+    @Test
+    void ログインIDは50文字まで入る() {
+        String loginId = "s".repeat(50);
+        try {
+            insertStaff(loginId, "テスト 担当B");
+        } finally {
+            deleteStaff(loginId);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"テスト", "a b", ""})
+    void ログインIDの形が違うときは入らない(String loginId) {
+        try {
+            assertThatThrownBy(() -> insertStaff(loginId, "テスト 担当B"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            deleteStaff(loginId);
+        }
+    }
+
+    @Test
+    void ログインIDが51文字のときは入らない() {
+        String loginId = "s".repeat(51);
+        try {
+            assertThatThrownBy(() -> insertStaff(loginId, "テスト 担当B"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            deleteStaff(loginId);
+        }
+    }
+
+    @Test
+    void 同じログインIDは2人入らない() {
+        try {
+            insertStaff("schema-test", "テスト 担当B");
+            assertThatThrownBy(() -> insertStaff("schema-test", "テスト 担当C"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            deleteStaff("schema-test");
+        }
+    }
+
+    @Test
+    void 担当者名が空のときは入らない() {
+        try {
+            assertThatThrownBy(() -> insertStaff("schema-test", ""))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            deleteStaff("schema-test");
+        }
+    }
+
+    @Test
+    void 担当者名は50文字まで入る() {
+        try {
+            insertStaff("schema-test", "𠮷".repeat(10) + "テ".repeat(40));
+        } finally {
+            deleteStaff("schema-test");
+        }
+    }
+
+    @Test
+    void 変更履歴の担当者のIDはNULLでも入る() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+
+        insertHistory(number, "APPLIED", "UNDER_REVIEW", null);
+
+        Long staffId =
+                jdbcClient
+                        .sql("SELECT staff_id FROM card_application_status_history")
+                        .query(Long.class)
+                        .optional()
+                        .orElse(null);
+        assertThat(staffId).isNull();
+    }
+
+    @Test
+    void 変更履歴の担当者のIDは担当者を参照する() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+        try {
+            long staffId = insertStaff("schema-test", "テスト 担当B");
+            insertHistoryWithStaff(number, staffId);
+
+            assertThatThrownBy(() -> insertHistoryWithStaff(number, -1L))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            CardApplicationTables.clear(jdbcClient);
+            deleteStaff("schema-test");
+        }
+    }
+
+    @Test
+    void 変更履歴から参照されている担当者は消せない() {
+        String number = insertApplication("テスト 太郎", 450, "0000000000");
+        try {
+            long staffId = insertStaff("schema-test", "テスト 担当B");
+            insertHistoryWithStaff(number, staffId);
+
+            assertThatThrownBy(() -> deleteStaff("schema-test"))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            // 参照する履歴を先に消してから、担当者を消す
+            CardApplicationTables.clear(jdbcClient);
+            deleteStaff("schema-test");
+        }
+    }
+
+    private long insertStaff(String loginId, String staffName) {
+        return jdbcClient
+                .sql(
+                        """
+                        INSERT INTO staff (login_id, staff_name, password_hash, created_at)
+                        VALUES (:loginId, :staffName, '{bcrypt}not-a-real-hash', :now)
+                        RETURNING id
+                        """)
+                .param("loginId", loginId)
+                .param("staffName", staffName)
+                .param("now", NOW)
+                .query(Long.class)
+                .single();
+    }
+
+    private void deleteStaff(String loginId) {
+        jdbcClient
+                .sql("DELETE FROM staff WHERE login_id = :loginId")
+                .param("loginId", loginId)
+                .update();
+    }
+
+    private void insertHistoryWithStaff(String number, long staffId) {
+        jdbcClient
+                .sql(
+                        """
+                        INSERT INTO card_application_status_history
+                          (application_number, changed_at, from_status, to_status, staff_name, staff_id)
+                        VALUES (:number, :now, 'APPLIED', 'UNDER_REVIEW', 'テスト 担当B', :staffId)
+                        """)
+                .param("number", number)
+                .param("now", NOW)
+                .param("staffId", staffId)
+                .update();
+    }
+
     private String insertApplication(String nameKanji, int annualIncome, String phoneNumber) {
         return jdbcClient
                 .sql(

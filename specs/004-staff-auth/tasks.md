@@ -109,7 +109,7 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### DB（V4）
 
-- [ ] T006 `{test}/{ca}/repository/SchemaMigrationTest.java` に、V4 のテストを足す（red を確かめる）：(1) 表 `staff` に列 `id`（`bigint`、identity）・`login_id`（`varchar(50)`、NOT NULL、UNIQUE）・
+- [X] T006 `{test}/{ca}/repository/SchemaMigrationTest.java` に、V4 のテストを足す（red を確かめる）：(1) 表 `staff` に列 `id`（`bigint`、identity）・`login_id`（`varchar(50)`、NOT NULL、UNIQUE）・
   `staff_name`（`varchar(50)`、NOT NULL）・`password_hash`（`varchar(100)`、NOT NULL）・`created_at`（`timestamptz`、NOT NULL）がある、
   (2) `login_id` の CHECK：`'test-staff-a'`・`'A.b_c-1'`・50文字は入る、`'テスト'`・`'a b'`・`''`・51文字は入らない（`CHECK (login_id ~ '^[A-Za-z0-9._-]{1,50}$')`）、
   (3) 同じ `login_id` を2行は入らない、(4) `staff_name` の CHECK：`''` は入らない、50文字は入る（`CHECK (length(staff_name) BETWEEN 1 AND 50)`）、
@@ -117,7 +117,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   (6) 変更履歴から参照されている担当者の行は `DELETE` できない（`ON DELETE` なし。research.md R3）。
   テストで足した担当者の行は、そのテストの中で消す（(6) は参照する履歴を先に消してから消す）。`TestStaff` の担当者（`test-staff-a`）には触らない。
   **完了の条件**：(1)〜(6) のテストがあり、V4 がない状態で red になることを確かめた。
-- [ ] T007 `src/main/resources/db/migration/V4__staff.sql` を作る（data-model.md 1）：表 `staff`（上の T006 の列と制約）、`card_application_status_history` に `staff_id bigint REFERENCES staff (id)` を足す。
+- [X] T007 `src/main/resources/db/migration/V4__staff.sql` を作る（data-model.md 1）：表 `staff`（上の T006 の列と制約）、`card_application_status_history` に `staff_id bigint REFERENCES staff (id)` を足す。
   既存の行は書き換えない（`staff_id` は `NULL` で足される）。`staff_id` の索引は作らない。ファイルの先頭のコメントに、根拠（spec FR-012・FR-014・FR-018・FR-020、research.md R2・R3、data-model.md 1）と
   「main に入ってデプロイしたら書き換えない。直すときは V5 を足す（ADR 0011）」を書く。
   **完了の条件**：T006 のテストがすべて通る。既存の `SchemaMigrationTest`・リポジトリのテストが通る。
