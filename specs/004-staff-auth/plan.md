@@ -146,6 +146,8 @@ specs/003-card-application/                      # spec・contracts を、004 sp
 
 **実装の最初に確かめる。** シミュレーションのリクエストで期限が延びると分かったら、作業を止めて人に聞く（spec の Assumptions を直すか、延びない設定にするか）。
 
+**結果（2026-12-03、research.md R16）**：延びる（Tomcat の層で更新される）。spec の Assumptions を「延びる」に直し、延ばさない設定は作らない（ユーザーが決定）。
+
 ### Spring Security の API の確かめ（R8・R9）
 
 `csrf.spa()` の有無、`formLogin` の成功・失敗のハンドラーの差し替え、`$2y$` のハッシュを読めるか（R3）は、Spring Boot 4.1 が持つ Spring Security の版で、

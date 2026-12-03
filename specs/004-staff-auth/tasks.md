@@ -95,7 +95,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   29分を実際に待つ確かめは、人も自動のテストも行わない。理由：Tomcat の期限は分単位でしか設定できず、自動のテストで待つと重くなるため（2026-12-03 にユーザーが決定）。
 - [ ] T005 `feature/staff-auth` に戻り（`git branch --show-current` で確かめる）、T001〜T004 の結果を research.md の末尾に「R16. 実装の前の確かめの結果（Phase 1）」として記録する。
   plan の前提（`csrf.spa()` がある、`formLogin` で JSON と 401 を返せる、セッション ID が変わる、`$2y$` を読める、72 バイトを超えると例外、シミュレーションで延びない）と違うものを、はっきり分けて書く。
-  使い捨てのブランチ `spike/staff-auth-checks` は、記録のあとに消す（`git branch -D`。push していないこと、`feature/staff-auth` に入っていないことを先に確かめる）。
+  使い捨てのブランチ `spike/staff-auth-checks` は、確かめのコードをコミットして（hook を飛ばさない）残し、push もマージもしない。消すのは 004 が終わったあと（T058）。
   **完了の条件**：research.md に R16 があり、4つの確かめのそれぞれに「前提どおり」か「前提と違う（何が・どう）」が書いてある。前提と違うものが1つでもあれば、人に報告して判断を待っている
   （シミュレーションで延びるときは、spec の Assumptions を直すか、延びない設定にするかを聞く）。全部が前提どおりなら、research.md の変更をコミットした。
 
@@ -372,6 +372,8 @@ description: "申込管理の担当者のログインのタスク一覧"
   **完了の条件**：人が足したと報告した（AI は EC2 の `.env` を見ない・書かない）。
 - [ ] T057 **人が行う**：マージしてデプロイしたあと、quickstart.md 7 の 2・3 を行う（ログに「最初の担当者を作りました」が出る、EC2 でログインできる、`.env` から `APP_INITIAL_STAFF_PASSWORD` を消して再起動しても起動する）。
   **完了の条件**：人が確かめた結果を、このタスクの下に記録した。
+- [ ] T058 004 が終わったら（PR がマージされ、T057 まで済んだら）、Phase 1 の使い捨てのブランチ `spike/staff-auth-checks` をローカルから消す（`git branch -D`。T005 で残すことにした。2026-12-03 にユーザーが決定）。
+  **完了の条件**：消す前に、push していないこと（`git ls-remote --heads origin spike/staff-auth-checks` が空）と、`feature/staff-auth`・`main` に入っていないこと（`git branch --contains` に出ない）を確かめ、`git branch --list 'spike/*'` が空になった。
 
 ---
 

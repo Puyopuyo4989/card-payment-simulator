@@ -224,8 +224,8 @@ Testcontainers の DB は空なので、`@SpringBootTest` のテストすべて�
 ## R12. 【提案】30分の期限と、何をしたら延びるか
 
 - `server.servlet.session.timeout=30m`。Tomcat は、セッションを使ったリクエストのたびに、最後に使った日時を更新する。
-- spec の Assumptions は「シミュレーションのタブを使っても延びない」としている。Spring Security がシミュレーションのリクエストでもセッションを読むと、延びてしまう。
-  **実装の最初に、テストで確かめる。** 延びるときは、シミュレーションの API でセッションを読まない設定にするか、spec の Assumptions を「延びる」に直すかを、人に聞く。
+- ~~spec の Assumptions は「シミュレーションのタブを使っても延びない」としている。~~ → **R16（T004）で延びると分かり、spec の Assumptions を「延びる」に直した（2026-12-03 にユーザーが決定）。**
+  延ばさない設定は作らない。
 - 期限切れのテストは、30分待たずに、MockMvc で無効にしたセッション（`session.invalidate()`）を使うか、
   テストだけ期限を短くした設定で行う（tasks で決める）。画面の期限切れは、API の 401 を返すモックで確かめる。
 
@@ -247,3 +247,21 @@ Testcontainers の DB は空なので、`@SpringBootTest` のテストすべて�
 
 - spec SC-007（30秒以内にログイン）：BCrypt（cost 10）の照合は、1回あたり 0.1 秒ほど。問題にならない。
 - 003 SC-006（100件で1秒以内）は、セッションの確かめが増えるだけで変わらない。
+
+## R16. 実装の前の確かめの結果（Phase 1、2026-12-03）
+
+- 場所：使い捨てのブランチ `spike/staff-auth-checks`（ローカルだけ。push・マージしない。消すのは T058）。本物のサーバー（`RANDOM_PORT`）と Testcontainers で確かめた。
+- 版：Spring Boot 4.1.2、Spring Security 7.1.2（`./mvnw dependency:tree`）。
+- テストのファイルは、tasks の名前と違い、`SpikeServerTest`（T001・T002・T004）、`HtpasswdHashSpikeTest`（T003）、`SpikeIgnoringTest`（T004 の切り分け）にまとめた。確かめた中身は tasks のとおり。
+
+| 確かめ | 前提 | 結果 | 判定 |
+|---|---|---|---|
+| T001 `csrf.spa()` | ある。`XSRF-TOKEN` が `HttpOnly` なしで届き、`X-XSRF-TOKEN` で通る | `CsrfConfigurer#spa()` がある。ログインしていない `GET /api/auth/me`（401）でも `XSRF-TOKEN`（`HttpOnly` なし）が届く。トークンありの `POST` はコントローラーまで届き、なしは 403 | 前提どおり |
+| T002 `formLogin` を JSON で | 200 と JSON、誤りで 401、セッション ID が変わる、`XSRF-TOKEN` が新しくなる、未ログインで 401 | (1) 200・JSON・リダイレクトなし (2) 401・JSON (3) ID が変わり、前の ID では 401 (4) 新しい値になる (5) `authenticationEntryPoint` の差し替えで 401 | 前提どおり |
+| T003 `$2y$` のハッシュ | 読める。自分のハッシュは `{bcrypt}$2a$10$`・68文字。72バイト超えで例外 | `httpd:2.4`（`sha256:eef26a140e2817b6d9fa9b9eba883eb79b5a40032ca988503c8f7e40f90d0959`）の `$2y$` で `true`／違うパスワードで `false`。`{bcrypt}$2a$10$`・68文字。73バイトの `encode` は `IllegalArgumentException("password cannot be more than 72 bytes")`（`matches` は例外でなく `false`） | 前提どおり |
+| T004 シミュレーションで期限が延びるか | 延びない | **延びる**。ログインした Cookie を付けると、シミュレーションの2つの API（200・400 のどちらでも）と `GET /`（静的なファイル）でも `lastAccessedTime` が更新された。シミュレーションを `web.ignoring()` で Spring Security に通さなくしても更新されたので、更新しているのは Spring Security ではなく Tomcat（サーブレット）の層。どの処理かまでは特定していない。保護したパスでは操作のたびに更新される（US3-3 の確かめの条件を満たす）。`maxInactiveInterval` は 1800 秒 | **前提と違う** |
+
+- T004 の扱い（2026-12-03 にユーザーが決定）：spec の Assumptions を「延びる」に直す。延ばさない作りにはしない。
+  画面に自動で定期的にリクエストを送る作り（ポーリングなど）がないことをコードで確かめ、spec に書き添えた（何も操作しなければ30分で切れる）。
+- 実装への引き継ぎ：T001 で 403 の本文は Spring Boot の既定のエラーの JSON（`timestamp`・`error`・`path`）だった。Problem Details にするのは、計画どおり `AccessDeniedHandler`（T015）で行う。
+  CSRF のトークンなしのログインも 403 になる（spec US1-5 の注記のとおり）。
