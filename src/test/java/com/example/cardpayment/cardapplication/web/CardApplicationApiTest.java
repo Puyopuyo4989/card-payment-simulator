@@ -1,5 +1,6 @@
 package com.example.cardpayment.cardapplication.web;
 
+import static com.example.cardpayment.staff.web.StaffAuthentication.asTestStaffWithCsrf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.cardpayment.CardPaymentSimulatorApplication;
@@ -10,6 +11,7 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.common.config.MutableTestClock;
 import com.example.cardpayment.common.config.TestClockConfiguration;
+import com.example.cardpayment.staff.repository.StaffRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -48,6 +50,7 @@ class CardApplicationApiTest {
     @Autowired private JdbcClient jdbcClient;
     @Autowired private MutableTestClock clock;
     @Autowired private CardApplicationRepository repository;
+    @Autowired private StaffRepository staffRepository;
 
     @BeforeEach
     void setUp() {
@@ -167,7 +170,11 @@ class CardApplicationApiTest {
     void 一覧は申込日時の新しい順で4項目だけを返す() {
         registerThreeMinutesApart();
 
-        var result = mvc.get().uri("/api/card-applications").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON);
@@ -191,8 +198,16 @@ class CardApplicationApiTest {
         registerThreeMinutesApart();
         setStatus("A00000002", "UNDER_REVIEW");
 
-        var underReview = mvc.get().uri("/api/card-applications?status=UNDER_REVIEW").exchange();
-        var applied = mvc.get().uri("/api/card-applications?status=APPLIED").exchange();
+        var underReview =
+                mvc.get()
+                        .uri("/api/card-applications?status=UNDER_REVIEW")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
+        var applied =
+                mvc.get()
+                        .uri("/api/card-applications?status=APPLIED")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(underReview)
                 .bodyJson()
@@ -210,16 +225,28 @@ class CardApplicationApiTest {
     void 状態が空のときはすべてを返す() {
         registerThreeMinutesApart();
 
-        var result = mvc.get().uri("/api/card-applications?status=").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications?status=")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).bodyJson().extractingPath("$.items").asArray().hasSize(3);
     }
 
     @Test
     void 該当する申込がないときは空のitemsを返す() {
-        var none = mvc.get().uri("/api/card-applications").exchange();
+        var none =
+                mvc.get()
+                        .uri("/api/card-applications")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
         registerThreeMinutesApart();
-        var rejected = mvc.get().uri("/api/card-applications?status=REJECTED").exchange();
+        var rejected =
+                mvc.get()
+                        .uri("/api/card-applications?status=REJECTED")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(none).hasStatus(HttpStatus.OK);
         // 本文全体ではなく items だけを比べる（Should で page などの項目を足したため。research.md R13）
@@ -229,7 +256,11 @@ class CardApplicationApiTest {
 
     @Test
     void 状態が4つの値のどれでもないときは400() {
-        var result = mvc.get().uri("/api/card-applications?status=applied").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications?status=applied")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         var json = assertThat(result).bodyJson();
@@ -255,7 +286,11 @@ class CardApplicationApiTest {
         insertHistory(
                 "A00000001", "2026-11-25T02:00:00Z", "APPLIED", "UNDER_REVIEW", "テスト 担当A", null);
 
-        var result = mvc.get().uri("/api/card-applications/A00000001").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications/A00000001")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         var json = assertThat(result).bodyJson();
@@ -283,7 +318,11 @@ class CardApplicationApiTest {
         register(VALID_REQUEST);
 
         for (String number : new String[] {"A99999999", "abc"}) {
-            var result = mvc.get().uri("/api/card-applications/" + number).exchange();
+            var result =
+                    mvc.get()
+                            .uri("/api/card-applications/" + number)
+                            .with(asTestStaffWithCsrf(staffRepository))
+                            .exchange();
 
             assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
             assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
@@ -721,14 +760,20 @@ class CardApplicationApiTest {
                         .uri("/api/card-applications/A00000001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_REQUEST.replace("テスト 太郎", "見本 花子"))
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
         var patch =
                 mvc.patch()
                         .uri("/api/card-applications/A00000001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nameKanji\":\"見本 花子\"}")
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
-        var delete = mvc.delete().uri("/api/card-applications/A00000001").exchange();
+        var delete =
+                mvc.delete()
+                        .uri("/api/card-applications/A00000001")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(put).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
         assertThat(patch).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
@@ -740,6 +785,7 @@ class CardApplicationApiTest {
     private String detailBody(String number) throws Exception {
         return mvc.get()
                 .uri("/api/card-applications/" + number)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange()
                 .getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
@@ -819,11 +865,15 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications/" + number + "/corrections")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 
     private MvcTestResult getDetail(String number) {
-        return mvc.get().uri("/api/card-applications/" + number).exchange();
+        return mvc.get()
+                .uri("/api/card-applications/" + number)
+                .with(asTestStaffWithCsrf(staffRepository))
+                .exchange();
     }
 
     /** レスポンスの history の各行（項目と値の組）。前後で同じ値かを比べるのに使う。 */
@@ -857,6 +907,7 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications/" + number + "/status-changes")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 
@@ -895,6 +946,7 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 

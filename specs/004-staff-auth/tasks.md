@@ -171,7 +171,7 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 **⚠️ T014〜T018 は1つのコミットにする。** 依存を足した時点で、申込管理の API の既存のテストがログインを求められて落ちるため（plan の「実装の順番」2）。
 
-- [ ] T014 `pom.xml` に `spring-security-test`（test）だけを先に足し、`{test}/common/config/SecurityConfigTest.java` を書く（`@SpringBootTest` ＋ MockMvc。red を確かめる）。contracts/auth-api.md の「ログインが要るもの・要らないもの」の表を1行ずつ確かめる：
+- [X] T014 `pom.xml` に `spring-security-test`（test）だけを先に足し、`{test}/common/config/SecurityConfigTest.java` を書く（`@SpringBootTest` ＋ MockMvc。red を確かめる）。contracts/auth-api.md の「ログインが要るもの・要らないもの」の表を1行ずつ確かめる：
   (1) ログインせずに `GET /api/card-applications`・`GET /api/card-applications/A00000001`・`GET /api/auth/me` → 401、本文が Problem Details（`type` `about:blank`、`title`「ログインが必要です」、`status` 401、
   `detail`「ログインしてから、もう一度操作してください」）、`Location` ヘッダーがない（リダイレクトしない。spec FR-003）、
   (2) ログインせずに、CSRF のトークン付きで `POST /api/card-applications`・`…/status-changes`・`…/corrections` → 401、データは変わらない（申込の表と履歴の行数が変わらない）、
@@ -180,22 +180,22 @@ description: "申込管理の担当者のログインのタスク一覧"
   (5) ログインせずに `GET /actuator/health` → 200、`GET /`（`index.html`）→ 200、
   (6) 表にないパス（例：`GET /api/unknown`）→ ログインしていなければ 401（足し忘れても守る側に倒れる。research.md R14）。
   **完了の条件**：(1)〜(6) のテストがあり、`spring-boot-starter-security` がない状態で red（401・403 にならない）を確かめた。
-- [ ] T015 `pom.xml` に `spring-boot-starter-security` を足し（T012 の `spring-security-crypto` の行は、T018 で消す）、`{main}/{staff}/domain/LoggedInStaff.java`（`UserDetails`。`id`・`loginId`・`staffName`。ログインのあとパスワードを消す。`toString` でハッシュを出さない）、
+- [X] T015 `pom.xml` に `spring-boot-starter-security` を足し（T012 の `spring-security-crypto` の行は、T018 で消す）、`{main}/{staff}/domain/LoggedInStaff.java`（`UserDetails`。`id`・`loginId`・`staffName`。ログインのあとパスワードを消す。`toString` でハッシュを出さない）、
   `{main}/{staff}/service/StaffDetailsService.java`（`UserDetailsService`。ログインIDの前後の空白を `InputRules.strip` で取り除いて `StaffRepository.findByLoginId` を呼ぶ。research.md R8）、
   `{main}/common/config/SecurityConfig.java`（`SecurityFilterChain`：contracts/auth-api.md の表のとおりに許可し、ほかはすべて `authenticated()`。CSRF は T001 で確かめた方法で、
   シミュレーションの2つの API を対象から外す。未ログインは 401 の Problem Details を書く `AuthenticationEntryPoint`、CSRF の誤りは 403 の Problem Details を書く `AccessDeniedHandler`）を作る。
   `SecurityConfig` は DB の Bean（リポジトリ）に直接依存しない（`@WebMvcTest` のシミュレーションのテストが読み込むため。plan の「既存のテストで変わるもの」）。
   401・403 の本文は、`ApiExceptionHandler` と同じ形（`type` `about:blank`、`instance` はリクエストのパス）にする。
   **完了の条件**：T014 のテストがすべて通る。`PersonalDataToStringTest` に `LoggedInStaff` を足した。シミュレーションの `@WebMvcTest`（`InstallmentSimulationControllerTest`・`RevolvingSimulationControllerTest`）が**変えずに**通る（spec SC-004）。
-- [ ] T016 `{test}/{staff}/web/StaffAuthentication.java`（テストの補助）を作る：MockMvc のリクエストに、ログイン中の担当者（`TestStaff` の担当者を DB から読んだ `LoggedInStaff`）を
+- [X] T016 `{test}/{staff}/web/StaffAuthentication.java`（テストの補助）を作る：MockMvc のリクエストに、ログイン中の担当者（`TestStaff` の担当者を DB から読んだ `LoggedInStaff`）を
   `SecurityMockMvcRequestPostProcessors.authentication(…)` で付ける `asTestStaff(…)` と、`csrf()` もまとめて付ける `asTestStaffWithCsrf(…)`。
   **完了の条件**：補助がコンパイルでき、T017 の既存のテストの直しで使える（テストの補助なので、このタスク単独では red・green を問わない）。
-- [ ] T017 申込管理の API の既存のテスト（`{test}/{ca}/web/CardApplicationApiTest.java`・`CardApplicationSearchApiTest.java`・`ConcurrentStatusChangeTest.java`）を、
+- [X] T017 申込管理の API の既存のテスト（`{test}/{ca}/web/CardApplicationApiTest.java`・`CardApplicationSearchApiTest.java`・`ConcurrentStatusChangeTest.java`）を、
   T016 の補助を使ってログインと CSRF を付けた形に直す。**この時点では、リクエストの `staffName` と、履歴の担当者名の期待値は変えない**（変えるのは US2 の T034〜T041）。
   `{test}/HealthEndpointTests.java` は**変えない**（health はログインなしで使う。spec FR-002・SC-004、T014(5)）。
   **完了の条件**：直したテストがすべて通る。直したのは、ログイン・CSRF を付ける行だけで、期待値（応答の本文・状態・件数）を変えていないことを `git diff` で確かめた。
   `HealthEndpointTests.java` に差分がなく、変えずに通る。
-- [ ] T018 `pom.xml` から、T012 で一時的に足した `spring-security-crypto` の行を消す（T015 の `spring-boot-starter-security` に含まれるため。plan の「追加する依存ライブラリ」）。
+- [X] T018 `pom.xml` から、T012 で一時的に足した `spring-security-crypto` の行を消す（T015 の `spring-boot-starter-security` に含まれるため。plan の「追加する依存ライブラリ」）。
   そのあと `./mvnw verify` を流し、T014〜T018 を1つのコミットにする。
   **完了の条件**：`grep -n "spring-security-crypto" pom.xml` が何も出さない。`./mvnw verify` が通り、行・分岐カバレッジがバックエンド・フロントエンドとも90%以上。
   1つのコミットに T014〜T018 の変更がまとまっている。
