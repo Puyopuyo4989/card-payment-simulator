@@ -286,7 +286,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   `staff_id` がその担当者の ID（SC-003）。あわせて「テスト 担当B」で、承認の申込を差し戻せる（役割を分けないので、どの担当者でも差し戻せる。spec FR-017）、(4) `staffName` の未入力・50文字超えの 400 のテストを消す（T033 と同じ理由）。
   **完了の条件**：(1)〜(3) が red になることを確かめた。直したのは、担当者名に関わる行だけであることを `git diff` で確かめた。
   - 2026-12-03：T030〜T034 の red は、まとめて `test-compile` のコンパイルの失敗（`Operator`・`staffId()`・コンストラクタの引数）で確かめた。T034 の (2)(3) を、実装の前に実行して失敗することは個別には確かめていない
-- [ ] T035 [P] [US2] `{fe}/StatusChangeForm.test.tsx`・`{fe}/CorrectionForm.test.tsx` を直す：(1) 担当者名の入力欄がない（ラベル「担当者名」がない。spec US2-4）、(2) 送るリクエストに `staffName` がない、
+- [X] T035 [P] [US2] `{fe}/StatusChangeForm.test.tsx`・`{fe}/CorrectionForm.test.tsx` を直す：(1) 担当者名の入力欄がない（ラベル「担当者名」がない。spec US2-4）、(2) 送るリクエストに `staffName` がない、
   (3) `staffName` のエラーの表示のテストを消す。否決の理由・差し戻しの理由・確認・409 のテストは変えない。
   **完了の条件**：直したテストが red になることを確かめた。
 
@@ -301,10 +301,12 @@ description: "申込管理の担当者のログインのタスク一覧"
   Jackson が知らない項目（`staffName`）を無視することを、設定に頼らずにテスト（T034 (2)）で確かめる。`StatusChangeRequest`・`CorrectionRequest` の `toString` は、理由を出さないまま残す。
   `StatusHistoryEntry` の Javadoc の「担当者名（自己申告。ADR 0010）」を、「操作した担当者の名前の写し。この機能の前の行は自己申告（ADR 0014、004 spec FR-020）」に直す。
   **完了の条件**：T033・T034 のテストがすべて通る。`grep -rn "staffName" {main}/{ca}/web` が、応答（`StatusHistoryResponse`・`CardApplicationDetailResponse`）だけを出す。
-- [ ] T040 [US2] `{fe}/StatusChangeForm.tsx`・`{fe}/CorrectionForm.tsx`・`{fe}/types.ts` から担当者名の入力欄・状態・型の項目（`StatusChangeRequest`・`CorrectionRequest` の `staffName`、`StatusChangeField`・`CorrectionField` の `'staffName'`）を消す。
+- [X] T040 [US2] `{fe}/StatusChangeForm.tsx`・`{fe}/CorrectionForm.tsx`・`{fe}/types.ts` から担当者名の入力欄・状態・型の項目（`StatusChangeRequest`・`CorrectionRequest` の `staffName`、`StatusChangeField`・`CorrectionField` の `'staffName'`）を消す。
   詳細の履歴の表（`ApplicationDetail.tsx` の `entry.staffName`）は変えない。
   **完了の条件**：T035 のテストがすべて通る。`npm test` が通る。`grep -n "staffName" {fe}/*.tsx` が、`ApplicationDetail.tsx` の履歴の表示（とそのテスト）だけを出す。
-- [ ] T041 [US2] `./mvnw verify` を流す。**完了の条件**：全テストが通り、行・分岐カバレッジがバックエンド・フロントエンドとも90%以上。
+- [X] T041 [US2] `./mvnw verify` を流す。**完了の条件**：全テストが通り、行・分岐カバレッジがバックエンド・フロントエンドとも90%以上。
+  - 2026-12-03：T035・T040 で、タスクに書いていない `ApplicationDetail.test.tsx`（担当者名を入れる行を消し、詳細の読み込みを「状態の変更」の見出しで待つ）と `api.test.ts`（送る本文と誤りの例から担当者名を消す）も直した。型が合わなくなり、欄がないとテストが進まないため
+  - `grep -n "staffName" {fe}/*.tsx` は、`ApplicationDetail.tsx` の履歴の表示のほかに、`ApplicationPage.tsx` の「ログイン中：{名前}」（T029）も出す。どちらも表示で、入力ではない
 
 **Checkpoint**: 状態の変更と差し戻しの担当者名が、ログインした担当者から記録される。この機能の前の履歴は変わらない。
 

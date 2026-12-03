@@ -34,7 +34,6 @@ export default function StatusChangeForm({
   onChanged,
   onConflict,
 }: Props) {
-  const [staffName, setStaffName] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
   const [decision, setDecision] = useState<ApplicationStatus | null>(null)
   const [changedTo, setChangedTo] = useState<ApplicationStatus | null>(null)
@@ -97,14 +96,12 @@ export default function StatusChangeForm({
     setSubmitting(true)
     const result = await changeStatus(detail.applicationNumber, {
       toStatus,
-      staffName,
       // 理由の欄は否決のときだけ見えているので、ほかのときは送らない
       rejectionReason: toStatus === 'REJECTED' ? rejectionReason : '',
       version: String(detail.version),
     })
     setSubmitting(false)
     if (result.kind === 'success') {
-      setStaffName('')
       setRejectionReason('')
       setDecision(null)
       setChangedTo(result.result.status)
@@ -113,14 +110,14 @@ export default function StatusChangeForm({
     }
     setOutcome(result)
     if (result.kind === 'conflict') {
-      // 入力していた担当者名と選んだ結果は残し、最新の詳細を読み直してもらう（FR-019）
+      // 選んだ結果は残し、最新の詳細を読み直してもらう（FR-019）
       decidedAtConflict.current = decided
       onConflict()
     }
   }
 
   function handleDecide() {
-    // 選んでいなくても送る。担当者名などの誤りも一度に出すため（登録の FR-003 と同じ）
+    // 選んでいなくても送る。誤りはサーバーがまとめて返す（登録の FR-003 と同じ）
     submit(decision ?? '')
   }
 
@@ -192,17 +189,6 @@ export default function StatusChangeForm({
         />
       ) : (
         <div className="form">
-          <div className="form-field">
-            <label htmlFor="staffName">担当者名</label>
-            <input
-              id="staffName"
-              type="text"
-              value={staffName}
-              onChange={(event) => setStaffName(event.target.value)}
-              {...errorAttributes('staffName')}
-            />
-            {errorMessage('staffName')}
-          </div>
           {twoStep && (
             <fieldset
               className="radio-field"

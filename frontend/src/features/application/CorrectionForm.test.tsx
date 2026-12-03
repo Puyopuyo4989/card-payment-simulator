@@ -10,7 +10,8 @@ vi.mock('./api', () => ({ correct: vi.fn() }))
 const correctMock = vi.mocked(correct)
 
 // 承認・否決のあとの差し戻し（2026-12-01。spec FR-027・FR-031、research.md R18 案A、tasks T121）。値はすべて架空のもの
-const STAFF = 'テスト 担当C'
+// 004：担当者名はログイン中の担当者から記録するので、担当者名の欄・送る値・誤りの表示のテストをなくした
+// （004 spec US2-4、「003 の要件の変更」の表の US3-5・US3-12・FR-016 の行。tasks T035）
 const REASON = 'テスト用の差し戻し理由'
 
 function detailIn(status: ApplicationStatus, version = 2): ApplicationDetail {
@@ -49,15 +50,11 @@ function renderForm(
   )
 }
 
-/** 担当者名と理由を入れて「差し戻す」を押し、確認を出す */
+/** 理由を入れて「差し戻す」を押し、確認を出す */
 async function fillAndAsk(
   user: ReturnType<typeof userEvent.setup>,
-  staff = STAFF,
   reason = REASON,
 ) {
-  if (staff) {
-    await user.type(screen.getByLabelText('担当者名'), staff)
-  }
   if (reason) {
     await user.type(screen.getByLabelText('差し戻しの理由'), reason)
   }
@@ -75,11 +72,11 @@ afterEach(() => {
 // (1) 欄
 
 test.each(['APPROVED', 'REJECTED'] as const)(
-  '%s のときは担当者名・差し戻しの理由（複数行）と「差し戻す」を出し、承認・否決の選択と「決定する」は出さない',
+  '%s のときは差し戻しの理由（複数行）と「差し戻す」を出し、担当者名の欄・承認・否決の選択・「決定する」は出さない',
   (status) => {
     renderForm(status)
 
-    expect(screen.getByLabelText('担当者名')).toHaveValue('')
+    expect(screen.queryByLabelText('担当者名')).not.toBeInTheDocument()
     expect(screen.getByLabelText('差し戻しの理由').tagName).toBe('TEXTAREA')
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
@@ -118,17 +115,14 @@ test.each([
   },
 )
 
-test('確認のあいだは、担当者名と理由を変えられない', async () => {
+test('確認のあいだは、理由を変えられない', async () => {
   const user = userEvent.setup()
   renderForm()
 
   await fillAndAsk(user)
 
-  const staff = screen.getByLabelText('担当者名')
   const reason = screen.getByLabelText('差し戻しの理由')
-  await user.type(staff, 'X')
   await user.type(reason, 'X')
-  expect(staff).toHaveValue(STAFF)
   expect(reason).toHaveValue(REASON)
 })
 
@@ -146,7 +140,6 @@ test('「やめる」を押すと、確認を消し、API を呼ばず、入力�
   ).not.toBeInTheDocument()
   expect(screen.queryByText(/差し戻します。/)).not.toBeInTheDocument()
   expect(correctMock).not.toHaveBeenCalled()
-  expect(screen.getByLabelText('担当者名')).toHaveValue(STAFF)
   expect(screen.getByLabelText('差し戻しの理由')).toHaveValue(REASON)
   await waitFor(() =>
     expect(screen.getByRole('button', { name: '差し戻す' })).toHaveFocus(),
@@ -178,8 +171,8 @@ test('「差し戻しを確定する」を押すと、入力のままの値と�
   ).toBeDisabled()
   await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
   expect(correctMock).toHaveBeenCalledTimes(1)
+  // 004：担当者名は送らない
   expect(correctMock).toHaveBeenCalledWith('A00000001', {
-    staffName: STAFF,
     correctionReason: REASON,
     version: '2',
   })
@@ -193,12 +186,11 @@ test('「差し戻しを確定する」を押すと、入力のままの値と�
 
 // (5) 入力エラー
 
-test('入力エラーのとき、確認を閉じて入力に戻り、担当者名と理由の誤りをそれぞれの欄の下に一度に出す', async () => {
+test('入力エラーのとき、確認を閉じて入力に戻り、理由の誤りを欄の下に出す', async () => {
   const user = userEvent.setup()
   correctMock.mockResolvedValue({
     kind: 'inputError',
     errors: [
-      { field: 'staffName', message: '担当者名を入力してください' },
       {
         field: 'correctionReason',
         message: '差し戻しの理由を入力してください',
@@ -207,30 +199,22 @@ test('入力エラーのとき、確認を閉じて入力に戻り、担当者�
   })
   renderForm()
 
-  await fillAndAsk(user, '', '')
+  await fillAndAsk(user, '')
   await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
 
-  const staff = screen.getByLabelText('担当者名')
   const reason = screen.getByLabelText('差し戻しの理由')
-  expect(await screen.findByText('担当者名を入力してください')).toHaveAttribute(
-    'id',
-    'staffName-error',
-  )
-  expect(staff).toHaveAttribute('aria-invalid', 'true')
-  expect(staff).toHaveAttribute('aria-describedby', 'staffName-error')
+  expect(
+    await screen.findByText('差し戻しの理由を入力してください'),
+  ).toHaveAttribute('id', 'correctionReason-error')
   expect(reason).toHaveAttribute('aria-invalid', 'true')
   expect(reason).toHaveAttribute('aria-describedby', 'correctionReason-error')
-  expect(screen.getByText('差し戻しの理由を入力してください')).toHaveAttribute(
-    'id',
-    'correctionReason-error',
-  )
   // 確認を閉じ、入力に戻る（欄を変えられる）
   expect(
     screen.queryByRole('button', { name: '差し戻しを確定する' }),
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: '差し戻す' })).toBeEnabled()
-  await user.type(staff, STAFF)
-  expect(staff).toHaveValue(STAFF)
+  await user.type(reason, REASON)
+  expect(reason).toHaveValue(REASON)
 })
 
 test('状態や版のエラーは、フォームの上に出す', async () => {
@@ -255,7 +239,9 @@ test('状態や版のエラーは、フォームの上に出す', async () => {
     '画面を開き直してから、もう一度操作してください',
     '差し戻せるのは、承認・否決の申込だけです',
   ])
-  expect(screen.getByLabelText('担当者名')).not.toHaveAttribute('aria-invalid')
+  expect(screen.getByLabelText('差し戻しの理由')).not.toHaveAttribute(
+    'aria-invalid',
+  )
 })
 
 // (6) 409
@@ -283,7 +269,6 @@ test('ほかの担当者とぶつかったとき、title と detail を外に渡
   )
   expect(onConflict).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(screen.getByLabelText('担当者名')).toHaveValue(STAFF)
   expect(screen.getByLabelText('差し戻しの理由')).toHaveValue(REASON)
 })
 
@@ -334,11 +319,10 @@ test('空のままでも、確認のあと API に空の文字列で送る', asy
   correctMock.mockResolvedValue({ kind: 'unexpectedError' })
   renderForm()
 
-  await fillAndAsk(user, '', '')
+  await fillAndAsk(user, '')
   await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
 
   expect(correctMock).toHaveBeenCalledWith('A00000001', {
-    staffName: '',
     correctionReason: '',
     version: '2',
   })

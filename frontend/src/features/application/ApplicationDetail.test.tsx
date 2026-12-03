@@ -195,7 +195,8 @@ test('差し戻しが成功すると、審査中の詳細に置き換え、「�
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.type(
     screen.getByLabelText('差し戻しの理由'),
     'テスト用の差し戻し理由',
@@ -258,7 +259,8 @@ test('差し戻しで 409 になり、読み直して状態の変更の欄に入
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.type(
     screen.getByLabelText('差し戻しの理由'),
     'テスト用の差し戻し理由',
@@ -283,7 +285,6 @@ test('差し戻しで 409 になり、読み直して状態の変更の欄に入
     kind: 'success',
     result: { ...correctedByOther, status: 'APPROVED', version: 4 },
   })
-  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当C')
   await user.click(screen.getByRole('radio', { name: '承認' }))
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
@@ -311,7 +312,8 @@ async function conflictOnApproveThenRejectedByOther(
   vi.mocked(changeStatus).mockResolvedValue(CONFLICT)
   render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('radio', { name: '承認' }))
   await user.click(screen.getByRole('button', { name: '決定する' }))
   await screen.findByRole('button', { name: '差し戻す' })
@@ -335,7 +337,6 @@ test('状態の変更の 409 のメッセージは、入れ替わった差し戻
   await conflictOnApproveThenRejectedByOther(user)
   vi.mocked(correct).mockResolvedValue({ kind: 'unexpectedError' })
 
-  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当C')
   await user.type(
     screen.getByLabelText('差し戻しの理由'),
     'テスト用の差し戻し理由',
@@ -365,7 +366,8 @@ test('差し戻しで 409 になり、読み直して状態の変更の欄に入
   vi.mocked(correct).mockResolvedValue(CONFLICT)
   render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当C')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.type(
     screen.getByLabelText('差し戻しの理由'),
     'テスト用の差し戻し理由',
@@ -407,7 +409,8 @@ test('409 のあと読み直しても欄が入れ替わらなければ、押し�
   vi.mocked(changeStatus).mockResolvedValue(CONFLICT)
   render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('radio', { name: '承認' }))
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
@@ -520,7 +523,8 @@ test('状態の変更が成功すると、返った詳細で状態・更新日�
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('button', { name: '審査中にする' }))
 
   expect(
@@ -574,7 +578,8 @@ test('ほかの担当者とぶつかったら、詳細を読み直して最新�
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当B')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('radio', { name: '否決' }))
   await user.type(screen.getByLabelText('否決の理由'), 'テスト用の否決理由')
   await user.click(screen.getByRole('button', { name: '決定する' }))
@@ -621,7 +626,8 @@ test('「審査中にする」が成功したら「審査中に変更しまし�
   })
   render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当A')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('button', { name: '審査中にする' }))
 
   const decide = await screen.findByRole('button', { name: '決定する' })
@@ -675,7 +681,8 @@ test('ぶつかったあとの読み直しに失敗しても、今の詳細と 4
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
-  await user.type(await screen.findByLabelText('担当者名'), 'テスト 担当B')
+  // 004：担当者名の欄はなくなったので、詳細を読み終わるのを状態の変更の見出しで待つ
+  await screen.findByRole('heading', { name: '状態の変更' })
   await user.click(screen.getByRole('radio', { name: '承認' }))
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
@@ -697,7 +704,6 @@ test('ぶつかったあとの読み直しに失敗しても、今の詳細と 4
       exact: false,
     }),
   ).toBeInTheDocument()
-  expect(screen.getByLabelText('担当者名')).toHaveValue('テスト 担当B')
 
   // そのあと変更が成功したら、読み直せなかったことの知らせは消す
   vi.mocked(changeStatus).mockResolvedValue({

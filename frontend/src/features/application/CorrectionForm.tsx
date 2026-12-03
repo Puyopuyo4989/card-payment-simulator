@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * 承認・否決の申込を「審査中」に差し戻すフォーム（2026-12-01。spec FR-027・FR-031、research.md R18 案A）。
- * 担当者名と理由を入れて「差し戻す」を押すと、同じ欄の中に確認を出す（ポップアップは使わない）。
+ * 理由を入れて「差し戻す」を押すと、同じ欄の中に確認を出す（ポップアップは使わない）。
  * 「差し戻しを確定する」で API を呼び、「やめる」で入力に戻る。入力のチェックはサーバーが行う（R1）。
  * 入力エラー・予期しないエラーはこの欄の中に出す。成功の知らせと 409 のメッセージは、この欄が外れても残るよう外側のフォームが出す
  */
@@ -30,7 +30,6 @@ export default function CorrectionForm({
   onConflict,
   onSubmit,
 }: Props) {
-  const [staffName, setStaffName] = useState('')
   const [correctionReason, setCorrectionReason] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -78,7 +77,6 @@ export default function CorrectionForm({
     onSubmit?.()
     setSubmitting(true)
     const result = await correct(detail.applicationNumber, {
-      staffName,
       correctionReason,
       version: String(detail.version),
     })
@@ -86,14 +84,13 @@ export default function CorrectionForm({
     setConfirming(false)
     if (result.kind === 'success') {
       // 成功すると詳細が審査中になり、この欄は外れる。知らせは外側の状態の変更のフォームが出す（2026-12-02 の PR 前の確認での指摘1）
-      setStaffName('')
       setCorrectionReason('')
       onChanged(result.result)
       return
     }
     setReturnFocus((count) => count + 1)
     if (result.kind === 'conflict') {
-      // 入力していた担当者名と理由は残し、最新の詳細を読み直してもらう。メッセージは外側に出してもらう（FR-029）
+      // 入力していた理由は残し、最新の詳細を読み直してもらう。メッセージは外側に出してもらう（FR-029）
       onConflict(result.title, result.detail)
       return
     }
@@ -114,18 +111,6 @@ export default function CorrectionForm({
           {error.message}
         </p>
       ))}
-      <div className="form-field">
-        <label htmlFor="correction-staffName">担当者名</label>
-        <input
-          id="correction-staffName"
-          type="text"
-          value={staffName}
-          readOnly={locked}
-          onChange={(event) => setStaffName(event.target.value)}
-          {...errorAttributes('staffName')}
-        />
-        {errorMessage('staffName')}
-      </div>
       <div className="form-field">
         <label htmlFor="correctionReason">差し戻しの理由</label>
         <textarea

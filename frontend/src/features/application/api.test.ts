@@ -27,9 +27,9 @@ const registration = {
   phoneNumber: '0000000000',
 }
 
+// 004：担当者名は送らない（ログイン中の担当者で記録する）
 const statusChange = {
   toStatus: 'UNDER_REVIEW',
-  staffName: 'テスト 担当A',
   rejectionReason: '',
   version: '0',
 }
@@ -155,7 +155,6 @@ describe('POST に CSRF のトークンを付ける', () => {
     await register(registration)
     await changeStatus('A00000001', statusChange)
     await correct('A00000001', {
-      staffName: 'テスト 担当A',
       correctionReason: 'テスト用の差し戻し理由',
       version: '2',
     })
@@ -171,7 +170,6 @@ describe('POST に CSRF のトークンを付ける', () => {
 // 2026-12-01 の差し戻し（contracts 7、tasks T119）
 describe('correct（差し戻し）', () => {
   const correction = {
-    staffName: 'テスト 担当C',
     correctionReason: 'テスト用の差し戻し理由',
     version: '2',
   }
@@ -197,9 +195,8 @@ describe('correct（差し戻し）', () => {
     })
   })
 
-  test('errors のある 400 は inputError（4つの項目名）', async () => {
+  test('errors のある 400 は inputError（3つの項目名。004 で担当者名をなくした）', async () => {
     const errors = [
-      { field: 'staffName', message: '担当者名を入力してください' },
       {
         field: 'correctionReason',
         message: '差し戻しの理由を入力してください',
@@ -258,7 +255,7 @@ describe('結果の種類', () => {
 
   test('errors のある 400 は inputError', async () => {
     const errors = [
-      { field: 'staffName', message: '担当者名を入力してください' },
+      { field: 'toStatus', message: '変更後の状態を指定してください' },
     ]
     stubFetch(problem(400, { errors }))
 

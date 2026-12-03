@@ -77,19 +77,20 @@ export type ApplicationDetail = {
   history: StatusHistory[]
 }
 
-/** 状態の変更のリクエスト（contracts 4）。version も文字列で送る */
+/**
+ * 状態の変更のリクエスト（contracts 4）。version も文字列で送る。
+ * 担当者名は送らない（ログイン中の担当者で記録する。004 spec FR-019）
+ */
 export type StatusChangeRequest = {
   toStatus: string
-  staffName: string
   rejectionReason: string
   version: string
 }
 
 export type StatusChangeField = keyof StatusChangeRequest
 
-/** 差し戻しのリクエスト（contracts 7）。行き先は審査中に決まっているので toStatus はない */
+/** 差し戻しのリクエスト（contracts 7）。行き先は審査中に決まっているので toStatus はない。担当者名は送らない（004） */
 export type CorrectionRequest = {
-  staffName: string
   correctionReason: string
   version: string
 }

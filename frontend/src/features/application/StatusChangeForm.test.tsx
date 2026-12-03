@@ -58,22 +58,21 @@ test('申込のときは「審査中にする」だけを出し、承認・否�
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),
   ).toEqual(['審査中にする'])
-  expect(screen.getByLabelText('担当者名')).toBeInTheDocument()
+  // 004：担当者名はログイン中の担当者から記録するので、入力欄はない（spec US2-4）
+  expect(screen.queryByLabelText('担当者名')).not.toBeInTheDocument()
   expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('否決の理由')).not.toBeInTheDocument()
 })
 
-test('「審査中にする」は否決の理由を空で送る', async () => {
+test('「審査中にする」は否決の理由を空で送り、担当者名は送らない', async () => {
   const user = userEvent.setup()
   changeStatusMock.mockReturnValue(new Promise(() => {}))
   renderForm('APPLIED', { version: 0 })
 
-  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当A')
   await user.click(screen.getByRole('button', { name: '審査中にする' }))
 
   expect(changeStatusMock).toHaveBeenCalledWith('A00000001', {
     toStatus: 'UNDER_REVIEW',
-    staffName: 'テスト 担当A',
     rejectionReason: '',
     version: '0',
   })
@@ -94,7 +93,7 @@ test('審査中のときは「承認」「否決」を選ぶ欄と「決定す�
   expect(
     screen.getAllByRole('button').map((button) => button.textContent),
   ).toEqual(['決定する'])
-  expect(screen.getByLabelText('担当者名')).toBeInTheDocument()
+  expect(screen.queryByLabelText('担当者名')).not.toBeInTheDocument()
 })
 
 test('否決の理由の欄は「否決」を選んだときだけ出し、複数行の入力欄（textarea）', async () => {
@@ -122,12 +121,13 @@ test('選ぶだけでは送らない', async () => {
 })
 
 // 何も選ばないときも API に送り、サーバーの入力チェックの誤りを一度に出す（登録の FR-003 と同じ）
+// 004：担当者名の誤りのテスト（「審査中にする」を担当者名なしで押したとき）は、担当者名の項目がなくなったので消した
+// （004 spec「003 の要件の変更」の表の US3-5・US3-12・FR-016 の行。tasks T035 (3)）
 const NOTHING_ENTERED = [
   { field: 'toStatus', message: '変更後の状態を指定してください' },
-  { field: 'staffName', message: '担当者名を入力してください' },
 ] as const
 
-test('何も入力せずに「決定する」を押すと、審査の結果と担当者名の誤りを一度に、それぞれの欄の下に出す', async () => {
+test('何も選ばずに「決定する」を押すと、審査の結果の誤りをその欄の下に出す', async () => {
   const user = userEvent.setup()
   changeStatusMock.mockResolvedValue({
     kind: 'inputError',
@@ -139,60 +139,18 @@ test('何も入力せずに「決定する」を押すと、審査の結果と�
 
   expect(changeStatusMock).toHaveBeenCalledWith('A00000001', {
     toStatus: '',
-    staffName: '',
     rejectionReason: '',
     version: '2',
   })
   expect(
     (await screen.findAllByRole('alert')).map((alert) => alert.textContent),
-    // 画面の上から順（担当者名の欄 → 審査の結果の欄）
-  ).toEqual(['担当者名を入力してください', NO_DECISION])
+  ).toEqual([NO_DECISION])
   const group = screen.getByRole('group', { name: '審査の結果' })
   expect(group).toContainElement(screen.getByText(NO_DECISION))
   expect(group).toHaveAccessibleDescription(NO_DECISION)
-  expect(screen.getByLabelText('担当者名')).toHaveAccessibleDescription(
-    '担当者名を入力してください',
-  )
 })
 
-test('「否決」を選んで何も入力せずに「決定する」を押すと、担当者名と否決の理由の誤りを一度に出す', async () => {
-  const user = userEvent.setup()
-  changeStatusMock.mockResolvedValue({
-    kind: 'inputError',
-    errors: [
-      { field: 'staffName', message: '担当者名を入力してください' },
-      { field: 'rejectionReason', message: '否決の理由を入力してください' },
-    ],
-  })
-  renderForm('UNDER_REVIEW')
-
-  await user.click(screen.getByRole('radio', { name: '否決' }))
-  await user.click(screen.getByRole('button', { name: '決定する' }))
-
-  expect(
-    (await screen.findAllByRole('alert')).map((alert) => alert.textContent),
-  ).toEqual(['担当者名を入力してください', '否決の理由を入力してください'])
-})
-
-test('「審査中にする」を担当者名なしで押したときも、担当者名の欄の下に誤りを出す', async () => {
-  const user = userEvent.setup()
-  changeStatusMock.mockResolvedValue({
-    kind: 'inputError',
-    errors: [{ field: 'staffName', message: '担当者名を入力してください' }],
-  })
-  renderForm('APPLIED')
-
-  await user.click(screen.getByRole('button', { name: '審査中にする' }))
-
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    '担当者名を入力してください',
-  )
-  expect(screen.getByLabelText('担当者名')).toHaveAccessibleDescription(
-    '担当者名を入力してください',
-  )
-})
-
-test('審査の結果を選んだら、その欄の誤りを消し、ほかの欄の誤りは残す', async () => {
+test('審査の結果を選んだら、その欄の誤りを消す', async () => {
   const user = userEvent.setup()
   changeStatusMock.mockResolvedValue({
     kind: 'inputError',
@@ -205,7 +163,6 @@ test('審査の結果を選んだら、その欄の誤りを消し、ほかの�
   await user.click(screen.getByRole('radio', { name: '承認' }))
 
   expect(screen.queryByText(NO_DECISION)).not.toBeInTheDocument()
-  expect(screen.getByText('担当者名を入力してください')).toBeInTheDocument()
 })
 
 test('「否決」を選んで「決定する」を押すと、入力のままの値と、詳細の版を文字列にして送る', async () => {
@@ -213,14 +170,12 @@ test('「否決」を選んで「決定する」を押すと、入力のまま�
   changeStatusMock.mockReturnValue(new Promise(() => {}))
   renderForm('UNDER_REVIEW', { version: 3 })
 
-  await user.type(screen.getByLabelText('担当者名'), ' テスト 担当B ')
   await user.click(screen.getByRole('radio', { name: '否決' }))
   await user.type(screen.getByLabelText('否決の理由'), 'テスト用の否決理由')
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
   expect(changeStatusMock).toHaveBeenCalledWith('A00000001', {
     toStatus: 'REJECTED',
-    staffName: ' テスト 担当B ',
     rejectionReason: 'テスト用の否決理由',
     version: '3',
   })
@@ -250,7 +205,7 @@ test.each(['APPROVED', 'REJECTED'] as const)(
   (status) => {
     renderForm(status)
 
-    expect(screen.getByLabelText('担当者名')).toBeInTheDocument()
+    expect(screen.queryByLabelText('担当者名')).not.toBeInTheDocument()
     expect(screen.getByLabelText('差し戻しの理由')).toBeInTheDocument()
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
@@ -264,12 +219,11 @@ test.each(['APPROVED', 'REJECTED'] as const)(
 
 // API の結果
 
-test('入力エラーのとき、担当者名と否決の理由の欄の下にメッセージを出す', async () => {
+test('入力エラーのとき、否決の理由の欄の下にメッセージを出す', async () => {
   const user = userEvent.setup()
   changeStatusMock.mockResolvedValue({
     kind: 'inputError',
     errors: [
-      { field: 'staffName', message: '担当者名を入力してください' },
       { field: 'rejectionReason', message: '否決の理由を入力してください' },
     ],
   })
@@ -280,13 +234,9 @@ test('入力エラーのとき、担当者名と否決の理由の欄の下に�
 
   expect(
     (await screen.findAllByRole('alert')).map((alert) => alert.textContent),
-  ).toEqual(['担当者名を入力してください', '否決の理由を入力してください'])
-  expect(screen.getByLabelText('担当者名')).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  )
-  expect(screen.getByLabelText('担当者名')).toHaveAccessibleDescription(
-    '担当者名を入力してください',
+  ).toEqual(['否決の理由を入力してください'])
+  expect(screen.getByLabelText('否決の理由')).toHaveAccessibleDescription(
+    '否決の理由を入力してください',
   )
   expect(screen.getByLabelText('否決の理由')).toHaveAttribute(
     'aria-invalid',
@@ -321,7 +271,7 @@ test('変更後の状態や版のエラーは、フォームの上に出す', as
   ])
 })
 
-test('ほかの担当者とぶつかったとき、title と detail を出して知らせ、担当者名と選んだ結果は残す', async () => {
+test('ほかの担当者とぶつかったとき、title と detail を出して知らせ、選んだ結果は残す', async () => {
   const user = userEvent.setup()
   const onConflict = vi.fn()
   changeStatusMock.mockResolvedValue({
@@ -331,7 +281,6 @@ test('ほかの担当者とぶつかったとき、title と detail を出して
   })
   renderForm('UNDER_REVIEW', { onConflict })
 
-  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当B')
   await user.click(screen.getByRole('radio', { name: '承認' }))
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
@@ -341,7 +290,6 @@ test('ほかの担当者とぶつかったとき、title と detail を出して
     '最新の状態を確かめてから、もう一度操作してください',
   )
   expect(onConflict).toHaveBeenCalledTimes(1)
-  expect(screen.getByLabelText('担当者名')).toHaveValue('テスト 担当B')
   expect(screen.getByRole('radio', { name: '承認' })).toBeChecked()
 })
 
@@ -359,20 +307,18 @@ test('予期しないエラーのとき、メッセージを出す', async () =>
   expect(onChanged).not.toHaveBeenCalled()
 })
 
-test('成功したら変更後の詳細を渡し、担当者名・選んだ結果・否決の理由を空にする', async () => {
+test('成功したら変更後の詳細を渡し、選んだ結果・否決の理由を空にする', async () => {
   const user = userEvent.setup()
   const onChanged = vi.fn()
   const changed = detailIn('REJECTED', 2)
   changeStatusMock.mockResolvedValue({ kind: 'success', result: changed })
   const { rerender } = renderForm('UNDER_REVIEW', { onChanged })
 
-  await user.type(screen.getByLabelText('担当者名'), 'テスト 担当B')
   await user.click(screen.getByRole('radio', { name: '否決' }))
   await user.type(screen.getByLabelText('否決の理由'), 'テスト用の否決理由')
   await user.click(screen.getByRole('button', { name: '決定する' }))
 
   expect(onChanged).toHaveBeenCalledWith(changed)
-  expect(screen.getByLabelText('担当者名')).toHaveValue('')
   expect(screen.getByRole('radio', { name: '否決' })).not.toBeChecked()
   // 選び直したときも、前の理由は残っていない
   await user.click(screen.getByRole('radio', { name: '否決' }))
@@ -498,7 +444,13 @@ test.each([
 
     respond({
       kind: 'inputError',
-      errors: [{ field: 'staffName', message: '担当者名を入力してください' }],
+      // 004：担当者名の項目がなくなったので、どの状態でもフォームの上に出る版の誤りにした
+      errors: [
+        {
+          field: 'version',
+          message: '画面を開き直してから、もう一度操作してください',
+        },
+      ],
     })
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
