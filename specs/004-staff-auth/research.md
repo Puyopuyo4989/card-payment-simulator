@@ -205,7 +205,7 @@ Testcontainers の DB は空なので、`@SpringBootTest` のテストすべて�
 - 値は Spring のプロパティ `app.initial-staff.login-id`・`app.initial-staff.name`・`app.initial-staff.password` から読む。
   環境変数では `APP_INITIAL_STAFF_LOGIN_ID`・`APP_INITIAL_STAFF_NAME`・`APP_INITIAL_STAFF_PASSWORD`（Spring Boot の読み替え）。
 - 0行で、値がない・誤り（FR-015、R4）のときは、例外を投げて起動を止める。ログ（例外のメッセージ）には項目の名前だけを出す
-  （例：「最初の担当者の値が足りません：APP_INITIAL_STAFF_PASSWORD」）。値は出さない。
+  （例：「APP_INITIAL_STAFF_PASSWORD がありません」。文の一覧は data-model.md 3）。値は出さない。
 - 1行以上あるときは、値を読まず、確かめもしない（環境変数を消してもよい。quickstart で、作ったあとに `.env` からパスワードを消すことを勧める）。
 - 確かめる順番とメッセージは data-model.md 3 に書く。値の確かめ（Spring を起動しない単体テスト）と、作る・作らないの判断（リポジトリを使うテスト）を分ける。
 

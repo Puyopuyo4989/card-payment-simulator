@@ -28,7 +28,7 @@
 |---|---|---|
 | 言語／バージョン | Java 25、TypeScript 7.0.2、Node.js 24 | これまでと同じ（R1） |
 | 主なフレームワーク | Spring Boot 4.1 系（Web MVC・`JdbcClient`）、**Spring Security（Spring Boot 4.1 が管理する版）**、React 19.3.1 | ADR 0001・0014 |
-| 追加する依存ライブラリ | `spring-boot-starter-security`、テスト用に `spring-security-test`。画面は追加なし | ADR 0014、R1 |
+| 追加する依存ライブラリ | `spring-boot-starter-security`、テスト用に `spring-security-test`。画面は追加なし。途中で一時的に `spring-security-crypto`（starter に含まれるもの）を足し、starter を足したら消す（tasks T012・T018。最初の担当者のハッシュを、既存のテストを落とさずに先に作るため） | ADR 0014、R1 |
 | 保存 | PostgreSQL 18.6。Flyway の `V4__staff.sql`（担当者の表、変更履歴の `staff_id`）。セッションは Tomcat のメモリ | ADR 0011、R2・R7 |
 | パスワード | BCrypt（cost 10、`DelegatingPasswordEncoder` の `{bcrypt}`）。12〜64文字、半角の英数字と記号だけ | R4 |
 | テスト | JUnit 5 ＋ AssertJ（値の確かめ）、`@SpringBootTest` ＋ MockMvc ＋ `spring-security-test` ＋ Testcontainers（ログイン・401・403・担当者名の記録）、Vitest（画面） | R1・R5 |
