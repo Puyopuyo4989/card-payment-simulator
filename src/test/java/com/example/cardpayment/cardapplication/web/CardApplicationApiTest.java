@@ -424,6 +424,12 @@ class CardApplicationApiTest {
 
     // 004 の操作した担当者（spec FR-017〜FR-019・US2・SC-003、tasks T034）
 
+    /**
+     * 守りのテスト（tasks T041a (2)）。Spring Boot（Jackson）は JSON の知らない項目を無視するので、このテストは実装の前から
+     * 通っていた可能性がある（red にならないテスト）。それでも、担当者名を送られても読まず、400 にもしないこと（spec FR-019、US2-5）を
+     * 守るために残す。あとで知らない項目をエラーにする設定（{@code FAIL_ON_UNKNOWN_PROPERTIES} など）に変えたり、リクエストに
+     * 担当者名を戻したりしたときに気づけるようにするため。
+     */
     @Test
     void 担当者名を送ってもログイン中の担当者で記録し400にしない() {
         register(VALID_REQUEST);
