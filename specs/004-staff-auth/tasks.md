@@ -142,16 +142,16 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### 担当者の表と、最初の担当者
 
-- [ ] T010 `{test}/{staff}/repository/StaffRepositoryTest.java` を書く（`@SpringBootTest` ＋ Testcontainers。red を確かめる）：(1) `count()` が担当者の数を返す、
+- [X] T010 `{test}/{staff}/repository/StaffRepositoryTest.java` を書く（`@SpringBootTest` ＋ Testcontainers。red を確かめる）：(1) `count()` が担当者の数を返す、
   (2) `insert(loginId, staffName, passwordHash, createdAt)` が行を足し、`findByLoginId(loginId)` がその `Staff`（`id`・`loginId`・`staffName`・`passwordHash`）を返す、
   (3) `findByLoginId` は大文字・小文字を区別する（`TEST-STAFF-A` では見つからない）、ないときは空、
   (4) `createdAt` はマイクロ秒に切り捨てて保存される。テストで足した行（`test-staff-b`）は、そのテストの中で消す。`test-staff-a` には触らない。
   **完了の条件**：(1)〜(4) のテストがあり、型がない状態で red を確かめた。
-- [ ] T011 `{main}/{staff}/domain/Staff.java`（`toString` で `passwordHash` を出さない）と `{main}/{staff}/repository/StaffRepository.java`（`JdbcClient`）を作る。
+- [X] T011 `{main}/{staff}/domain/Staff.java`（`toString` で `passwordHash` を出さない）と `{main}/{staff}/repository/StaffRepository.java`（`JdbcClient`）を作る。
   あわせて、テストの担当者の定数 `{test}/{staff}/TestStaff.java`（`LOGIN_ID = "test-staff-a"`、`NAME = "テスト 担当A"`、`PASSWORD = "test-password-0001"`。
   「テストの中だけで使う架空の値」とコメントに書く）を作る。
   **完了の条件**：T010 のテストがすべて通る。`PersonalDataToStringTest` に `Staff` を足し、ハッシュが出ないことを確かめた。
-- [ ] T012 `pom.xml` に `spring-security-crypto`（版は Spring Boot が管理。`PasswordEncoderFactories` を使うため。`spring-boot-starter-security` に含まれるものなので、新しいライブラリではない。
+- [X] T012 `pom.xml` に `spring-security-crypto`（版は Spring Boot が管理。`PasswordEncoderFactories` を使うため。`spring-boot-starter-security` に含まれるものなので、新しいライブラリではない。
   T015 で starter を足したあと、T018 で消す）を足し、`{test}/{staff}/service/InitialStaffCreatorTest.java` を書く（red を確かめる）。
   ここで `spring-boot-starter-security` を足さないのは、足した時点で既存の API のテストが落ちるため（T014〜T018 でまとめて扱う）。Spring を起動しない単体テストで、担当者の数と保存を、テストの中だけの偽物（`StaffRepository` を差し替えられるよう、
   作る処理が使う最小のインターフェース `StaffStore` を介す）で確かめる：(1) 0人・正しい値 → 1人作る。ハッシュは `{bcrypt}` で始まり、パスワードそのものではない（`PasswordEncoder.matches` で照合できる）、
@@ -159,7 +159,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   (3) 0人・値がない・誤り → `InitialStaffSettingsException` を投げる（起動が止まる）。メッセージに値が入らない、
   (4) 作ったときのログは「最初の担当者を作りました」だけで、ログインID・名前・パスワードを含まない（ログを捕まえて確かめる）。
   **完了の条件**：(1)〜(4) のテストがあり、型がない状態で red を確かめた。
-- [ ] T013 `{main}/{staff}/service/InitialStaffCreator.java`（`ApplicationRunner`）と、値の読み込み（`app.initial-staff.login-id`・`app.initial-staff.name`・`app.initial-staff.password`。
+- [X] T013 `{main}/{staff}/service/InitialStaffCreator.java`（`ApplicationRunner`）と、値の読み込み（`app.initial-staff.login-id`・`app.initial-staff.name`・`app.initial-staff.password`。
   環境変数 `APP_INITIAL_STAFF_LOGIN_ID`・`APP_INITIAL_STAFF_NAME`・`APP_INITIAL_STAFF_PASSWORD`。research.md R10）を作る。
   **同じ変更で**、`{test}/TestcontainersConfiguration.java` に `DynamicPropertyRegistrar` の Bean を足し、`TestStaff` の3つの値を `app.initial-staff.*` に渡す（research.md R5 案A）。
   `PasswordEncoder` は、`PasswordEncoderFactories.createDelegatingPasswordEncoder()` の Bean を `{main}/common/config/PasswordEncoderConfig.java` に置く（T015 のログインでも使い回す）。
