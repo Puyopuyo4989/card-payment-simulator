@@ -99,6 +99,24 @@ test('ログインしていればログインの画面を出さずに一覧を�
   expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
 })
 
+// tasks T059：一覧では「新規登録 → ログイン中 → ログアウト」の順に並べる（右寄せは CSS で行い、jsdom では確かめない）
+test('一覧では「新規登録」「ログイン中」「ログアウト」の順に並ぶ', async () => {
+  render(<ApplicationPage />)
+
+  const registerButton = await screen.findByRole('button', { name: '新規登録' })
+  const staffName = screen.getByText('ログイン中：テスト 担当A')
+  const logoutButton = screen.getByRole('button', { name: 'ログアウト' })
+
+  expect(
+    registerButton.compareDocumentPosition(staffName) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    staffName.compareDocumentPosition(logoutButton) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
 test('ログインの状態を確かめられないときは、もう一度試すよう出す', async () => {
   vi.mocked(getMe).mockResolvedValue({ kind: 'unexpectedError' })
   render(<ApplicationPage />)

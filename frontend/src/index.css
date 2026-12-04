@@ -427,6 +427,28 @@ body {
   margin-top: var(--space-4);
 }
 
+/*
+ * 申込管理の上の行（004 tasks T059）。左に「新規登録」（一覧のときだけ）、右端に担当者名とログアウト。
+ * 1行に収まらないときは、右のかたまりが次の行に回る。margin-left: auto で、回ったあとも右寄せのまま
+ */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.toolbar-end > p {
+  margin: 0;
+}
+
 /* 狭い画面では、ラベルを入力欄の上に置く */
 @media (max-width: 36rem) {
   .search-field > button {

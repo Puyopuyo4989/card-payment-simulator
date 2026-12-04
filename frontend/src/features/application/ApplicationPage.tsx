@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import LoginForm from '../auth/LoginForm'
 import { getMe, logout } from '../auth/api'
 import type { MeOutcome, Staff } from '../auth/types'
@@ -93,29 +93,36 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
     )
   }
   return (
-    <div className="stack">
-      <p>ログイン中：{auth.staff.staffName}</p>
-      <div>
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={handleLogout}
-        >
-          ログアウト
-        </button>
-      </div>
-      <SessionExpiredContext.Provider value={onSessionExpired}>
-        <ApplicationScreens backToListSignal={backToListSignal} />
-      </SessionExpiredContext.Provider>
-    </div>
+    <SessionExpiredContext.Provider value={onSessionExpired}>
+      <ApplicationScreens
+        backToListSignal={backToListSignal}
+        staffArea={
+          <div className="toolbar-end">
+            <p>ログイン中：{auth.staff.staffName}</p>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={handleLogout}
+            >
+              ログアウト
+            </button>
+          </div>
+        }
+      />
+    </SessionExpiredContext.Provider>
   )
+}
+
+type ScreensProps = Props & {
+  /** ログイン中の担当者名とログアウトのボタン。上の行の右端に出す（tasks T059） */
+  staffArea: ReactNode
 }
 
 /**
  * 申込管理の画面（research.md R12・R16-4）。一覧 → 詳細、一覧 → 新規登録 → 登録の直後の画面 を useState で切り替える（ルーターは使わない）。
  * 一覧に戻るたびに一覧を作り直し、API から最新の状態を読む
  */
-function ApplicationScreens({ backToListSignal = 0 }: Props) {
+function ApplicationScreens({ backToListSignal = 0, staffArea }: ScreensProps) {
   const [view, setView] = useState<View>({ name: 'list' })
   // 一覧をタブで出し直すとき、一覧を表示中でも作り直して読み直すための数
   const [listKey, setListKey] = useState(0)
@@ -146,7 +153,24 @@ function ApplicationScreens({ backToListSignal = 0 }: Props) {
   }
 
   // 部品と部品の間のすき間は .stack で1か所で決める（index.css）。中の部品には上下の余白を付けない
-  return <div className="stack">{content()}</div>
+  // 上の行：左に「新規登録」（一覧のときだけ）、右端に担当者名とログアウト。狭いときは右のかたまりが次の行に回る（tasks T059、index.css の .toolbar）
+  return (
+    <div className="stack">
+      <div className="toolbar">
+        {view.name === 'list' && (
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={showRegister}
+          >
+            新規登録
+          </button>
+        )}
+        {staffArea}
+      </div>
+      {content()}
+    </div>
+  )
 
   function content() {
     if (view.name === 'register') {
@@ -178,23 +202,12 @@ function ApplicationScreens({ backToListSignal = 0 }: Props) {
       )
     }
     return (
-      <>
-        <div>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={showRegister}
-          >
-            新規登録
-          </button>
-        </div>
-        <ApplicationList
-          key={listKey}
-          onSelect={showDetail}
-          initialQuery={listQuery}
-          onQueryChange={setListQuery}
-        />
-      </>
+      <ApplicationList
+        key={listKey}
+        onSelect={showDetail}
+        initialQuery={listQuery}
+        onQueryChange={setListQuery}
+      />
     )
   }
 }
