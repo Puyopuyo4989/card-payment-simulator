@@ -65,6 +65,15 @@ describe('login（POST /api/auth/login。contracts/auth-api.md 1）', () => {
     })
   })
 
+  test('401 の本文に title がないときも、決まった文でログインできなかったことを返す', async () => {
+    stubFetch(Response.json({ status: 401 }, { status: 401 }))
+
+    expect(await login('test-staff-a', 'wrong')).toEqual({
+      kind: 'loginFailed',
+      title: 'ログインIDまたはパスワードが正しくありません',
+    })
+  })
+
   test.each([403, 500])('%i なら予期しないエラー', async (status) => {
     stubFetch(problem(status))
 

@@ -502,6 +502,67 @@ test('「ログアウト」を押すとログアウトし、getMe で新しい�
   expect(screen.queryByText(/ログイン中：/)).not.toBeInTheDocument()
 })
 
+// spec US3-6・FR-007：ログアウトに失敗したら、ログインしているかを確かめ直した結果に従う
+test('ログアウトに失敗し、確かめ直すとログインしたままなら、申込管理の画面と担当者名をそのまま出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  await vi.waitFor(() => expect(getMe).toHaveBeenCalledTimes(2))
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '新規登録' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+test('ログアウトに失敗し、確かめ直せなければ、確かめられなかったことを出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe)
+    .mockResolvedValueOnce({ kind: 'success', staff: loggedInStaff })
+    .mockResolvedValueOnce({ kind: 'unexpectedError' })
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  expect(
+    await screen.findByText(
+      'ログインの状態を確かめられませんでした。画面を開き直してください',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+test('状態の変更が 409 のあと、詳細の読み直しが unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail)
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...registered, status: 'UNDER_REVIEW', version: 1 },
+    })
+    .mockResolvedValueOnce({ kind: 'unauthorized' })
+  vi.mocked(changeStatus).mockResolvedValue({
+    kind: 'conflict',
+    title: 'ほかの担当者が先に状態を変えました',
+    detail: '最新の状態を確かめてから、もう一度操作してください',
+  })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '状態の変更' })
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  expect(screen.getByLabelText('ログインID')).toBeInTheDocument()
+  expect(getDetail).toHaveBeenCalledTimes(2)
+})
+
 test('一覧が unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
   vi.mocked(list).mockResolvedValue({ kind: 'unauthorized' })
   render(<ApplicationPage />)
