@@ -6,9 +6,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -26,6 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
 
+    private static final String LOGOUT_PATH = "/api/auth/logout";
+
     private static final String[] SIMULATIONS = {
         "/api/installment-simulations", "/api/revolving-simulations"
     };
@@ -42,7 +46,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth ->
                         auth.requestMatchers(HttpMethod.POST, SIMULATIONS)
                                 .permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/auth/logout")
+                                .requestMatchers(HttpMethod.POST, LOGOUT_PATH)
                                 .permitAll()
                                 .requestMatchers(HttpMethod.GET, STATIC_FILES)
                                 .permitAll()
@@ -60,6 +64,14 @@ public class SecurityConfig {
                                 .successHandler(login.success())
                                 .failureHandler(login.failure())
                                 .permitAll())
+                // ログアウト：セッションを消し、Cookie JSESSIONID を消して 204（contracts/auth-api.md 2、spec FR-007）。
+                // ログインしていなくても 204。CSRF のトークンは要る（POST だけを受ける）
+                .logout(logout ->
+                        logout.logoutUrl(LOGOUT_PATH)
+                                .logoutSuccessHandler(
+                                        new HttpStatusReturningLogoutSuccessHandler(
+                                                HttpStatus.NO_CONTENT))
+                                .deleteCookies("JSESSIONID"))
                 // 未入力（400）と長すぎるパスワード（401）は、照合の前に返す（data-model.md 4）
                 .addFilterBefore(login.inputCheck(), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex ->

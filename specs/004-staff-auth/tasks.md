@@ -325,13 +325,23 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### Tests for User Story 3（先に書き、red を確かめる）
 
-- [ ] T042 [P] [US3] `{test}/{staff}/web/LogoutApiTest.java` を書く（contracts/auth-api.md 2）：(1) ログインしたセッションで、CSRF のトークン付きの `POST /api/auth/logout` → 204、そのあと同じセッションで `GET /api/auth/me`・`GET /api/card-applications` → 401（spec US3-1・2）、
+- [X] T042 [P] [US3] `{test}/{staff}/web/LogoutApiTest.java` を書く（contracts/auth-api.md 2）：(1) ログインしたセッションで、CSRF のトークン付きの `POST /api/auth/logout` → 204、そのあと同じセッションで `GET /api/auth/me`・`GET /api/card-applications` → 401（spec US3-1・2）、
   (2) 応答で Cookie `JSESSIONID` が消される（`Max-Age=0`）、(3) ログインせずに → 204、(4) CSRF のトークンなし → 403、ログインしたまま。
   **完了の条件**：テストがあり、ログアウトの設定がない状態で red を確かめた（Spring Security の既定のログアウトは `/logout` で、`/api/auth/logout` ではないため）。
-- [ ] T043 [P] [US3] `{test}/common/config/SessionSettingsTest.java` を書く：(1) `server.servlet.session.timeout` が 30 分（`ServerProperties` から読む。spec FR-008）、
+  - 2026-12-04：(1)(3) は 404、(2) は Cookie がないことで落ちた。(4) は実装の前から 403 で通った（CSRF の確かめはログアウトの設定の前からある）ので、T046a (1) で確かめる
+- [X] T042a [P] [US3] `{test}/{staff}/web/LogoutSessionTest.java` を書く（`webEnvironment = RANDOM_PORT`。本物のサーバーで Cookie を手で持つ。2026-12-04 にユーザーが指示）：
+  ログインする → ログアウトする → (1) ログアウトのあと、画面が使える新しい `XSRF-TOKEN` が届く（ログアウトの応答、または次の `GET /api/auth/me` の応答で。ログインのときの値と違う）、
+  (2) ログアウトの前の `JSESSIONID` で `GET /api/auth/me` → 401、(3) 届いた新しいトークンで、続けてログインすると 200（403 にならない）。
+  **完了の条件**：テストがあり、ログアウトの設定がない状態で red を確かめた。実装の前に1件ずつ落ちることを確かめられないものは、T046a でミューテーションで確かめる。
+  - 2026-12-04：(1)(2) は、ログアウトしてもログインしたままなので 401 にならず（200）落ちた。(3) は実装の前から通った（ログアウトしないので、前のトークンのままログインできる）ので、T046a (2) で確かめる
+- [X] T043 [P] [US3] `{test}/common/config/SessionSettingsTest.java` を書く：(1) `server.servlet.session.timeout` が 30 分（`ServerProperties` から読む。spec FR-008）、
   (2) Cookie `JSESSIONID` に `HttpOnly` と `SameSite=Lax` が付き、`Secure` が付かない（`RANDOM_PORT` でログインして `Set-Cookie` を読む。research.md R7、ADR 0015）、
   (3) 無効にしたセッション（`MockHttpSession#invalidate` のあとのセッション ID）で `POST …/status-changes` → 401、状態は変わらない（spec US3-4。30分を待つ代わり。research.md R12）。
   **完了の条件**：テストがあり、設定がない状態で red を確かめた。
+  - 2026-12-04：(3) は `MockHttpSession#invalidate` ではなく、本物のサーバー（`RANDOM_PORT`）でログインし、Tomcat の `Manager` でそのセッションを `expire()` する形にした。
+    同じコンテキストで MockMvc の `csrf()` を使うと、本物のサーバーの CSRF のトークンの保存先が差し替わり、あとに流れるクラス（`LogoutSessionTest`）の本物の HTTP のログインが 403 になったため。
+    30分が過ぎてサーバーがセッションを消すことにも、こちらが近い
+  - red になったのは (2) の `SameSite=Lax` だけ。(1) の30分（Spring Boot の既定）、(2) の `HttpOnly`（Tomcat の既定）と `Secure` なし、(3) の 401 は実装の前から通ったので、T046a (3)〜(6) で確かめる
 - [ ] T044 [P] [US3] `{auth}/api.test.ts` に `logout()`（`POST /api/auth/logout`、`X-XSRF-TOKEN` 付き、204 → `success`）を足す。`{fe}/api.test.ts` に、申込管理の API が 401 を返したら `{ kind: 'unauthorized' }` を返すことを足す
   （一覧・詳細・登録・状態の変更・差し戻しのそれぞれ）。**完了の条件**：足したテストが red になることを確かめた。
 - [ ] T045 [US3] `{fe}/ApplicationPage.test.tsx` に足す：(1) 「ログアウト」を押すと `logout` を呼び、ログインの画面が出る。期限切れのメッセージは出ない（spec US3-1）、
@@ -341,9 +351,18 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ### Implementation for User Story 3
 
-- [ ] T046 [US3] `SecurityConfig` に、ログアウト（`logoutUrl("/api/auth/logout")`、成功で 204、セッションを消し Cookie `JSESSIONID` を消す）を足す。`src/main/resources/application.properties` に、
+- [X] T046 [US3] `SecurityConfig` に、ログアウト（`logoutUrl("/api/auth/logout")`、成功で 204、セッションを消し Cookie `JSESSIONID` を消す）を足す。`src/main/resources/application.properties` に、
   `server.servlet.session.timeout=30m`、`server.servlet.session.cookie.http-only=true`、`server.servlet.session.cookie.same-site=lax` を、根拠（spec FR-008、research.md R7、ADR 0015 で `Secure` を付けない）のコメント付きで足す。
   **完了の条件**：T042・T043 のテストがすべて通る。
+- [ ] T046a [US3] 実装の前から通っていたテスト（1件ずつ red を確かめられなかったもの）が、誤りを見つけられるかを、ミューテーションで確かめる（2026-12-04 に足した。T041a と同じ進め方）。
+  一時的に本番のコード・設定を次のように変え、そのテストが落ちることを確かめたら、`git restore` でファイルを指定して戻す（T046 をコミットしたあとに行う）：
+  (1) `LogoutApiTest`「CSRFのトークンがなければ403で…」：CSRF の対象から `/api/auth/logout` を外す（`ignoringRequestMatchers` に足す）、
+  (2) `LogoutSessionTest`「…続けてログインすると200になり403にならない」：`csrf.spa()` をやめ、`CookieCsrfTokenRepository.withHttpOnlyFalse()` だけにする（ログアウトのあと、トークンが届かなくなる）、
+  (3) `SessionSettingsTest`「…期限は30分」：`server.servlet.session.timeout=31m`、
+  (4) 同「…HttpOnlyが付く」：`server.servlet.session.cookie.http-only=false`、
+  (5) 同「…Secureが付かない」：`server.servlet.session.cookie.secure=true`、
+  (6) 同「期限が切れたセッションで…401…」：`/api/card-applications/**` を `permitAll()` にする。
+  **完了の条件**：(1)〜(6) のそれぞれで、ねらったテストが落ちることを確かめて戻し、`git diff` で本番コードに差分がない。結果をこのタスクの下に記録した。
 - [ ] T047 [US3] `{auth}/api.ts` に `logout()` を足し、`{fe}/api.ts` の `call` で 401 を `unauthorized` にする（`types.ts` の `ApiOutcome` に足す）。**完了の条件**：T044 のテストがすべて通る。
 - [ ] T048 [US3] `{fe}/ApplicationPage.tsx` とその子（一覧・詳細・登録・状態の変更・差し戻し）で、`unauthorized` を受けたら `ApplicationPage` に知らせ、`LoginForm` を `expired` で出す。ログアウトのボタンを足す。
   **完了の条件**：T045 のテストがすべて通る。`npm test` が通り、フロントの行・分岐カバレッジが90%以上。
