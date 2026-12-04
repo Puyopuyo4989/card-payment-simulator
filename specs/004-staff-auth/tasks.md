@@ -446,7 +446,7 @@ description: "申込管理の担当者のログインのタスク一覧"
     変えた箇所には、ほかの Updated と同じく「（2026-12-04 の 004 で変更。もとは…）」を残した。
     `grep -n "自己申告"` の5行は、どれも「もとは…」の説明か、004 の前の行（FR-018・Key Entities）についての説明。
     contracts：冒頭（ログインが要る・401・CSRF の 403）、4 のリクエスト・確かめる順番・`errors[].field` の順・メッセージの一覧、7 のリクエスト・確かめる順番・`errors[].field` の順・メッセージの一覧を直した。
-    **直していないもの**：spec の最後の Assumptions「状態の変更のフォーム（担当者名・否決の理由）には * を付けない」の「担当者名」は表にないため、そのまま（人の判断待ち）。
+    spec の最後の Assumptions「状態の変更のフォーム（担当者名・否決の理由）には * を付けない」の「担当者名」は表にないが、2026-12-04 にユーザーの判断で消した。
 - [X] T051 [P] パスワード・ログインIDを出さない決まりを確かめる（research.md R13）：(1) `grep -rnE '\blog(ger)?\.|System\.(out|err)|printStackTrace' {main}/{staff} {main}/common/config` で出た行を全部読み、
   ログインID・担当者名・パスワード・ハッシュを出していない、(2) `grep -rn 'new [A-Za-z]*Exception(' {main}/{staff} {main}/common/config` で出た行の引数に、入力の値がない、
   (3) `application.properties` に `logging.level.org.springframework.security` がない、(4) `PersonalDataToStringTest` に `Staff`・`LoggedInStaff`・`InitialStaffSettings` がある、
@@ -457,7 +457,8 @@ description: "申込管理の担当者のログインのタスク一覧"
     （`errors` は固定の文だけ。例外は `String.join("\n", errors)`）。どちらも入力の値を含まない。
     (3) `application*.properties` に `logging.level.org.springframework.security` はない。(4) `PersonalDataToStringTest` に `InitialStaffSettings`・`Staff`・`LoggedInStaff` がある。
     (5) 何も出ない。
-- [X] T052 [P] 秘密の値が入っていないことを確かめる（原則VII）：`git diff main --stat` の全ファイルで、パスワードが `TestStaff` の `test-password-0001`（と、Phase 1 で使わなかったことを確かめる `spike-password-0001` がないこと）だけであること、
+- [X] T052 [P] 秘密の値が入っていないことを確かめる（原則VII）：`git diff main --stat` の全ファイルで、テストのパスワードは、テストの中だけの架空の値（一覧は tasks.md）であること（と、Phase 1 で使わなかったことを確かめる `spike-password-0001` がないこと）、
+  （2026-12-04 にユーザーの判断で変更。もとは「パスワードが `TestStaff` の `test-password-0001` だけであること」）
   本番のログインID・パスワードがないことを読んで確かめる。gitleaks で `git diff main` の範囲を確かめる。
   **完了の条件**：結果を、このタスクの下に記録した。
   - **結果（2026-12-04）**：`git diff main` は 95 ファイル（このコミットの前）。追加した行の、パスワードらしい文字列を抜き出して読んだ。
