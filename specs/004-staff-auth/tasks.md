@@ -431,23 +431,48 @@ description: "申込管理の担当者のログインのタスク一覧"
 
 ## Phase 6: 仕上げ（設定ファイル・003 の文書・確認・PR）
 
-- [ ] T049 [P] `.env.example` に `APP_INITIAL_STAFF_LOGIN_ID=`・`APP_INITIAL_STAFF_NAME=`・`APP_INITIAL_STAFF_PASSWORD=` を、値なしで足す。コメントに「担当者が1人もいないときだけ使う。12〜64文字、半角の英数字と記号だけ。
+- [X] T049 [P] `.env.example` に `APP_INITIAL_STAFF_LOGIN_ID=`・`APP_INITIAL_STAFF_NAME=`・`APP_INITIAL_STAFF_PASSWORD=` を、値なしで足す。コメントに「担当者が1人もいないときだけ使う。12〜64文字、半角の英数字と記号だけ。
   担当者を作ったら APP_INITIAL_STAFF_PASSWORD は消してよい（quickstart.md 7）」を書く。`compose.prod.yaml` の `app` に、3つを `${APP_INITIAL_STAFF_LOGIN_ID:-}` の形（なくてもよい）で渡す。
   **完了の条件**：`docker compose -f compose.prod.yaml config` が、3つの値がない `.env` でもエラーにならない（`IMAGE_TAG` などは仮の値を渡す）。`.env.example` に値が書かれていない。
-- [ ] T050 [P] 003 の文書を、004 spec の「003 の要件の変更」の表のとおりに直す（spec の Q3: A）：`specs/003-card-application/spec.md`（FR-016・FR-018・FR-027・FR-030、US3-1・2・3・5・9・10・12・13、エッジケース、SC-004、Key Entities、Assumptions。
+  - **結果（2026-12-04）**：`DB_*` だけの env ファイル（scratchpad）と `IMAGE_TAG=dummy` で `docker compose --env-file … -f compose.prod.yaml config` が終了コード 0。
+    `app` の environment に `APP_INITIAL_STAFF_*` の3つが `""` で入った。`.env.example` の3行は `=` のあとが空。
+- [X] T050 [P] 003 の文書を、004 spec の「003 の要件の変更」の表のとおりに直す（spec の Q3: A）：`specs/003-card-application/spec.md`（FR-016・FR-018・FR-027・FR-030、US3-1・2・3・5・9・10・12・13、エッジケース、SC-004、Key Entities、Assumptions。
   冒頭に「**Updated**: <このタスクを行った日>（004 のログインで、担当者名を自動の記録に変えた。ブランチ `feature/staff-auth`、ADR 0014）」を足す）と、
   `specs/003-card-application/contracts/card-application-api.md`（冒頭の「認証はない」、4・7 のリクエストの `staffName`、メッセージの一覧。004 の contracts/card-application-api-changes.md のとおり）。
   **完了の条件**：表の各行が 003 の文書に反映されていることを、表の行ごとに確かめた。`grep -n "自己申告" specs/003-card-application/spec.md` で出る行が、この機能の前の行についての説明だけ。
-- [ ] T051 [P] パスワード・ログインIDを出さない決まりを確かめる（research.md R13）：(1) `grep -rnE '\blog(ger)?\.|System\.(out|err)|printStackTrace' {main}/{staff} {main}/common/config` で出た行を全部読み、
+  - **結果（2026-12-04）**：Updated は 2026-12-04。表の行ごと：FR-016 ✓、FR-027 ✓、FR-018 ✓、FR-030 ✓、US3-1・2・3・9・10・13 ✓（16 の「担当者名と」も外した）、
+    US3-5・12 ✓（ログインしていないときは行わない、に置き換え）、エッジケース ✓（担当者名を外し、「別の人が入力」の行はなくなったと書いた）、SC-004 ✓、Key Entities ✓、
+    Assumptions ✓（範囲外から認証を外し、差し戻し・担当者名の2項目を置き換え）。US3 の本文と Independent Test も合わせて直した。
+    変えた箇所には、ほかの Updated と同じく「（2026-12-04 の 004 で変更。もとは…）」を残した。
+    `grep -n "自己申告"` の5行は、どれも「もとは…」の説明か、004 の前の行（FR-018・Key Entities）についての説明。
+    contracts：冒頭（ログインが要る・401・CSRF の 403）、4 のリクエスト・確かめる順番・`errors[].field` の順・メッセージの一覧、7 のリクエスト・確かめる順番・`errors[].field` の順・メッセージの一覧を直した。
+    **直していないもの**：spec の最後の Assumptions「状態の変更のフォーム（担当者名・否決の理由）には * を付けない」の「担当者名」は表にないため、そのまま（人の判断待ち）。
+- [X] T051 [P] パスワード・ログインIDを出さない決まりを確かめる（research.md R13）：(1) `grep -rnE '\blog(ger)?\.|System\.(out|err)|printStackTrace' {main}/{staff} {main}/common/config` で出た行を全部読み、
   ログインID・担当者名・パスワード・ハッシュを出していない、(2) `grep -rn 'new [A-Za-z]*Exception(' {main}/{staff} {main}/common/config` で出た行の引数に、入力の値がない、
   (3) `application.properties` に `logging.level.org.springframework.security` がない、(4) `PersonalDataToStringTest` に `Staff`・`LoggedInStaff`・`InitialStaffSettings` がある、
   (5) `grep -rnE 'console\.' frontend/src --include='*.ts' --include='*.tsx' | grep -v '\.test\.'` が何も出さない。
   **完了の条件**：(1)〜(5) の結果を、このタスクの下に記録した。
-- [ ] T052 [P] 秘密の値が入っていないことを確かめる（原則VII）：`git diff main --stat` の全ファイルで、パスワードが `TestStaff` の `test-password-0001`（と、Phase 1 で使わなかったことを確かめる `spike-password-0001` がないこと）だけであること、
+  - **結果（2026-12-04）**：(1) 1行だけ：`InitialStaffCreator.java:54` の `log.info("最初の担当者を作りました")`。値を含まない。
+    (2) 2行：`StaffDetailsService.java:29` `new UsernameNotFoundException("担当者が見つかりません")`、`InitialStaffSettings.java:58` `new InitialStaffSettingsException(errors)`
+    （`errors` は固定の文だけ。例外は `String.join("\n", errors)`）。どちらも入力の値を含まない。
+    (3) `application*.properties` に `logging.level.org.springframework.security` はない。(4) `PersonalDataToStringTest` に `InitialStaffSettings`・`Staff`・`LoggedInStaff` がある。
+    (5) 何も出ない。
+- [X] T052 [P] 秘密の値が入っていないことを確かめる（原則VII）：`git diff main --stat` の全ファイルで、パスワードが `TestStaff` の `test-password-0001`（と、Phase 1 で使わなかったことを確かめる `spike-password-0001` がないこと）だけであること、
   本番のログインID・パスワードがないことを読んで確かめる。gitleaks で `git diff main` の範囲を確かめる。
   **完了の条件**：結果を、このタスクの下に記録した。
-- [ ] T053 起動しているアプリを止めてから、`./mvnw verify` を流す。**完了の条件**：全テストが通り、行・分岐カバレッジがバックエンド・フロントエンドとも90%以上。件数とカバレッジを、このタスクの下に記録した。
+  - **結果（2026-12-04）**：`git diff main` は 95 ファイル（このコミットの前）。追加した行の、パスワードらしい文字列を抜き出して読んだ。
+    `spike-password-0001` は tasks.md の説明の2行（T003・T052 の文）だけで、コードと research.md にはない。`$2y$`・`$2a$` のハッシュの値はない。
+    本番のログインID・パスワードはない。
+    **`test-password-0001` のほかにも、テストの中だけの架空のパスワードがある**（どれも本物ではない）：
+    `InitialStaffCreatorTest` の `test-password-0003`、誤りのパスワード `wrong-password-01`・`wrong-password-02`、入力の確かめの `test password 01`・`secret pass`・`short pass`・`test pass&=1`・`p`。
+    `LoginHandlers.PASSWORD = "password"` は項目の名前（パラメーター名）で、値ではない。
+    gitleaks 8.30.1：`gitleaks git --log-opts="main..HEAD"` は 22 コミットで no leaks。まだコミットしていない3ファイル（003 の文書・`.env.example`・`compose.prod.yaml`）も `gitleaks dir` で no leaks。
+    （作業フォルダ全体を `gitleaks dir .` で見ると、git の管理外の `target/surefire-reports/TEST-…spike.SpikeServerTest.xml`（Phase 1 の spike の実行結果の残り）で5件出る。コミットの対象ではない）
+- [X] T053 起動しているアプリを止めてから、`./mvnw verify` を流す。**完了の条件**：全テストが通り、行・分岐カバレッジがバックエンド・フロントエンドとも90%以上。件数とカバレッジを、このタスクの下に記録した。
   テスト用の JVM が途中で止まったときは、`clean` の前に CLAUDE.md の手順で証拠を残し、人に報告した。
+  - **結果（2026-12-04、T049〜T052 の変更を入れた状態）**：起動しているアプリなし（`pgrep` で確かめた）。BUILD SUCCESS（約3分50秒）。JVM は止まらなかった。
+    バックエンド：1171 件、失敗・エラー・スキップ 0。JaCoCo（`target/site/jacoco/jacoco.csv` を集計）行 99.76%・分岐 99.60%。
+    フロントエンド：31 ファイル・389 件が通った。v8 の Statements 100%（474/474）・Branches 99.62%（268/269）・Lines 100%（465/465）。
 - [ ] T054 [quickstart.md](quickstart.md) の 2〜6 を、手元で上から順に行う（4 の画面の #1〜#10 は人が確かめる）。**完了の条件**：各項目の結果（期待どおりか、違ったら何が）を、このタスクの下に記録した。
   6（パスワードを変える手順）で、新しいパスワードでログインでき、古いパスワードでログインできなかった。
   4 の #4 で、ログインの画面を開いてから一覧が出るまでの時間を測り、30秒以内であること（spec SC-007）を記録した。
