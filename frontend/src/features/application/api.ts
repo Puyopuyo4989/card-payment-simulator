@@ -110,6 +110,9 @@ async function call<R, F extends string>(
       const result: R = await response.json()
       return { kind: 'success', result }
     }
+    if (response.status === 401) {
+      return { kind: 'unauthorized' }
+    }
     if (response.status === 404) {
       return { kind: 'notFound' }
     }

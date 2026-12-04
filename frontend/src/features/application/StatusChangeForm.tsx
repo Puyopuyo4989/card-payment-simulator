@@ -3,6 +3,7 @@ import { fieldErrors } from '../../shared/fieldErrors'
 import { useReturnFocus } from '../../shared/useReturnFocus'
 import { changeStatus } from './api'
 import CorrectionForm from './CorrectionForm'
+import { useSessionExpired } from './sessionExpired'
 import { nextActions, STATUS_LABELS } from './statusLabels'
 import type {
   ApiOutcome,
@@ -37,6 +38,7 @@ export default function StatusChangeForm({
   const [rejectionReason, setRejectionReason] = useState('')
   const [decision, setDecision] = useState<ApplicationStatus | null>(null)
   const [changedTo, setChangedTo] = useState<ApplicationStatus | null>(null)
+  const onSessionExpired = useSessionExpired()
   const [outcome, setOutcome] = useState<ApiOutcome<
     ApplicationDetail,
     StatusChangeField
@@ -106,6 +108,10 @@ export default function StatusChangeForm({
       setDecision(null)
       setChangedTo(result.result.status)
       onChanged(result.result)
+      return
+    }
+    if (result.kind === 'unauthorized') {
+      onSessionExpired()
       return
     }
     setOutcome(result)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { getMe, login } from './api'
+import { getMe, login, logout } from './api'
 
 // 値はすべてテストの中だけで使う架空のもの
 const staff = { loginId: 'test-staff-a', staffName: 'テスト 担当A' }
@@ -114,5 +114,31 @@ describe('getMe（GET /api/auth/me。contracts/auth-api.md 3）', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
 
     expect(await getMe()).toEqual({ kind: 'unexpectedError' })
+  })
+})
+
+describe('logout（POST /api/auth/logout。contracts/auth-api.md 2）', () => {
+  test('X-XSRF-TOKEN を付けて POST し、204 なら success を返す', async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }))
+
+    const outcome = await logout()
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/auth/logout')
+    expect(init.method).toBe('POST')
+    expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
+    expect(outcome).toEqual({ kind: 'success' })
+  })
+
+  test.each([403, 500])('%i なら予期しないエラー', async (status) => {
+    stubFetch(problem(status))
+
+    expect(await logout()).toEqual({ kind: 'unexpectedError' })
+  })
+
+  test('ネットワークの誤りなら予期しないエラー', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
+
+    expect(await logout()).toEqual({ kind: 'unexpectedError' })
   })
 })

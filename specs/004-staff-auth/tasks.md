@@ -346,12 +346,17 @@ description: "申込管理の担当者のログインのタスク一覧"
     同じコンテキストで MockMvc の `csrf()` を使うと、本物のサーバーの CSRF のトークンの保存先が差し替わり、あとに流れるクラス（`LogoutSessionTest`）の本物の HTTP のログインが 403 になったため。
     30分が過ぎてサーバーがセッションを消すことにも、こちらが近い
   - red になったのは (2) の `SameSite=Lax` だけ。(1) の30分（Spring Boot の既定）、(2) の `HttpOnly`（Tomcat の既定）と `Secure` なし、(3) の 401 は実装の前から通ったので、T046a (3)〜(6) で確かめる
-- [ ] T044 [P] [US3] `{auth}/api.test.ts` に `logout()`（`POST /api/auth/logout`、`X-XSRF-TOKEN` 付き、204 → `success`）を足す。`{fe}/api.test.ts` に、申込管理の API が 401 を返したら `{ kind: 'unauthorized' }` を返すことを足す
+- [X] T044 [P] [US3] `{auth}/api.test.ts` に `logout()`（`POST /api/auth/logout`、`X-XSRF-TOKEN` 付き、204 → `success`）を足す。`{fe}/api.test.ts` に、申込管理の API が 401 を返したら `{ kind: 'unauthorized' }` を返すことを足す
   （一覧・詳細・登録・状態の変更・差し戻しのそれぞれ）。**完了の条件**：足したテストが red になることを確かめた。
-- [ ] T045 [US3] `{fe}/ApplicationPage.test.tsx` に足す：(1) 「ログアウト」を押すと `logout` を呼び、そのあと `getMe` をもう一度呼んでから（T048 の注記）、ログインの画面が出る。期限切れのメッセージは出ない（spec US3-1）、
+  - 2026-12-04：`{fe}/api.test.ts` の5件は、`expected { kind: 'unexpectedError' } to deeply equal { kind: 'unauthorized' }` で落ちた。
+    `{auth}/api.test.ts` の `logout` の4件は `logout is not a function` で落ちただけ（コンパイルの失敗と同じ）なので、T048a (1) で確かめる
+- [X] T045 [US3] `{fe}/ApplicationPage.test.tsx` に足す：(1) 「ログアウト」を押すと `logout` を呼び、そのあと `getMe` をもう一度呼んでから（T048 の注記）、ログインの画面が出る。期限切れのメッセージは出ない（spec US3-1）、
   (2) ログインしたあと、一覧・詳細・登録・状態の変更・差し戻しのどれかが `unauthorized` を返すと、入力の途中の内容は残らず、ログインの画面に「ログインの期限が切れました。もう一度ログインしてください」が出る（spec US3-4・FR-009、エッジケース）、
   (3) (2) のあとログインし直すと、一覧が出る（期限切れの前の画面には戻らない。spec US3-5、Assumptions）。
   **完了の条件**：足したテストが red になることを確かめた。
+  - 2026-12-04：6件とも、ねらった理由で落ちた（ログアウトは「ログアウト」のボタンがない、ほかの5件は期限切れの文が出ない）。
+    はじめ、状態の変更のテストが「決定する」のボタンを見つけられずに落ちた（申込中の申込で、結果を選ばずに押そうとしたテストの誤り）。既存のテストと同じく、審査中の申込で「承認」を選んでから押す形に直して、ねらった理由で落ちることを確かめた。
+    ログアウトの後半（`getMe` を呼ぶ）と、登録・差し戻しの後半（ログインし直すと一覧）は、前半で先に落ちるので、T048a (2)(3) で確かめる
 
 ### Implementation for User Story 3
 
@@ -377,14 +382,27 @@ description: "申込管理の担当者のログインのタスク一覧"
     - (4) `http-only=false` →「…HttpOnlyが付く」が、属性に `httponly` がなくて落ちた
     - (5) `secure=true` →「…Secureが付かない」が、属性に `secure` があって落ちた
     - (6) `/api/card-applications/**` を `permitAll()` →「期限が切れたセッションで…401…」が `expected: 401 but was: 500`（ログイン中の担当者がいないため、コントローラーで失敗した）
-- [ ] T047 [US3] `{auth}/api.ts` に `logout()` を足し、`{fe}/api.ts` の `call` で 401 を `unauthorized` にする（`types.ts` の `ApiOutcome` に足す）。**完了の条件**：T044 のテストがすべて通る。
-- [ ] T048 [US3] `{fe}/ApplicationPage.tsx` とその子（一覧・詳細・登録・状態の変更・差し戻し）で、`unauthorized` を受けたら `ApplicationPage` に知らせ、`LoginForm` を `expired` で出す。ログアウトのボタンを足す。
+- [X] T047 [US3] `{auth}/api.ts` に `logout()` を足し、`{fe}/api.ts` の `call` で 401 を `unauthorized` にする（`types.ts` の `ApiOutcome` に足す）。**完了の条件**：T044 のテストがすべて通る。
+- [X] T048 [US3] `{fe}/ApplicationPage.tsx` とその子（一覧・詳細・登録・状態の変更・差し戻し）で、`unauthorized` を受けたら `ApplicationPage` に知らせ、`LoginForm` を `expired` で出す。ログアウトのボタンを足す。
   **完了の条件**：T045 のテストがすべて通る。`npm test` が通り、フロントの行・分岐カバレッジが90%以上。
   - 2026-12-04：**ログアウトのあとは、そのままログインの画面を出さず、先に `getMe`（`GET /api/auth/me`）を呼んで、その応答で新しい `XSRF-TOKEN` を受け取ってから `LoginForm` を出す。**
     ログアウトの応答（204）は `XSRF-TOKEN` を消すだけで、新しい値を入れないため（T042a の注記）。`getMe` を呼ばずにログインすると、ヘッダー `X-XSRF-TOKEN` を付けられず 403 になる。
     バックエンドの同じ流れ（ログアウト → `GET /api/auth/me` → ログイン）は、T042a (3) で 200 になることを確かめている。
     期限切れ（申込管理の API の 401）のときは、`XSRF-TOKEN` は消えていない（Cookie に持つトークンで、セッションとは別）ので、そのまま `LoginForm` を出してよい
     （T043 (3) で、期限切れのあとも同じトークンで送った `POST` が 403 でなく 401 になることを確かめている）
+  - 2026-12-04：子への知らせは、props を5つの部品に通す代わりに、React の context（`{fe}/sessionExpired.ts`）にした。
+    `ApplicationPage` が値を渡し、一覧・詳細（読み直しも）・登録・状態の変更・差し戻しは `unauthorized` を受けたら呼ぶだけ。context の外（各部品の単体のテスト）では何もしない。
+    ログアウトに失敗したときも `getMe` を呼び、その結果（ログインしたまま、など）に従う。ログアウトのボタンは、CSS に新しいクラスを足さず、「新規登録」と同じ形にした
+- [ ] T048a [US3] T044・T045 のうち、実装の前に、ねらったアサーションで1件ずつ落ちることを確かめられなかったものを、ミューテーションで確かめる（2026-12-04 に足した。T041a と同じ進め方。T048 をコミットしたあとに行う）。
+  一時的に本番のコードを次のように変え、そのテストが落ちることを確かめたら、`git restore` でファイルを指定して戻す：
+  (1) `{auth}/api.test.ts` の `logout` の4件（実装の前は `logout is not a function` で落ちただけで、コンパイルの失敗と同じ）：
+  (1a) `X-XSRF-TOKEN` を付けない →「X-XSRF-TOKEN を付けて POST し…」、(1b) どの応答でも `success` を返す →「403・500 なら予期しないエラー」、
+  (1c) `try`/`catch` を外す →「ネットワークの誤りなら予期しないエラー」、
+  (2) `ApplicationPage.test.tsx`「「ログアウト」を押すと…getMe で新しいトークンを受け取ってから…」の後半（実装の前は「ログアウト」のボタンがないことで落ちた）：
+  ログアウトのあと `getMe` を呼ばずにログインの画面を出す、
+  (3) 同「登録が unauthorized を返すと…ログインし直すと入力を残さずに一覧を出す」と「差し戻しが unauthorized を返すと…ログインし直すと詳細ではなく一覧を出す」の後半（実装の前は期限切れの文が出ないことで落ちた）：
+  期限切れのあとも、申込管理の画面（`ApplicationScreens`）を作り直さずに、前の画面を残す。
+  **完了の条件**：(1a)〜(3) のそれぞれで、ねらったテストが落ちることを確かめて戻し、`git diff` で本番コードに差分がない。結果をこのタスクの下に記録した。
 
 **Checkpoint**: 3つのユーザーストーリーがすべて動く。
 

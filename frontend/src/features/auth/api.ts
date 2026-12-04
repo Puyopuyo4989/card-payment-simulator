@@ -1,6 +1,12 @@
 import type { FieldError } from '../../shared/types'
 import { csrfHeaders } from './csrf'
-import type { LoginField, LoginOutcome, MeOutcome, Staff } from './types'
+import type {
+  LoginField,
+  LoginOutcome,
+  LogoutOutcome,
+  MeOutcome,
+  Staff,
+} from './types'
 
 // 401 の本文に title がないときに出す文（contracts/auth-api.md 1 と同じ）
 const LOGIN_FAILED_TITLE = 'ログインIDまたはパスワードが正しくありません'
@@ -38,6 +44,22 @@ export async function login(
       }
     }
     return { kind: 'unexpectedError' }
+  } catch {
+    return { kind: 'unexpectedError' }
+  }
+}
+
+/**
+ * POST /api/auth/logout（contracts/auth-api.md 2）。成功は 204。
+ * 応答は Cookie XSRF-TOKEN を消すだけで新しい値を入れないので、続けてログインする前に getMe を呼ぶ（004 tasks T048）
+ */
+export async function logout(): Promise<LogoutOutcome> {
+  try {
+    const response = await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { ...csrfHeaders() },
+    })
+    return response.ok ? { kind: 'success' } : { kind: 'unexpectedError' }
   } catch {
     return { kind: 'unexpectedError' }
   }

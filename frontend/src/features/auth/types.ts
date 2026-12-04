@@ -16,6 +16,9 @@ export type LoginOutcome =
   | { kind: 'loginFailed'; title: string }
   | { kind: 'unexpectedError' }
 
+/** ログアウトの結果 */
+export type LogoutOutcome = { kind: 'success' } | { kind: 'unexpectedError' }
+
 /** ログイン中の担当者を確かめた結果 */
 export type MeOutcome =
   | { kind: 'success'; staff: Staff }

@@ -104,4 +104,6 @@ export type ApiOutcome<R, F extends string> =
   | { kind: 'inputError'; errors: FieldError<F>[] }
   | { kind: 'notFound' }
   | { kind: 'conflict'; title: string; detail: string }
+  // ログインしていない（ログアウト・期限切れ。004 contracts/auth-api.md「共通」の 401）
+  | { kind: 'unauthorized' }
   | { kind: 'unexpectedError' }

@@ -318,3 +318,29 @@ describe('結果の種類', () => {
     })
   })
 })
+
+// 004 US3：ログインしていない（ログアウト・期限切れ）ときの 401（contracts/auth-api.md「共通」）
+describe('401 は unauthorized', () => {
+  const calls = {
+    一覧: () => list(),
+    詳細: () => getDetail('A00000001'),
+    登録: () => register(registration),
+    状態の変更: () => changeStatus('A00000001', statusChange),
+    差し戻し: () =>
+      correct('A00000001', {
+        correctionReason: 'テスト用の差し戻し理由',
+        version: '2',
+      }),
+  }
+
+  test.each(Object.entries(calls))('%s', async (_name, call) => {
+    stubFetch(
+      problem(401, {
+        title: 'ログインが必要です',
+        detail: 'ログインしてから、もう一度操作してください',
+      }),
+    )
+
+    await expect(call()).resolves.toEqual({ kind: 'unauthorized' })
+  })
+})

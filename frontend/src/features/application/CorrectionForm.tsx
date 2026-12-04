@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { correct } from './api'
+import { useSessionExpired } from './sessionExpired'
 import { STATUS_LABELS } from './statusLabels'
 import type { ApiOutcome, ApplicationDetail, CorrectionField } from './types'
 
@@ -33,6 +34,7 @@ export default function CorrectionForm({
   const [correctionReason, setCorrectionReason] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const onSessionExpired = useSessionExpired()
   const [outcome, setOutcome] = useState<ApiOutcome<
     ApplicationDetail,
     CorrectionField
@@ -82,6 +84,10 @@ export default function CorrectionForm({
     })
     setSubmitting(false)
     setConfirming(false)
+    if (result.kind === 'unauthorized') {
+      onSessionExpired()
+      return
+    }
     if (result.kind === 'success') {
       // 成功すると詳細が審査中になり、この欄は外れる。知らせは外側の状態の変更のフォームが出す（2026-12-02 の PR 前の確認での指摘1）
       setCorrectionReason('')

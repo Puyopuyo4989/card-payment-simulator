@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import LoginForm from '../auth/LoginForm'
-import { getMe } from '../auth/api'
-import type { Staff } from '../auth/types'
+import { getMe, logout } from '../auth/api'
+import type { MeOutcome, Staff } from '../auth/types'
 import ApplicationDetail from './ApplicationDetail'
 import ApplicationForm from './ApplicationForm'
 import ApplicationList from './ApplicationList'
 import RegistrationComplete from './RegistrationComplete'
+import { SessionExpiredContext } from './sessionExpired'
 import type { ListQuery } from './types'
 
 type View =
@@ -24,35 +25,54 @@ type Props = {
 
 type Auth =
   | { kind: 'checking' }
-  | { kind: 'loggedOut' }
+  // expired：申込管理の API が 401 を返した（期限切れ）。ログインの画面に期限切れを知らせる（004 spec FR-009）
+  | { kind: 'loggedOut'; expired: boolean }
   | { kind: 'loggedIn'; staff: Staff }
   | { kind: 'error' }
 
+/** ログイン中の担当者を確かめた結果を、画面の状態にする */
+function toAuth(outcome: MeOutcome): Auth {
+  if (outcome.kind === 'success') {
+    return { kind: 'loggedIn', staff: outcome.staff }
+  }
+  if (outcome.kind === 'unauthorized') {
+    return { kind: 'loggedOut', expired: false }
+  }
+  return { kind: 'error' }
+}
+
 /**
- * 申込管理のタブ（004 spec US1・FR-001・FR-006、research.md R11）。開いたときにログインしているかを確かめ、
- * 確かめているあいだは何も出さない。ログインしていなければログインの画面を、していれば申込管理の画面と担当者名を出す
+ * 申込管理のタブ（004 spec US1・US3・FR-001・FR-006〜FR-009、research.md R11）。開いたときにログインしているかを確かめ、
+ * 確かめているあいだは何も出さない。ログインしていなければログインの画面を、していれば申込管理の画面と担当者名を出す。
+ * 申込管理の API が 401 を返したら、入力の途中の内容は残さずに、期限切れを知らせるログインの画面に切り替える。
+ * ログインし直すと、期限切れの前の画面ではなく一覧から始める（spec US3-5）
  */
 export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
+  const onSessionExpired = useCallback(
+    () => setAuth({ kind: 'loggedOut', expired: true }),
+    [],
+  )
 
   useEffect(() => {
     let current = true
     getMe().then((outcome) => {
-      if (!current) {
-        return
-      }
-      if (outcome.kind === 'success') {
-        setAuth({ kind: 'loggedIn', staff: outcome.staff })
-      } else if (outcome.kind === 'unauthorized') {
-        setAuth({ kind: 'loggedOut' })
-      } else {
-        setAuth({ kind: 'error' })
+      if (current) {
+        setAuth(toAuth(outcome))
       }
     })
     return () => {
       current = false
     }
   }, [])
+
+  async function handleLogout() {
+    await logout()
+    // ログアウトの応答は Cookie XSRF-TOKEN を消すだけで、新しい値を入れない。続けてログインできるよう、
+    // getMe を呼んで新しいトークンを受け取ってから、ログインの画面を出す（tasks T048 の注記）。
+    // ログアウトに失敗したときも、getMe の結果（ログインしたまま、など）に従う
+    setAuth(toAuth(await getMe()))
+  }
 
   if (auth.kind === 'checking') {
     return null
@@ -66,13 +86,27 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   }
   if (auth.kind === 'loggedOut') {
     return (
-      <LoginForm onLoggedIn={(staff) => setAuth({ kind: 'loggedIn', staff })} />
+      <LoginForm
+        expired={auth.expired}
+        onLoggedIn={(staff) => setAuth({ kind: 'loggedIn', staff })}
+      />
     )
   }
   return (
     <div className="stack">
       <p>ログイン中：{auth.staff.staffName}</p>
-      <ApplicationScreens backToListSignal={backToListSignal} />
+      <div>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={handleLogout}
+        >
+          ログアウト
+        </button>
+      </div>
+      <SessionExpiredContext.Provider value={onSessionExpired}>
+        <ApplicationScreens backToListSignal={backToListSignal} />
+      </SessionExpiredContext.Provider>
     </div>
   )
 }
