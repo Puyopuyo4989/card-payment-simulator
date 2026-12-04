@@ -13,6 +13,10 @@ services:
       DB_NAME: ${DB_NAME:?DB_NAME を .env に書く}
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME を .env に書く}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD を .env に書く}
+      # 最初の担当者。担当者が1人もいないときだけ使うので、なくてもよい（担当者を作ったあとは消してよい。.env.example）
+      APP_INITIAL_STAFF_LOGIN_ID: ${APP_INITIAL_STAFF_LOGIN_ID:-}
+      APP_INITIAL_STAFF_NAME: ${APP_INITIAL_STAFF_NAME:-}
+      APP_INITIAL_STAFF_PASSWORD: ${APP_INITIAL_STAFF_PASSWORD:-}
     ports:
       - "8080:8080"
     depends_on:
