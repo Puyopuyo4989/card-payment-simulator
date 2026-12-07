@@ -53,6 +53,21 @@
 
 `curl` で確かめるときは、Cookie を保存するファイル（`-c`・`-b`）を使う。パスワードはコマンドの引数に書かず、プロンプトや標準入力で渡す。
 
+ログインは**フォームの形**（`application/x-www-form-urlencoded`。contracts/auth-api.md 1）で送る。JSON で送ると、項目を読めず 400（ログインIDとパスワードの両方が「入力してください」）になる。
+
+```bash
+CJ=$(mktemp); B=http://localhost:8080
+xsrf() { awk '$6=="XSRF-TOKEN"{print $7}' "$CJ"; }
+curl -s -c "$CJ" -b "$CJ" -o /dev/null "$B/api/auth/me"   # 最初の CSRF のトークンを受け取る（401 でも届く）
+read -rs -p 'パスワード: ' P; echo
+printf '%s' "$P" | curl -s -i -c "$CJ" -b "$CJ" -H "X-XSRF-TOKEN: $(xsrf)" \
+  --data-urlencode 'loginId=test-staff-a' --data-urlencode 'password@-' \
+  "$B/api/auth/login"; unset P                              # 200 と担当者の JSON
+```
+
+- `printf '%s'` で、パスワードの後ろに改行を付けずに渡す（改行もパスワードの一部として送られるため）。
+- ログインのあとは、トークンが付け替わる。`POST` のたびに `-H "X-XSRF-TOKEN: $(xsrf)"` で読み直す。終わったら `rm "$CJ"` で消す。
+
 | # | 操作 | 期待すること |
 |---|---|---|
 | 1 | ログインせずに `GET /api/card-applications` | 401、Problem Details の `title` が「ログインが必要です」 |
@@ -63,27 +78,52 @@
 
 ## 6. パスワードを変える（spec FR-016、research.md R3 案A）
 
-人が行う。パスワードは、コマンドの引数・シェルの履歴・ファイルに残さない。
+人が行う。パスワードは、コマンドの引数・シェルの履歴・ファイルに残さない。手元と EC2 で同じ手順を使う。違うのは `docker compose` の後ろだけ。
+
+| 場所 | `docker compose` の後ろに付けるもの |
+|---|---|
+| 手元 | なし（`compose.yaml`） |
+| EC2 | `-f compose.prod.yaml` |
+
+**ハッシュをシェルのコマンドに書かない。** ハッシュには `$` が含まれる（`$2y$10$…`）。ダブルクォートの中に書くと、シェルが `$2`・`$10` などを変数として展開し、壊れたハッシュが保存される
+（2026-12-07 に手元で起きた。`{bcrypt}y0r5…` の62文字が保存され、ログインできなくなった）。そのため、psql の中に入ってから UPDATE する（シェルを通さない）。
 
 1. 新しいパスワード（12〜64文字、半角の英数字と記号だけ。ほかのサービスで使っていないもの。ADR 0015 の守る条件 2）を決める。
-2. BCrypt のハッシュを作る（プロンプトでパスワードを入力する）。
+2. BCrypt のハッシュを作る（プロンプトで2回、パスワードを入力する）。
 
    ```bash
    docker run --rm -it httpd:2.4 htpasswd -nBC 10 ""
    ```
 
-   出力の `:` より後ろ（`$2y$10$…`）がハッシュ。
-3. DB のハッシュを書き換える（`{bcrypt}` を先頭に付ける）。
+   出力は `ユーザー名:ハッシュ` の形。ユーザー名を空にしているので、`:$2y$10$…` と出る。
+   **先頭の `ユーザー名:`（ここでは `:` だけ）を取り除いた残り**（`$2y$10$` で始まる60文字）がハッシュ。
+3. psql に入る。ユーザー名と DB 名は、コンテナの中の環境変数（`POSTGRES_USER`・`POSTGRES_DB`）を使う。
+   シングルクォートで囲んで、手元のシェルではなくコンテナの中で展開させる（手元のシェルに `DB_USERNAME` などがないと、`-U` と `-d` が空になり、`role "root" does not exist` になる）。
 
    ```bash
-   docker compose exec db psql -U "$DB_USERNAME" -d "$DB_NAME" \
-     -c "UPDATE staff SET password_hash = '{bcrypt}<2のハッシュ>' WHERE login_id = '<ログインID>'"
+   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
    ```
 
-   `UPDATE 1` と出ることを確かめる（`UPDATE 0` なら、ログインIDが違う）。
-4. 新しいパスワードでログインでき、古いパスワードでログインできないことを確かめる。再起動は要らない。
+   EC2 では `docker compose -f compose.prod.yaml exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`。
+4. psql の中で、次を1行ずつ入力する。`<2のハッシュ>` と `<ログインID>` を置き換える。値は**シングルクォート**で囲む（psql はシングルクォートの中の `$` を展開しない）。
 
-- EC2 では、`compose.prod.yaml` を使う（`docker compose -f compose.prod.yaml exec db …`）。
+   ```sql
+   BEGIN;
+   UPDATE staff SET password_hash = '{bcrypt}<2のハッシュ>' WHERE login_id = '<ログインID>';
+   SELECT login_id, left(password_hash, 12), length(password_hash) FROM staff WHERE login_id = '<ログインID>';
+   ```
+
+   次の3つがそろっていることを確かめる。
+
+   | 確かめること | 期待する値 | 違ったら |
+   |---|---|---|
+   | UPDATE の結果 | `UPDATE 1` | `UPDATE 0` はログインIDが違う |
+   | `left` | `{bcrypt}$2y$` | ハッシュの写し間違い（`:` が残っている、`$` が消えている など） |
+   | `length` | `68`（`{bcrypt}` の8文字 ＋ ハッシュの60文字） | 同上 |
+
+   そろっていれば `COMMIT;`、違っていれば `ROLLBACK;`（書き換える前に戻る）を入力する。最後に `\q` で psql を出る。
+5. 新しいパスワードでログインでき、古いパスワードでは「ログインIDまたはパスワードが正しくありません」になることを確かめる。再起動は要らない。
+
 - `.env` の `APP_INITIAL_STAFF_PASSWORD` は、担当者がいれば使われない。書き換えても、パスワードは変わらない（spec FR-014）。
 
 ## 7. EC2 へのデプロイの前に（spec の Assumptions）

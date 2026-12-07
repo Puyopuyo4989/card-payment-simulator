@@ -186,7 +186,7 @@ function ListBody({
   return (
     <>
       <div className="table-wrap">
-        <table className="schedule-table">
+        <table className="schedule-table list-table">
           <thead>
             <tr>
               <th scope="col">申込番号</th>
