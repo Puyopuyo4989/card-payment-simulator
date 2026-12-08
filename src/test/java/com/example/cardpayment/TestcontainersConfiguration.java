@@ -1,8 +1,10 @@
 package com.example.cardpayment;
 
+import com.example.cardpayment.staff.TestStaff;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** テスト用の PostgreSQL を Testcontainers で起動する。版は compose.yaml と合わせる（ADR 0011）。 */
@@ -24,5 +26,18 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {
         return POSTGRES;
+    }
+
+    /**
+     * 最初の担当者の値（004 research.md R5 案A）。テストの DB は空なので、起動のときにこの値で TestStaff の担当者が作られる。
+     * 値はテストの中だけで使う架空のもの。
+     */
+    @Bean
+    DynamicPropertyRegistrar initialStaffProperties() {
+        return registry -> {
+            registry.add("app.initial-staff.login-id", () -> TestStaff.LOGIN_ID);
+            registry.add("app.initial-staff.name", () -> TestStaff.NAME);
+            registry.add("app.initial-staff.password", () -> TestStaff.PASSWORD);
+        };
     }
 }

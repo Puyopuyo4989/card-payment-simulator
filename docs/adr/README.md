@@ -5,7 +5,12 @@
 ## 書き方
 
 - 1つの決定につき1ファイル：`NNNN-タイトル.md`
-- 見出し：状態（Accepted／Proposed）、背景、決定、検討した他の案、結果（良い影響・悪い影響）
+- 見出し：状態（Accepted／Proposed／Superseded）、背景、決定、検討した他の案、結果（良い影響・悪い影響）
+- 状態の意味
+  - Accepted：決めて、今も従っている
+  - Proposed：案として出していて、まだ決めていない
+  - Superseded：あとの ADR で置き換えた。今は従わない。どの ADR で置き換えたかを、状態の欄と一覧に書く。
+    置き換えた ADR は消さず、決めた当時の記録として残す（置き換えた側の ADR には「NNNN を置き換える」と書く）
 - 読んでもわからない理由は推測で書かず、「TODO：理由を追記」とする
 - constitution と矛盾する場合は、constitution を正とし、ADRを直す
 
@@ -22,10 +27,12 @@
 | [0007](0007-ツールの使い分け.md) | ツールの使い分け：SpecKitとSuperpowers | Accepted |
 | [0008](0008-品質の多層防御.md) | 品質の多層防御：Claude Code hooks、git hooks、CI＋Ruleset | Accepted |
 | [0009](0009-デプロイ構成.md) | デプロイ構成：EC2上のdocker compose、GHCR、OIDC＋SSM | Accepted |
-| [0010](0010-認証を作らない.md) | 認証を作らない | Accepted |
+| [0010](0010-認証を作らない.md) | 認証を作らない | Superseded（[0014](0014-認証の方式.md)） |
 | [0011](0011-DB.md) | DB：PostgreSQL＋Flyway | Accepted |
 | [0012](0012-フロントのビルドとテスト.md) | フロントのビルドとテスト：Vite＋Vitest | Accepted |
 | [0013](0013-承認・否決のあとの差し戻し.md) | 承認・否決のあとの差し戻しを認める | Accepted |
+| [0014](0014-認証の方式.md) | 認証の方式：セッションと CSRF の対策 | Accepted |
+| [0015](0015-HTTPSを入れない.md) | HTTPS を入れない | Accepted |
 
 ## TODO が残っているもの
 

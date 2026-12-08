@@ -99,14 +99,16 @@ public class CardApplicationRepository {
                         """
                         INSERT INTO card_application_status_history
                           (application_number, changed_at, from_status, to_status, staff_name,
-                           rejection_reason, correction_reason)
-                        VALUES (:number, :changedAt, :from, :to, :staffName, :reason, :correctionReason)
+                           staff_id, rejection_reason, correction_reason)
+                        VALUES (:number, :changedAt, :from, :to, :staffName, :staffId, :reason,
+                                :correctionReason)
                         """)
                 .param("number", applicationNumber)
                 .param("changedAt", toDb(entry.changedAt()))
                 .param("from", entry.fromStatus().name())
                 .param("to", entry.toStatus().name())
                 .param("staffName", entry.staffName())
+                .param("staffId", entry.staffId(), java.sql.Types.BIGINT)
                 .param("reason", entry.rejectionReason())
                 .param("correctionReason", entry.correctionReason())
                 .update();
@@ -175,8 +177,8 @@ public class CardApplicationRepository {
         return jdbcClient
                 .sql(
                         """
-                        SELECT changed_at, from_status, to_status, staff_name, rejection_reason,
-                               correction_reason
+                        SELECT changed_at, from_status, to_status, staff_name, staff_id,
+                               rejection_reason, correction_reason
                           FROM card_application_status_history
                          WHERE application_number = :number
                          ORDER BY changed_at, id
@@ -188,6 +190,7 @@ public class CardApplicationRepository {
                                 ApplicationStatus.valueOf(rs.getString("from_status")),
                                 ApplicationStatus.valueOf(rs.getString("to_status")),
                                 rs.getString("staff_name"),
+                                rs.getObject("staff_id", Long.class),
                                 rs.getString("rejection_reason"),
                                 rs.getString("correction_reason")))
                 .list();

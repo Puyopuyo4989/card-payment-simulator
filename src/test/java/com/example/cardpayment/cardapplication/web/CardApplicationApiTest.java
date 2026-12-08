@@ -1,6 +1,9 @@
 package com.example.cardpayment.cardapplication.web;
 
+import static com.example.cardpayment.staff.web.StaffAuthentication.asTestStaffWithCsrf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import com.example.cardpayment.CardPaymentSimulatorApplication;
 import com.example.cardpayment.TestcontainersConfiguration;
@@ -10,6 +13,10 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.common.config.MutableTestClock;
 import com.example.cardpayment.common.config.TestClockConfiguration;
+import com.example.cardpayment.staff.TestStaff;
+import com.example.cardpayment.staff.domain.LoggedInStaff;
+import com.example.cardpayment.staff.domain.Staff;
+import com.example.cardpayment.staff.repository.StaffRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -27,8 +34,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** 申込管理の API（contracts/card-application-api.md）。値はすべて架空のもの。 */
 @SpringBootTest(classes = CardPaymentSimulatorApplication.class)
@@ -48,6 +57,7 @@ class CardApplicationApiTest {
     @Autowired private JdbcClient jdbcClient;
     @Autowired private MutableTestClock clock;
     @Autowired private CardApplicationRepository repository;
+    @Autowired private StaffRepository staffRepository;
 
     @BeforeEach
     void setUp() {
@@ -167,7 +177,11 @@ class CardApplicationApiTest {
     void 一覧は申込日時の新しい順で4項目だけを返す() {
         registerThreeMinutesApart();
 
-        var result = mvc.get().uri("/api/card-applications").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON);
@@ -191,8 +205,16 @@ class CardApplicationApiTest {
         registerThreeMinutesApart();
         setStatus("A00000002", "UNDER_REVIEW");
 
-        var underReview = mvc.get().uri("/api/card-applications?status=UNDER_REVIEW").exchange();
-        var applied = mvc.get().uri("/api/card-applications?status=APPLIED").exchange();
+        var underReview =
+                mvc.get()
+                        .uri("/api/card-applications?status=UNDER_REVIEW")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
+        var applied =
+                mvc.get()
+                        .uri("/api/card-applications?status=APPLIED")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(underReview)
                 .bodyJson()
@@ -210,16 +232,28 @@ class CardApplicationApiTest {
     void 状態が空のときはすべてを返す() {
         registerThreeMinutesApart();
 
-        var result = mvc.get().uri("/api/card-applications?status=").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications?status=")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).bodyJson().extractingPath("$.items").asArray().hasSize(3);
     }
 
     @Test
     void 該当する申込がないときは空のitemsを返す() {
-        var none = mvc.get().uri("/api/card-applications").exchange();
+        var none =
+                mvc.get()
+                        .uri("/api/card-applications")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
         registerThreeMinutesApart();
-        var rejected = mvc.get().uri("/api/card-applications?status=REJECTED").exchange();
+        var rejected =
+                mvc.get()
+                        .uri("/api/card-applications?status=REJECTED")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(none).hasStatus(HttpStatus.OK);
         // 本文全体ではなく items だけを比べる（Should で page などの項目を足したため。research.md R13）
@@ -229,7 +263,11 @@ class CardApplicationApiTest {
 
     @Test
     void 状態が4つの値のどれでもないときは400() {
-        var result = mvc.get().uri("/api/card-applications?status=applied").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications?status=applied")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         var json = assertThat(result).bodyJson();
@@ -255,7 +293,11 @@ class CardApplicationApiTest {
         insertHistory(
                 "A00000001", "2026-11-25T02:00:00Z", "APPLIED", "UNDER_REVIEW", "テスト 担当A", null);
 
-        var result = mvc.get().uri("/api/card-applications/A00000001").exchange();
+        var result =
+                mvc.get()
+                        .uri("/api/card-applications/A00000001")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
         var json = assertThat(result).bodyJson();
@@ -283,7 +325,11 @@ class CardApplicationApiTest {
         register(VALID_REQUEST);
 
         for (String number : new String[] {"A99999999", "abc"}) {
-            var result = mvc.get().uri("/api/card-applications/" + number).exchange();
+            var result =
+                    mvc.get()
+                            .uri("/api/card-applications/" + number)
+                            .with(asTestStaffWithCsrf(staffRepository))
+                            .exchange();
 
             assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
             assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
@@ -328,7 +374,7 @@ class CardApplicationApiTest {
                 changeStatus(
                         "A00000001",
                         """
-                        {"toStatus":"APPROVED","staffName":"テスト 担当B","version":1}
+                        {"toStatus":"APPROVED","version":1}
                         """);
 
         assertThat(result).hasStatus(HttpStatus.OK);
@@ -339,7 +385,8 @@ class CardApplicationApiTest {
                 .asArray()
                 .containsExactly("UNDER_REVIEW", "APPROVED");
         json.extractingPath("$.history[1].fromStatus").isEqualTo("UNDER_REVIEW");
-        json.extractingPath("$.history[1].staffName").isEqualTo("テスト 担当B");
+        // 004：担当者名は、ログイン中の担当者から記録する（spec US2-1）
+        json.extractingPath("$.history[1].staffName").isEqualTo("テスト 担当A");
         json.extractingPath("$.history[1].changedAt").isEqualTo("2026-11-25T01:40:00Z");
     }
 
@@ -369,28 +416,94 @@ class CardApplicationApiTest {
                 changeStatus(
                         "A00000001",
                         """
-                        {"toStatus":"REJECTED","staffName":"テスト 担当A","version":"1"}
+                        {"toStatus":"REJECTED","version":"1"}
                         """);
         assertInputError(noField, "rejectionReason", "否決の理由を入力してください");
         assertUnchanged("UNDER_REVIEW", 1, 1);
     }
 
+    // 004 の操作した担当者（spec FR-017〜FR-019・US2・SC-003、tasks T034）
+
+    /**
+     * 守りのテスト（tasks T041a (2)）。Spring Boot（Jackson）は JSON の知らない項目を無視するので、このテストは実装の前から
+     * 通っていた可能性がある（red にならないテスト）。それでも、担当者名を送られても読まず、400 にもしないこと（spec FR-019、US2-5）を
+     * 守るために残す。あとで知らない項目をエラーにする設定（{@code FAIL_ON_UNKNOWN_PROPERTIES} など）に変えたり、リクエストに
+     * 担当者名を戻したりしたときに気づけるようにするため。
+     */
     @Test
-    void 担当者名がないときは400で何も変えない() {
+    void 担当者名を送ってもログイン中の担当者で記録し400にしない() {
         register(VALID_REQUEST);
 
-        for (String staff : new String[] {"", "　 "}) {
-            var result =
-                    changeStatus(
-                            "A00000001",
-                            "{\"toStatus\":\"UNDER_REVIEW\",\"staffName\":\""
-                                    + staff
-                                    + "\",\"version\":\"0\"}");
+        var result =
+                changeStatus(
+                        "A00000001",
+                        """
+                        {"toStatus":"UNDER_REVIEW","staffName":"テスト 担当Z","version":"0"}
+                        """);
 
-            assertInputError(result, "staffName", "担当者名を入力してください");
-        }
-        assertUnchanged("APPLIED", 0, 0);
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.history[0].staffName").isEqualTo("テスト 担当A");
     }
+
+    @Test
+    void ほかの担当者でログインして変えるとその担当者の名前とIDで記録しその担当者も差し戻せる() {
+        staffRepository.insert("test-staff-b", "テスト 担当B", "{bcrypt}not-a-real-hash", Instant.EPOCH);
+        try {
+            Staff staffB = staffRepository.findByLoginId("test-staff-b").orElseThrow();
+            LoggedInStaff loggedInB = LoggedInStaff.from(staffB);
+            loggedInB.eraseCredentials();
+            RequestPostProcessor asStaffB =
+                    request ->
+                            csrf().postProcessRequest(
+                                            authentication(
+                                                            UsernamePasswordAuthenticationToken
+                                                                    .authenticated(
+                                                                            loggedInB, null,
+                                                                            List.of()))
+                                                    .postProcessRequest(request));
+            registerUnderReview();
+
+            var approved =
+                    mvc.post()
+                            .uri("/api/card-applications/A00000001/status-changes")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(approve("1"))
+                            .with(asStaffB)
+                            .exchange();
+            var corrected =
+                    mvc.post()
+                            .uri("/api/card-applications/A00000001/corrections")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(correction("2"))
+                            .with(asStaffB)
+                            .exchange();
+
+            assertThat(approved).hasStatus(HttpStatus.OK);
+            assertThat(approved)
+                    .bodyJson()
+                    .extractingPath("$.history[1].staffName")
+                    .isEqualTo("テスト 担当B");
+            assertThat(corrected).hasStatus(HttpStatus.OK);
+            assertThat(corrected)
+                    .bodyJson()
+                    .extractingPath("$.history[2].staffName")
+                    .isEqualTo("テスト 担当B");
+            List<Long> staffIds =
+                    jdbcClient
+                            .sql("SELECT staff_id FROM card_application_status_history ORDER BY id")
+                            .query(Long.class)
+                            .list();
+            long staffAId = staffRepository.findByLoginId(TestStaff.LOGIN_ID).orElseThrow().id();
+            assertThat(staffIds).containsExactly(staffAId, staffB.id(), staffB.id());
+        } finally {
+            // 担当者Bを参照する履歴を先に消してから、担当者Bを消す
+            CardApplicationTables.clear(jdbcClient);
+            jdbcClient.sql("DELETE FROM staff WHERE login_id = 'test-staff-b'").update();
+        }
+    }
+
+    // 004：「担当者名がないときは400で何も変えない」を消した。担当者名の項目がなくなったため
+    // （004 spec「003 の要件の変更」の表の US3-5・US3-12・FR-016 の行。tasks T034 (4)）
 
     @Test
     void 申込から承認や否決にはできない() {
@@ -400,7 +513,7 @@ class CardApplicationApiTest {
                 changeStatus(
                         "A00000001",
                         """
-                        {"toStatus":"APPROVED","staffName":"テスト 担当A","version":"0"}
+                        {"toStatus":"APPROVED","version":"0"}
                         """);
         var rejectResult = changeStatus("A00000001", reject("テスト用の否決理由", "0"));
 
@@ -448,7 +561,7 @@ class CardApplicationApiTest {
                 changeStatus(
                         "A00000001",
                         """
-                        {"toStatus":"APPROVED","staffName":"テスト 担当B","version":"0"}
+                        {"toStatus":"APPROVED","version":"0"}
                         """);
 
         assertConflict(result, "/api/card-applications/A00000001/status-changes");
@@ -469,10 +582,11 @@ class CardApplicationApiTest {
                 changeStatus(
                         "A99999999",
                         """
-                        {"toStatus":"UNDER_REVIEW","staffName":"","version":"0"}
+                        {"toStatus":"","version":"0"}
                         """);
 
-        assertInputError(result, "staffName", "担当者名を入力してください");
+        // 004：担当者名の項目がなくなったので、入力の誤りの例を変更後の状態の未入力にした
+        assertInputError(result, "toStatus", "変更後の状態を指定してください");
     }
 
     @Test
@@ -516,7 +630,8 @@ class CardApplicationApiTest {
         json.extractingPath("$.history[2].changedAt").isEqualTo("2026-11-25T02:00:00Z");
         json.extractingPath("$.history[2].fromStatus").isEqualTo("REJECTED");
         json.extractingPath("$.history[2].toStatus").isEqualTo("UNDER_REVIEW");
-        json.extractingPath("$.history[2].staffName").isEqualTo("テスト 担当C");
+        // 004：担当者名は、ログイン中の担当者から記録する（spec US2-3）
+        json.extractingPath("$.history[2].staffName").isEqualTo("テスト 担当A");
         json.extractingPath("$.history[2].correctionReason").isEqualTo("テスト用の差し戻し理由");
         json.extractingPath("$.history[2].rejectionReason").isNull();
         // 前の行は差し戻しの前と同じ（否決の理由も残る。FR-028）
@@ -548,7 +663,7 @@ class CardApplicationApiTest {
                 correct(
                         "A00000001",
                         """
-                        {"staffName":"テスト 担当C","correctionReason":"テスト用の差し戻し理由","version":2}
+                        {"correctionReason":"テスト用の差し戻し理由","version":2}
                         """);
 
         assertThat(result).hasStatus(HttpStatus.OK);
@@ -575,14 +690,15 @@ class CardApplicationApiTest {
     }
 
     @Test
-    void 差し戻しの入力が3つとも誤りなら一度に返し何も変えない() {
+    void 差し戻しの入力が2つとも誤りなら一度に返し何も変えない() {
+        // 004：担当者名の項目がなくなったので、3つから2つにした
         registerRejected();
 
         var result =
                 correct(
                         "A00000001",
                         """
-                        {"staffName":"","correctionReason":"　 ","version":"x"}
+                        {"correctionReason":"　 ","version":"x"}
                         """);
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -591,10 +707,10 @@ class CardApplicationApiTest {
         json.extractingPath("$.title").isEqualTo("入力に誤りがあります");
         json.extractingPath("$.errors[*].field")
                 .asArray()
-                .containsExactly("staffName", "correctionReason", "version");
+                .containsExactly("correctionReason", "version");
         json.extractingPath("$.errors[*].message")
                 .asArray()
-                .containsExactly("担当者名を入力してください", "差し戻しの理由を入力してください", "画面を開き直してから、もう一度操作してください");
+                .containsExactly("差し戻しの理由を入力してください", "画面を開き直してから、もう一度操作してください");
         assertUnchanged("REJECTED", 2, 2);
     }
 
@@ -721,14 +837,20 @@ class CardApplicationApiTest {
                         .uri("/api/card-applications/A00000001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_REQUEST.replace("テスト 太郎", "見本 花子"))
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
         var patch =
                 mvc.patch()
                         .uri("/api/card-applications/A00000001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nameKanji\":\"見本 花子\"}")
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
-        var delete = mvc.delete().uri("/api/card-applications/A00000001").exchange();
+        var delete =
+                mvc.delete()
+                        .uri("/api/card-applications/A00000001")
+                        .with(asTestStaffWithCsrf(staffRepository))
+                        .exchange();
 
         assertThat(put).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
         assertThat(patch).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
@@ -740,6 +862,7 @@ class CardApplicationApiTest {
     private String detailBody(String number) throws Exception {
         return mvc.get()
                 .uri("/api/card-applications/" + number)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange()
                 .getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
@@ -789,29 +912,25 @@ class CardApplicationApiTest {
                 .update();
     }
 
-    /** 1件登録し、審査中にしてから「テスト 担当B」が承認する（version 2・履歴2行）。 */
+    /** 1件登録し、審査中にしてから承認する（version 2・履歴2行）。操作するのはログイン中の「テスト 担当A」（004）。 */
     private void registerApproved() {
         registerUnderReview();
         assertThat(changeStatus("A00000001", approve("1"))).hasStatus(HttpStatus.OK);
     }
 
-    /** 1件登録し、審査中にしてから「テスト 担当B」が理由つきで否決する（version 2・履歴2行）。 */
+    /** 1件登録し、審査中にしてから理由つきで否決する（version 2・履歴2行）。操作するのはログイン中の「テスト 担当A」（004）。 */
     private void registerRejected() {
         registerUnderReview();
         assertThat(changeStatus("A00000001", reject("テスト用の否決理由", "1"))).hasStatus(HttpStatus.OK);
     }
 
     private static String approve(String version) {
-        return "{\"toStatus\":\"APPROVED\",\"staffName\":\"テスト 担当B\",\"version\":\""
-                + version
-                + "\"}";
+        return "{\"toStatus\":\"APPROVED\",\"version\":\"" + version + "\"}";
     }
 
-    /** 「テスト 担当C」が理由つきで差し戻す本文。 */
+    /** 理由つきで差し戻す本文。 */
     private static String correction(String version) {
-        return "{\"staffName\":\"テスト 担当C\",\"correctionReason\":\"テスト用の差し戻し理由\",\"version\":\""
-                + version
-                + "\"}";
+        return "{\"correctionReason\":\"テスト用の差し戻し理由\",\"version\":\"" + version + "\"}";
     }
 
     private MvcTestResult correct(String number, String body) {
@@ -819,11 +938,15 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications/" + number + "/corrections")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 
     private MvcTestResult getDetail(String number) {
-        return mvc.get().uri("/api/card-applications/" + number).exchange();
+        return mvc.get()
+                .uri("/api/card-applications/" + number)
+                .with(asTestStaffWithCsrf(staffRepository))
+                .exchange();
     }
 
     /** レスポンスの history の各行（項目と値の組）。前後で同じ値かを比べるのに使う。 */
@@ -832,20 +955,18 @@ class CardApplicationApiTest {
                 result.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.history");
     }
 
-    /** 1件登録し、「テスト 担当A」が審査中にする（version 1・履歴1行）。 */
+    /** 1件登録し、審査中にする（version 1・履歴1行）。操作するのはログイン中の「テスト 担当A」（004）。 */
     private void registerUnderReview() {
         register(VALID_REQUEST);
         assertThat(changeStatus("A00000001", review(0))).hasStatus(HttpStatus.OK);
     }
 
     private static String review(int version) {
-        return "{\"toStatus\":\"UNDER_REVIEW\",\"staffName\":\"テスト 担当A\",\"version\":\""
-                + version
-                + "\"}";
+        return "{\"toStatus\":\"UNDER_REVIEW\",\"version\":\"" + version + "\"}";
     }
 
     private static String reject(String reason, String version) {
-        return "{\"toStatus\":\"REJECTED\",\"staffName\":\"テスト 担当B\",\"rejectionReason\":\""
+        return "{\"toStatus\":\"REJECTED\",\"rejectionReason\":\""
                 + reason
                 + "\",\"version\":\""
                 + version
@@ -857,6 +978,7 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications/" + number + "/status-changes")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 
@@ -895,6 +1017,7 @@ class CardApplicationApiTest {
                 .uri("/api/card-applications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
                 .exchange();
     }
 

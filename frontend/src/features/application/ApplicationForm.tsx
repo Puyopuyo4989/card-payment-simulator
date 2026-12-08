@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { useReturnFocus } from '../../shared/useReturnFocus'
 import { register } from './api'
+import { useSessionExpired } from './sessionExpired'
 import type {
   ApiOutcome,
   ApplicationDetail,
@@ -62,6 +63,7 @@ export default function ApplicationForm({ onRegistered }: Props) {
   > | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const buttonRef = useReturnFocus(submitting)
+  const onSessionExpired = useSessionExpired()
   const { attributes: errorAttributes, message: errorMessage } = fieldErrors(
     outcome?.kind === 'inputError' ? outcome.errors : [],
   )
@@ -75,6 +77,8 @@ export default function ApplicationForm({ onRegistered }: Props) {
     setSubmitting(false)
     if (result.kind === 'success') {
       onRegistered(result.result.applicationNumber)
+    } else if (result.kind === 'unauthorized') {
+      onSessionExpired()
     } else {
       setOutcome(result)
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatDateTime } from '../../shared/formatDateTime'
 import { getDetail } from './api'
 import { formatManYen } from './formatManYen'
+import { useSessionExpired } from './sessionExpired'
 import StatusChangeForm from './StatusChangeForm'
 import { STATUS_LABELS } from './statusLabels'
 import type {
@@ -26,18 +27,24 @@ export default function ApplicationDetail({
 }: Props) {
   const [outcome, setOutcome] = useState<ApiOutcome<Detail, never> | null>(null)
   const [reloadFailed, setReloadFailed] = useState(false)
+  const onSessionExpired = useSessionExpired()
 
   useEffect(() => {
     let current = true
     getDetail(applicationNumber).then((result) => {
-      if (current) {
-        setOutcome(result)
+      if (!current) {
+        return
       }
+      if (result.kind === 'unauthorized') {
+        onSessionExpired()
+        return
+      }
+      setOutcome(result)
     })
     return () => {
       current = false
     }
-  }, [applicationNumber])
+  }, [applicationNumber, onSessionExpired])
 
   const backButton = (
     <button type="button" className="button-secondary" onClick={onBack}>
@@ -135,6 +142,8 @@ export default function ApplicationDetail({
           getDetail(applicationNumber).then((result) => {
             if (result.kind === 'success') {
               setOutcome(result)
+            } else if (result.kind === 'unauthorized') {
+              onSessionExpired()
             } else {
               setReloadFailed(true)
             }

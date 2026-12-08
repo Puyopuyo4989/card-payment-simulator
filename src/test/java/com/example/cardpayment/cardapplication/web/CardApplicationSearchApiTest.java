@@ -1,5 +1,6 @@
 package com.example.cardpayment.cardapplication.web;
 
+import static com.example.cardpayment.staff.web.StaffAuthentication.asTestStaffWithCsrf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.cardpayment.CardPaymentSimulatorApplication;
@@ -8,6 +9,7 @@ import com.example.cardpayment.cardapplication.CardApplicationTables;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
+import com.example.cardpayment.staff.repository.StaffRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +40,7 @@ class CardApplicationSearchApiTest {
     @Autowired private MockMvcTester mvc;
     @Autowired private JdbcClient jdbcClient;
     @Autowired private CardApplicationRepository repository;
+    @Autowired private StaffRepository staffRepository;
 
     @BeforeEach
     void setUp() {
@@ -57,7 +60,10 @@ class CardApplicationSearchApiTest {
     }
 
     private MvcTestResult list(String query) {
-        return mvc.get().uri("/api/card-applications" + query).exchange();
+        return mvc.get()
+                .uri("/api/card-applications" + query)
+                .with(asTestStaffWithCsrf(staffRepository))
+                .exchange();
     }
 
     @Test

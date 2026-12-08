@@ -22,6 +22,9 @@ class CardApplicationTest {
     private static final String REASON = "テスト用の否決理由";
     private static final String CORRECTION_STAFF = "テスト 担当C";
     private static final String CORRECTION_REASON = "テスト用の差し戻し理由";
+    // 004：操作した担当者（ログイン中の担当者。data-model.md 2）
+    private static final Operator OPERATOR = new Operator(1L, STAFF);
+    private static final Operator CORRECTION_OPERATOR = new Operator(3L, CORRECTION_STAFF);
 
     /** 許される3通り。否決のときは理由を渡す。 */
     @ParameterizedTest(name = "{0} → {1} は許される")
@@ -34,7 +37,7 @@ class CardApplicationTest {
         CardApplication application = applicationIn(from, 3);
         String reason = to == ApplicationStatus.REJECTED ? REASON : null;
 
-        StatusChange change = application.changeStatus(to, STAFF, reason, NOW);
+        StatusChange change = application.changeStatus(to, OPERATOR, reason, NOW);
 
         CardApplication changed = change.application();
         assertThat(changed.status()).isEqualTo(to);
@@ -50,6 +53,7 @@ class CardApplicationTest {
         assertThat(history.fromStatus()).isEqualTo(from);
         assertThat(history.toStatus()).isEqualTo(to);
         assertThat(history.staffName()).isEqualTo(STAFF);
+        assertThat(history.staffId()).isEqualTo(1L);
         assertThat(history.rejectionReason()).isEqualTo(reason);
     }
 
@@ -80,7 +84,7 @@ class CardApplicationTest {
         StatusTransitionException exception =
                 catchThrowableOfType(
                         StatusTransitionException.class,
-                        () -> application.changeStatus(to, STAFF, REASON, NOW));
+                        () -> application.changeStatus(to, OPERATOR, REASON, NOW));
 
         assertThat(exception.reason()).isEqualTo(expected);
         // 例外のメッセージに担当者名・理由を入れない（research.md R11-1 の2）
@@ -92,7 +96,7 @@ class CardApplicationTest {
         CardApplication application = applicationIn(ApplicationStatus.UNDER_REVIEW, 0);
 
         assertThatThrownBy(() ->
-                        application.changeStatus(ApplicationStatus.REJECTED, STAFF, null, NOW))
+                        application.changeStatus(ApplicationStatus.REJECTED, OPERATOR, null, NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .message()
                 .doesNotContain(STAFF);
@@ -108,7 +112,7 @@ class CardApplicationTest {
                         ? ApplicationStatus.APPLIED
                         : ApplicationStatus.UNDER_REVIEW;
 
-        StatusChange change = applicationIn(from, 0).changeStatus(to, STAFF, REASON, NOW);
+        StatusChange change = applicationIn(from, 0).changeStatus(to, OPERATOR, REASON, NOW);
 
         assertThat(change.history().rejectionReason()).isNull();
     }
@@ -122,7 +126,7 @@ class CardApplicationTest {
     void 状態の変更の履歴には差し戻しの理由を残さない(ApplicationStatus from, ApplicationStatus to) {
         String reason = to == ApplicationStatus.REJECTED ? REASON : null;
 
-        StatusChange change = applicationIn(from, 0).changeStatus(to, STAFF, reason, NOW);
+        StatusChange change = applicationIn(from, 0).changeStatus(to, OPERATOR, reason, NOW);
 
         assertThat(change.history().correctionReason()).isNull();
     }
@@ -136,7 +140,7 @@ class CardApplicationTest {
     void 承認と否決は審査中に差し戻せる(ApplicationStatus from) {
         CardApplication application = applicationIn(from, 2);
 
-        StatusChange change = application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW);
+        StatusChange change = application.correct(CORRECTION_OPERATOR, CORRECTION_REASON, NOW);
 
         CardApplication changed = change.application();
         assertThat(changed.status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
@@ -151,6 +155,7 @@ class CardApplicationTest {
         assertThat(history.fromStatus()).isEqualTo(from);
         assertThat(history.toStatus()).isEqualTo(ApplicationStatus.UNDER_REVIEW);
         assertThat(history.staffName()).isEqualTo(CORRECTION_STAFF);
+        assertThat(history.staffId()).isEqualTo(3L);
         assertThat(history.correctionReason()).isEqualTo(CORRECTION_REASON);
         assertThat(history.rejectionReason()).isNull();
     }
@@ -165,7 +170,7 @@ class CardApplicationTest {
         StatusTransitionException exception =
                 catchThrowableOfType(
                         StatusTransitionException.class,
-                        () -> application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW));
+                        () -> application.correct(CORRECTION_OPERATOR, CORRECTION_REASON, NOW));
 
         assertThat(exception.reason()).isEqualTo(Reason.NOT_DECIDED);
         assertThat(exception.getMessage()).doesNotContain(CORRECTION_STAFF, CORRECTION_REASON);
@@ -175,7 +180,7 @@ class CardApplicationTest {
     void 差し戻しで理由がnullならコードの誤り() {
         CardApplication application = applicationIn(ApplicationStatus.APPROVED, 0);
 
-        assertThatThrownBy(() -> application.correct(CORRECTION_STAFF, null, NOW))
+        assertThatThrownBy(() -> application.correct(CORRECTION_OPERATOR, null, NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .message()
                 .doesNotContain(CORRECTION_STAFF);
@@ -185,7 +190,7 @@ class CardApplicationTest {
     void 差し戻しても元の申込は変わらない() {
         CardApplication application = applicationIn(ApplicationStatus.REJECTED, 2);
 
-        application.correct(CORRECTION_STAFF, CORRECTION_REASON, NOW);
+        application.correct(CORRECTION_OPERATOR, CORRECTION_REASON, NOW);
 
         assertThat(application.status()).isEqualTo(ApplicationStatus.REJECTED);
         assertThat(application.updatedAt()).isEqualTo(APPLIED_AT);
@@ -195,7 +200,7 @@ class CardApplicationTest {
     void 元の申込は変わらない() {
         CardApplication application = applicationIn(ApplicationStatus.APPLIED, 0);
 
-        application.changeStatus(ApplicationStatus.UNDER_REVIEW, STAFF, null, NOW);
+        application.changeStatus(ApplicationStatus.UNDER_REVIEW, OPERATOR, null, NOW);
 
         assertThat(application.status()).isEqualTo(ApplicationStatus.APPLIED);
         assertThat(application.updatedAt()).isEqualTo(APPLIED_AT);

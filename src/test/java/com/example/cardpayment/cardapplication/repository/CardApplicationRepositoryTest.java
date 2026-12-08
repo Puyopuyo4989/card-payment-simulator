@@ -9,6 +9,8 @@ import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
+import com.example.cardpayment.staff.TestStaff;
+import com.example.cardpayment.staff.repository.StaffRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +35,7 @@ class CardApplicationRepositoryTest {
 
     @Autowired private JdbcClient jdbcClient;
     @Autowired private CardApplicationRepository repository;
+    @Autowired private StaffRepository staffRepository;
 
     @BeforeEach
     void clearTables() {
@@ -142,6 +145,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当A",
                         null,
+                        null,
                         null);
         var reject =
                 new StatusHistoryEntry(
@@ -149,6 +153,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.UNDER_REVIEW,
                         ApplicationStatus.REJECTED,
                         "テスト 担当B",
+                        null,
                         "テスト用の否決理由",
                         null);
 
@@ -156,6 +161,45 @@ class CardApplicationRepositoryTest {
         repository.insertHistory(number, reject);
 
         assertThat(repository.findHistory(number)).containsExactly(review, reject);
+    }
+
+    // 004 の操作した担当者（data-model.md 1.2、spec FR-018・FR-020、tasks T031）
+
+    @Test
+    void 履歴の行に操作した担当者のIDを書き読める() {
+        String number = repository.insert(taro(), NOW);
+        long staffId = staffRepository.findByLoginId(TestStaff.LOGIN_ID).orElseThrow().id();
+        var review =
+                new StatusHistoryEntry(
+                        NOW.plusSeconds(60),
+                        ApplicationStatus.APPLIED,
+                        ApplicationStatus.UNDER_REVIEW,
+                        TestStaff.NAME,
+                        staffId,
+                        null,
+                        null);
+
+        repository.insertHistory(number, review);
+
+        Long saved =
+                jdbcClient
+                        .sql("SELECT staff_id FROM card_application_status_history")
+                        .query(Long.class)
+                        .single();
+        assertThat(saved).isEqualTo(staffId);
+        assertThat(repository.findHistory(number)).singleElement().isEqualTo(review);
+    }
+
+    @Test
+    void この機能の前の担当者のIDがない行も入れた名前のまま読める() {
+        String number = repository.insert(taro(), NOW);
+        // この機能の前の行は staff_id が NULL（V4 で足した列。spec FR-020）
+        insertHistory(number, NOW.plusSeconds(60), "APPLIED", "UNDER_REVIEW", null);
+
+        StatusHistoryEntry entry = repository.findHistory(number).getFirst();
+
+        assertThat(entry.staffId()).isNull();
+        assertThat(entry.staffName()).isEqualTo("テスト 担当A");
     }
 
     // 差し戻し（2026-12-01。data-model.md 8、tasks T112）
@@ -169,6 +213,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.APPROVED,
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当C",
+                        null,
                         null,
                         "テスト用の差し戻し理由");
 
@@ -190,6 +235,7 @@ class CardApplicationRepositoryTest {
                         ApplicationStatus.APPLIED,
                         ApplicationStatus.UNDER_REVIEW,
                         "テスト 担当A",
+                        null,
                         null,
                         null));
 
@@ -237,7 +283,13 @@ class CardApplicationRepositoryTest {
             String rejectionReason,
             String correctionReason) {
         return new StatusHistoryEntry(
-                NOW.plusSeconds(seconds), from, to, "テスト 担当A", rejectionReason, correctionReason);
+                NOW.plusSeconds(seconds),
+                from,
+                to,
+                "テスト 担当A",
+                null,
+                rejectionReason,
+                correctionReason);
     }
 
     // 一覧（US2）

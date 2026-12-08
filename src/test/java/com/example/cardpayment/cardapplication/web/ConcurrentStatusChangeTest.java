@@ -1,5 +1,6 @@
 package com.example.cardpayment.cardapplication.web;
 
+import static com.example.cardpayment.staff.web.StaffAuthentication.asTestStaffWithCsrf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.cardpayment.CardPaymentSimulatorApplication;
@@ -10,6 +11,7 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.common.config.MutableTestClock;
 import com.example.cardpayment.common.config.TestClockConfiguration;
+import com.example.cardpayment.staff.repository.StaffRepository;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -42,28 +44,29 @@ class ConcurrentStatusChangeTest {
 
     private static final String APPROVE_BY_A =
             """
-            {"toStatus":"APPROVED","staffName":"テスト 担当A","version":"1"}
+            {"toStatus":"APPROVED","version":"1"}
             """;
     private static final String REJECT_BY_B =
             """
-            {"toStatus":"REJECTED","staffName":"テスト 担当B","rejectionReason":"テスト用の否決理由","version":"1"}
+            {"toStatus":"REJECTED","rejectionReason":"テスト用の否決理由","version":"1"}
             """;
 
     private static final String CORRECTIONS_URI =
             "/api/card-applications/" + NUMBER + "/corrections";
     private static final String CORRECT_BY_A =
             """
-            {"staffName":"テスト 担当A","correctionReason":"テスト用の差し戻し理由A","version":"2"}
+            {"correctionReason":"テスト用の差し戻し理由A","version":"2"}
             """;
     private static final String CORRECT_BY_B =
             """
-            {"staffName":"テスト 担当B","correctionReason":"テスト用の差し戻し理由B","version":"2"}
+            {"correctionReason":"テスト用の差し戻し理由B","version":"2"}
             """;
 
     @Autowired private MockMvcTester mvc;
     @Autowired private JdbcClient jdbcClient;
     @Autowired private MutableTestClock clock;
     @Autowired private CardApplicationRepository repository;
+    @Autowired private StaffRepository staffRepository;
 
     @BeforeEach
     void setUp() {
@@ -113,6 +116,7 @@ class ConcurrentStatusChangeTest {
                                 .uri(URI)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(APPROVE_BY_A)
+                                .with(asTestStaffWithCsrf(staffRepository))
                                 .exchange())
                 .hasStatus(HttpStatus.OK);
         CountDownLatch ready = new CountDownLatch(2);
@@ -158,7 +162,12 @@ class ConcurrentStatusChangeTest {
             throws InterruptedException {
         ready.countDown();
         start.await();
-        return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+        return mvc.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .with(asTestStaffWithCsrf(staffRepository))
+                .exchange();
     }
 
     /** 1件登録し、審査中にする（version 1）。 */
@@ -172,6 +181,7 @@ class ConcurrentStatusChangeTest {
                                 {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
                                  "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000"}
                                 """)
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
         assertThat(registered).hasStatus(HttpStatus.CREATED);
         var reviewed =
@@ -180,8 +190,9 @@ class ConcurrentStatusChangeTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(
                                 """
-                                {"toStatus":"UNDER_REVIEW","staffName":"テスト 担当C","version":"0"}
+                                {"toStatus":"UNDER_REVIEW","version":"0"}
                                 """)
+                        .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();
         assertThat(reviewed).hasStatus(HttpStatus.OK);
     }

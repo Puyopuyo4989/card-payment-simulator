@@ -13,6 +13,8 @@ import type {
   StatusChangeRequest,
 } from './types'
 
+import { csrfHeaders } from '../auth/csrf'
+
 const BASE = '/api/card-applications'
 
 /** 409 の本文に detail がないときに出す文（contracts 4 の detail と同じ） */
@@ -80,10 +82,11 @@ export function correct(
   )
 }
 
+/** POST の本文。CSRF のトークン（Cookie XSRF-TOKEN）を、送るたびに読み直して付ける（004 contracts/auth-api.md） */
 function postJson(body: unknown): RequestInit {
   return {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
     body: JSON.stringify(body),
   }
 }
@@ -106,6 +109,9 @@ async function call<R, F extends string>(
     if (response.ok) {
       const result: R = await response.json()
       return { kind: 'success', result }
+    }
+    if (response.status === 401) {
+      return { kind: 'unauthorized' }
     }
     if (response.status === 404) {
       return { kind: 'notFound' }

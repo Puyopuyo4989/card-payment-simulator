@@ -5,7 +5,11 @@
 **これまでの機能とそろえたこと**: エラーの形（RFC 9457 ＋ `errors[]`）、リクエストを文字列で受けること、
 金額（ここでは年収）を整数の number で返すことは、`specs/001-…`・`specs/002-…` の contracts と同じ。
 
-- 認証はない（[ADR 0010](../../../docs/adr/0010-認証を作らない.md)）。担当者名は、リクエストに書かれた文字をそのまま保存する。
+- ログインが要る（[ADR 0014](../../../docs/adr/0014-認証の方式.md)）。担当者名は、ログイン中の担当者の名前を保存する。
+  【2026-12-04 に変更（004 のログイン）】もとは「認証はない（ADR 0010）。担当者名は、リクエストに書かれた文字をそのまま保存する」。
+  - すべての API で、ログインしていないときは 401（[004 の auth-api.md](../../004-staff-auth/contracts/auth-api.md)「共通」）。今までの 400・404・409 より先に返す。
+  - `POST`（登録・状態の変更・差し戻し）は、CSRF のトークン（ヘッダー `X-XSRF-TOKEN`）が要る。ないときは 403。
+  - 変わったところの一覧は [004 の card-application-api-changes.md](../../004-staff-auth/contracts/card-application-api-changes.md)。
 - カード番号は、どの API の項目にもない（spec FR-021）。
 - 例の値は、すべて架空のもの（research.md R11）。
 - **Must は 1〜5。Should（キーワード検索・ページ分け）は 6 にまとめた。** 6 を外しても、1〜5 は変わらない。
@@ -208,14 +212,14 @@ Content-Type: application/json
 | 項目 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `toStatus` | string | ○ | 変更後の状態 |
-| `staffName` | string | ○ | 担当者名（自己申告） |
 | `rejectionReason` | string | `toStatus` が `REJECTED` のときだけ | 否決の理由。ほかの状態のときは送られても保存しない |
 | `version` | string | ○ | 詳細で受け取った `version`。JSON の数値でもよい |
+
+【2026-12-04 に変更（004）】`staffName`（担当者名（自己申告））はなくなった。送られても使わず、エラーにもしない（004 spec FR-019）。
 
 ```json
 {
   "toStatus": "REJECTED",
-  "staffName": "テスト 担当B",
   "rejectionReason": "テスト用の否決理由",
   "version": "1"
 }
@@ -223,18 +227,20 @@ Content-Type: application/json
 
 ### 確かめる順番
 
-data-model.md 4 のとおり：JSON → 入力（400）→ 申込があるか（404）→ version（409）→ 遷移（400）→ 保存（0行なら 409）。
+data-model.md 4 のとおり：ログイン（401）→ CSRF（403）→ JSON → 入力（400）→ 申込があるか（404）→ version（409）→ 遷移（400）→ 保存（0行なら 409）。
+（【2026-12-04 に変更（004）】ログイン・CSRF を先頭に足した）
 
 入力（400）では、`toStatus` が未入力、または4つの値のどれでもないとき、否決の理由が要るかどうかが決まらないので、
-`rejectionReason` は確かめない（`errors[]` に `rejectionReason` は入らない。`staffName`・`version` は確かめる）。
+`rejectionReason` は確かめない（`errors[]` に `rejectionReason` は入らない。`version` は確かめる）。
 
 ### レスポンス：成功（200 OK）
 
 変更後の詳細（3 と同じ形）。`status`・`updatedAt` が変わり、`version` が1増え、`history` の最後に1行増える。
+増えた行の `staffName` は、ログイン中の担当者の名前（004 spec FR-018）。
 
 ### レスポンス：入力エラー（400）
 
-`errors[].field` は `toStatus` → `staffName` → `rejectionReason` → `version` の順。
+`errors[].field` は `toStatus` → `rejectionReason` → `version` の順（【2026-12-04 に変更（004）】`staffName` がなくなった）。
 
 ```json
 {
@@ -257,11 +263,11 @@ data-model.md 4 のとおり：JSON → 入力（400）→ 申込があるか（
 | `toStatus` | 申込 → 承認・否決（`REVIEW_REQUIRED_FIRST`） | 承認・否決の前に、先に「審査中」にしてください |
 | `toStatus` | 承認・否決の申込を変えようとした（`toStatus` が `UNDER_REVIEW` のときも。`CORRECTION_REQUIRED`。もとは `ALREADY_DECIDED`。spec FR-032） | 承認・否決を変えるときは、先に「審査中」に差し戻してください（【2026-12-01 に変更】もとは「審査が終わった申込の状態は変えられません」） |
 | `toStatus` | そのほかの許されない変更（`NOT_ALLOWED`） | この状態には変えられません。変えられるのは「申込→審査中」「審査中→承認」「審査中→否決」だけです（変えない。差し戻しは 7 の API で行う） |
-| `staffName` | 未入力・空白だけ | 担当者名を入力してください |
-| `staffName` | 50文字を超える | 担当者名は50文字以内で入力してください |
 | `rejectionReason` | 否決のときに、未入力・空白だけ | 否決の理由を入力してください |
 | `rejectionReason` | 否決のときに、500文字を超える | 否決の理由は500文字以内で入力してください |
 | `version` | 未入力・半角数字でない・大きすぎる | 画面を開き直してから、もう一度操作してください |
+
+【2026-12-04 に変更（004）】「担当者名を入力してください」「担当者名は50文字以内で入力してください」（`staffName`）はなくなった。
 
 遷移の誤り（`toStatus` の下の3行）は、入力の誤りがなく、申込があり、`version` が合っているときだけ返る。
 
@@ -339,13 +345,13 @@ Content-Type: application/json
 
 | 項目 | 型 | 必須 | 内容 |
 |---|---|---|---|
-| `staffName` | string | ○ | 担当者名（自己申告） |
 | `correctionReason` | string | ○ | 差し戻しの理由 |
 | `version` | string | ○ | 詳細で受け取った `version`。JSON の数値でもよい |
 
+【2026-12-04 に変更（004）】`staffName`（担当者名（自己申告））はなくなった。送られても使わない（004 spec FR-019）。
+
 ```json
 {
-  "staffName": "テスト 担当C",
   "correctionReason": "テスト用の差し戻し理由",
   "version": "2"
 }
@@ -353,13 +359,13 @@ Content-Type: application/json
 
 ### 確かめる順番
 
-data-model.md 8.3 のとおり：JSON → 入力（400）→ 申込があるか（404）→ version（409）→ 承認・否決か（400）→ 保存（0行なら 409）。
+data-model.md 8.3 のとおり：ログイン（401）→ CSRF（403）→ JSON → 入力（400）→ 申込があるか（404）→ version（409）→ 承認・否決か（400）→ 保存（0行なら 409）。
 4 と同じ順番で、入力の誤りはすべて一度に返す。
 
 ### レスポンス：成功（200 OK）
 
 変更後の詳細（3 と同じ形）。`status` は `UNDER_REVIEW`、`updatedAt` が変わり、`version` が1増え、`history` の最後に1行増える。
-それまでの行は変わらない（spec FR-028）。
+それまでの行は変わらない（spec FR-028）。増えた行の `staffName` は、ログイン中の担当者の名前（004 spec FR-018）。
 
 ```json
 {
@@ -379,12 +385,10 @@ data-model.md 8.3 のとおり：JSON → 入力（400）→ 申込があるか�
 
 ### メッセージの一覧（差し戻し）
 
-`errors[].field` は `staffName` → `correctionReason` → `version` の順。
+`errors[].field` は `correctionReason` → `version` の順（【2026-12-04 に変更（004）】`staffName` と、その2つのメッセージがなくなった）。
 
 | 項目 | 当てはまる場合 | メッセージ |
 |---|---|---|
-| `staffName` | 未入力・空白だけ | 担当者名を入力してください |
-| `staffName` | 50文字を超える | 担当者名は50文字以内で入力してください |
 | `correctionReason` | 未入力・空白だけ | 差し戻しの理由を入力してください |
 | `correctionReason` | 500文字を超える | 差し戻しの理由は500文字以内で入力してください |
 | `version` | 未入力・半角数字でない・大きすぎる | 画面を開き直してから、もう一度操作してください |

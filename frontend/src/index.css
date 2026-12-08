@@ -427,11 +427,80 @@ body {
   margin-top: var(--space-4);
 }
 
+/*
+ * 申込管理の上の行（004 tasks T059）。左に「新規登録」（一覧のときだけ）、右端に担当者名とログアウト。
+ * 1行に収まらないときは、右のかたまりが次の行に回る。margin-left: auto で、回ったあとも右寄せのまま
+ */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/*
+ * 右のかたまり（004 tasks T060）。かたまりが行に収まらないときは、縮まずに次の行に回る（.toolbar の flex-wrap）。
+ * 次の行でも収まらないとき（320px など）だけ、担当者名とログアウトの間で折り返し、右寄せのままにする。
+ * 担当者名とボタンの文字は、言葉の途中で折り返さない
+ */
+.toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
+}
+
+.toolbar-end > p {
+  margin: 0;
+}
+
+.toolbar-end > * {
+  white-space: nowrap;
+}
+
+/*
+ * 申込の一覧の表（004 tasks T060）。セルの文字は折り返さず、表が画面より広くなったら .table-wrap で横に動かして見る
+ */
+.list-table th,
+.list-table td {
+  white-space: nowrap;
+}
+
+/* タブの文字は言葉の途中で折り返さない。収まらないときは、タブごと次の行に回す（004 tasks T060） */
+.tabs {
+  flex-wrap: wrap;
+}
+
+.tabs [role='tab'] {
+  white-space: nowrap;
+}
+
+/*
+ * 見出しは、<wbr> を置いた区切り（「カード支払」と「シミュレーション」の間）でだけ折り返す（004 tasks T060）。
+ * keep-all で、日本語の文字の途中では折り返さない
+ */
+.app-title {
+  word-break: keep-all;
+}
+
 /* 狭い画面では、ラベルを入力欄の上に置く */
 @media (max-width: 36rem) {
+  /* 検索のボタンが入力欄の下に回ったとき、くっついて見えないよう、すき間を足す（004 tasks T060） */
   .search-field > button {
     grid-column: 1;
     justify-self: start;
+    margin-top: var(--space-2);
+  }
+
+  /* 狭い画面では、見出しを小さくし、タブの左右の余白を減らして、1行に収まりやすくする（004 tasks T060） */
+  .app-title {
+    font-size: var(--font-size-lg);
+  }
+
+  .tabs [role='tab'] {
+    padding: var(--space-2) var(--space-4);
   }
 
   .radio-field {

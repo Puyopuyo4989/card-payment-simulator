@@ -12,6 +12,14 @@ vi.mock('./features/application/api', () => ({
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
 }))
+// 004：申込管理はログインが要る。ここでは、ログインしている状態（getMe が success）で動かす（tasks T024）
+vi.mock('./features/auth/api', () => ({
+  getMe: vi.fn().mockResolvedValue({
+    kind: 'success',
+    staff: { loginId: 'test-staff-a', staffName: 'テスト 担当A' },
+  }),
+  login: vi.fn(),
+}))
 
 test('見出し「カード支払シミュレーション」が表示される', () => {
   render(<App />)

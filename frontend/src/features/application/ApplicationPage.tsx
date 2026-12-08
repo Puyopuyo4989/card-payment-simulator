@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import LoginForm from '../auth/LoginForm'
+import { getMe, logout } from '../auth/api'
+import type { MeOutcome, Staff } from '../auth/types'
 import ApplicationDetail from './ApplicationDetail'
 import ApplicationForm from './ApplicationForm'
 import ApplicationList from './ApplicationList'
 import RegistrationComplete from './RegistrationComplete'
+import { SessionExpiredContext } from './sessionExpired'
 import type { ListQuery } from './types'
 
 type View =
@@ -19,11 +23,106 @@ type Props = {
   backToListSignal?: number
 }
 
+type Auth =
+  | { kind: 'checking' }
+  // expired：申込管理の API が 401 を返した（期限切れ）。ログインの画面に期限切れを知らせる（004 spec FR-009）
+  | { kind: 'loggedOut'; expired: boolean }
+  | { kind: 'loggedIn'; staff: Staff }
+  | { kind: 'error' }
+
+/** ログイン中の担当者を確かめた結果を、画面の状態にする */
+function toAuth(outcome: MeOutcome): Auth {
+  if (outcome.kind === 'success') {
+    return { kind: 'loggedIn', staff: outcome.staff }
+  }
+  if (outcome.kind === 'unauthorized') {
+    return { kind: 'loggedOut', expired: false }
+  }
+  return { kind: 'error' }
+}
+
 /**
- * 申込管理のタブの中身（research.md R12・R16-4）。一覧 → 詳細、一覧 → 新規登録 → 登録の直後の画面 を useState で切り替える（ルーターは使わない）。
- * 一覧に戻るたびに一覧を作り直し、API から最新の状態を読む
+ * 申込管理のタブ（004 spec US1・US3・FR-001・FR-006〜FR-009、research.md R11）。開いたときにログインしているかを確かめ、
+ * 確かめているあいだは何も出さない。ログインしていなければログインの画面を、していれば申込管理の画面と担当者名を出す。
+ * 申込管理の API が 401 を返したら、入力の途中の内容は残さずに、期限切れを知らせるログインの画面に切り替える。
+ * ログインし直すと、期限切れの前の画面ではなく一覧から始める（spec US3-5）
  */
 export default function ApplicationPage({ backToListSignal = 0 }: Props) {
+  const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
+  const onSessionExpired = useCallback(
+    () => setAuth({ kind: 'loggedOut', expired: true }),
+    [],
+  )
+
+  useEffect(() => {
+    let current = true
+    getMe().then((outcome) => {
+      if (current) {
+        setAuth(toAuth(outcome))
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [])
+
+  async function handleLogout() {
+    await logout()
+    // ログアウトの応答は Cookie XSRF-TOKEN を消すだけで、新しい値を入れない。続けてログインできるよう、
+    // getMe を呼んで新しいトークンを受け取ってから、ログインの画面を出す（tasks T048 の注記）。
+    // ログアウトに失敗したときも、getMe の結果（ログインしたまま、など）に従う
+    setAuth(toAuth(await getMe()))
+  }
+
+  if (auth.kind === 'checking') {
+    return null
+  }
+  if (auth.kind === 'error') {
+    return (
+      <p className="field-error" role="alert">
+        ログインの状態を確かめられませんでした。画面を開き直してください
+      </p>
+    )
+  }
+  if (auth.kind === 'loggedOut') {
+    return (
+      <LoginForm
+        expired={auth.expired}
+        onLoggedIn={(staff) => setAuth({ kind: 'loggedIn', staff })}
+      />
+    )
+  }
+  return (
+    <SessionExpiredContext.Provider value={onSessionExpired}>
+      <ApplicationScreens
+        backToListSignal={backToListSignal}
+        staffArea={
+          <div className="toolbar-end">
+            <p>ログイン中：{auth.staff.staffName}</p>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={handleLogout}
+            >
+              ログアウト
+            </button>
+          </div>
+        }
+      />
+    </SessionExpiredContext.Provider>
+  )
+}
+
+type ScreensProps = Props & {
+  /** ログイン中の担当者名とログアウトのボタン。上の行の右端に出す（tasks T059） */
+  staffArea: ReactNode
+}
+
+/**
+ * 申込管理の画面（research.md R12・R16-4）。一覧 → 詳細、一覧 → 新規登録 → 登録の直後の画面 を useState で切り替える（ルーターは使わない）。
+ * 一覧に戻るたびに一覧を作り直し、API から最新の状態を読む
+ */
+function ApplicationScreens({ backToListSignal = 0, staffArea }: ScreensProps) {
   const [view, setView] = useState<View>({ name: 'list' })
   // 一覧をタブで出し直すとき、一覧を表示中でも作り直して読み直すための数
   const [listKey, setListKey] = useState(0)
@@ -54,7 +153,24 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   }
 
   // 部品と部品の間のすき間は .stack で1か所で決める（index.css）。中の部品には上下の余白を付けない
-  return <div className="stack">{content()}</div>
+  // 上の行：左に「新規登録」（一覧のときだけ）、右端に担当者名とログアウト。狭いときは右のかたまりが次の行に回る（tasks T059、index.css の .toolbar）
+  return (
+    <div className="stack">
+      <div className="toolbar">
+        {view.name === 'list' && (
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={showRegister}
+          >
+            新規登録
+          </button>
+        )}
+        {staffArea}
+      </div>
+      {content()}
+    </div>
+  )
 
   function content() {
     if (view.name === 'register') {
@@ -86,23 +202,12 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
       )
     }
     return (
-      <>
-        <div>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={showRegister}
-          >
-            新規登録
-          </button>
-        </div>
-        <ApplicationList
-          key={listKey}
-          onSelect={showDetail}
-          initialQuery={listQuery}
-          onQueryChange={setListQuery}
-        />
-      </>
+      <ApplicationList
+        key={listKey}
+        onSelect={showDetail}
+        initialQuery={listQuery}
+        onQueryChange={setListQuery}
+      />
     )
   }
 }

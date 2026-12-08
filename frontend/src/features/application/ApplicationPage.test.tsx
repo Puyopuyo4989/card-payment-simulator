@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationPage from './ApplicationPage'
-import { getDetail, list, register } from './api'
+import { getMe, login, logout } from '../auth/api'
+import { changeStatus, correct, getDetail, list, register } from './api'
 import type { ApplicationDetail } from './types'
 
 vi.mock('./api', () => ({
@@ -10,7 +11,16 @@ vi.mock('./api', () => ({
   list: vi.fn(),
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
+  correct: vi.fn(),
 }))
+// 004：申込管理はログインが要る。今までのテストは、ログインしている状態（getMe が success）で動かす
+vi.mock('../auth/api', () => ({
+  getMe: vi.fn(),
+  login: vi.fn(),
+  logout: vi.fn(),
+}))
+
+const loggedInStaff = { loginId: 'test-staff-a', staffName: 'テスト 担当A' }
 
 // 値はすべて架空のもの
 const registered: ApplicationDetail = {
@@ -29,6 +39,12 @@ const registered: ApplicationDetail = {
 }
 
 beforeEach(() => {
+  vi.mocked(getMe).mockReset()
+  vi.mocked(getMe).mockResolvedValue({ kind: 'success', staff: loggedInStaff })
+  vi.mocked(login).mockReset()
+  vi.mocked(logout).mockReset()
+  vi.mocked(changeStatus).mockReset()
+  vi.mocked(correct).mockReset()
   vi.mocked(register).mockReset()
   vi.mocked(list).mockReset()
   vi.mocked(list).mockResolvedValue({
@@ -40,6 +56,77 @@ beforeEach(() => {
     kind: 'success',
     result: registered,
   })
+})
+
+// 004 のログイン（spec US1-1・US1-2・US1-7・FR-006、tasks T024）
+
+test('ログインしていなければログインの画面を出し、一覧を読まない', async () => {
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '新規登録' }),
+  ).not.toBeInTheDocument()
+  expect(list).not.toHaveBeenCalled()
+})
+
+test('ログインに成功すると一覧とログイン中の担当者名を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  vi.mocked(login).mockResolvedValue({ kind: 'success', staff: loggedInStaff })
+  render(<ApplicationPage />)
+
+  await user.type(await screen.findByLabelText('ログインID'), 'test-staff-a')
+  await user.type(screen.getByLabelText('パスワード'), 'test-password-0001')
+  await user.click(screen.getByRole('button', { name: 'ログイン' }))
+
+  expect(
+    await screen.findByRole('button', { name: '新規登録' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+  expect(list).toHaveBeenCalled()
+})
+
+test('ログインしていればログインの画面を出さずに一覧を出す', async () => {
+  render(<ApplicationPage />)
+
+  expect(
+    await screen.findByRole('button', { name: '新規登録' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+// tasks T059：一覧では「新規登録 → ログイン中 → ログアウト」の順に並べる（右寄せは CSS で行い、jsdom では確かめない）
+test('一覧では「新規登録」「ログイン中」「ログアウト」の順に並ぶ', async () => {
+  render(<ApplicationPage />)
+
+  const registerButton = await screen.findByRole('button', { name: '新規登録' })
+  const staffName = screen.getByText('ログイン中：テスト 担当A')
+  const logoutButton = screen.getByRole('button', { name: 'ログアウト' })
+
+  expect(
+    registerButton.compareDocumentPosition(staffName) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    staffName.compareDocumentPosition(logoutButton) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+test('ログインの状態を確かめられないときは、もう一度試すよう出す', async () => {
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  expect(
+    await screen.findByText(
+      'ログインの状態を確かめられませんでした。画面を開き直してください',
+    ),
+  ).toBeInTheDocument()
+  expect(list).not.toHaveBeenCalled()
 })
 
 test('「新規登録」を押すと登録のフォームが出る', async () => {
@@ -399,4 +486,200 @@ test('検索せずに入力しただけのキーワードは保たず、最後�
     keyword: 'タロウ',
     page: 1,
   })
+})
+
+// 004 のログアウトと期限切れ（spec US3-1・US3-4・US3-5・FR-007・FR-009、tasks T045）
+
+const EXPIRED = 'ログインの期限が切れました。もう一度ログインしてください'
+
+async function loginAgain(user: ReturnType<typeof userEvent.setup>) {
+  vi.mocked(login).mockResolvedValue({ kind: 'success', staff: loggedInStaff })
+  await user.type(await screen.findByLabelText('ログインID'), 'test-staff-a')
+  await user.type(screen.getByLabelText('パスワード'), 'test-password-0001')
+  await user.click(screen.getByRole('button', { name: 'ログイン' }))
+}
+
+test('「ログアウト」を押すとログアウトし、getMe で新しいトークンを受け取ってからログインの画面を出す。期限切れの文は出さない', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe)
+    .mockResolvedValueOnce({ kind: 'success', staff: loggedInStaff })
+    .mockResolvedValueOnce({ kind: 'unauthorized' })
+  vi.mocked(logout).mockResolvedValue({ kind: 'success' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
+  expect(logout).toHaveBeenCalledTimes(1)
+  // ログアウトの応答は XSRF-TOKEN を消すだけなので、ログアウトのあとに getMe を呼ぶ（tasks T048 の注記）
+  expect(getMe).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(logout).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(getMe).mock.invocationCallOrder[1],
+  )
+  expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument()
+  expect(screen.queryByText(/ログイン中：/)).not.toBeInTheDocument()
+})
+
+// spec US3-6・FR-007：ログアウトに失敗したら、ログインしているかを確かめ直した結果に従う
+test('ログアウトに失敗し、確かめ直すとログインしたままなら、申込管理の画面と担当者名をそのまま出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  await vi.waitFor(() => expect(getMe).toHaveBeenCalledTimes(2))
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '新規登録' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+test('ログアウトに失敗し、確かめ直せなければ、確かめられなかったことを出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe)
+    .mockResolvedValueOnce({ kind: 'success', staff: loggedInStaff })
+    .mockResolvedValueOnce({ kind: 'unexpectedError' })
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  expect(
+    await screen.findByText(
+      'ログインの状態を確かめられませんでした。画面を開き直してください',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
+})
+
+test('状態の変更が 409 のあと、詳細の読み直しが unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail)
+    .mockResolvedValueOnce({
+      kind: 'success',
+      result: { ...registered, status: 'UNDER_REVIEW', version: 1 },
+    })
+    .mockResolvedValueOnce({ kind: 'unauthorized' })
+  vi.mocked(changeStatus).mockResolvedValue({
+    kind: 'conflict',
+    title: 'ほかの担当者が先に状態を変えました',
+    detail: '最新の状態を確かめてから、もう一度操作してください',
+  })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '状態の変更' })
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  expect(screen.getByLabelText('ログインID')).toBeInTheDocument()
+  expect(getDetail).toHaveBeenCalledTimes(2)
+})
+
+test('一覧が unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
+  vi.mocked(list).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  expect(screen.getByLabelText('ログインID')).toBeInTheDocument()
+  expect(screen.queryByText(/ログイン中：/)).not.toBeInTheDocument()
+})
+
+test('詳細が unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  expect(screen.getByLabelText('ログインID')).toBeInTheDocument()
+})
+
+test('登録が unauthorized を返すと期限切れを知らせ、ログインし直すと入力を残さずに一覧を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(register).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: '新規登録' }))
+  await user.type(screen.getByLabelText('氏名（漢字）'), 'テスト 太郎')
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+
+  await loginAgain(user)
+
+  expect(
+    await screen.findByRole('combobox', { name: '状態' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '登録する' }),
+  ).not.toBeInTheDocument()
+  expect(screen.queryByDisplayValue('テスト 太郎')).not.toBeInTheDocument()
+  expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument()
+})
+
+test('状態の変更が unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail).mockResolvedValue({
+    kind: 'success',
+    result: { ...registered, status: 'UNDER_REVIEW', version: 1 },
+  })
+  vi.mocked(changeStatus).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '状態の変更' })
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  expect(screen.getByLabelText('ログインID')).toBeInTheDocument()
+})
+
+test('差し戻しが unauthorized を返すと期限切れを知らせ、ログインし直すと詳細ではなく一覧を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail).mockResolvedValue({
+    kind: 'success',
+    result: { ...registered, status: 'APPROVED', version: 2 },
+  })
+  vi.mocked(correct).mockResolvedValue({ kind: 'unauthorized' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '状態の変更' })
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+
+  await loginAgain(user)
+
+  expect(
+    await screen.findByRole('button', { name: 'A00000001' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('heading', { name: '申込番号 A00000001' }),
+  ).not.toBeInTheDocument()
 })

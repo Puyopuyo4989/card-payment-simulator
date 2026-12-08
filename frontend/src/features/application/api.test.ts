@@ -27,9 +27,9 @@ const registration = {
   phoneNumber: '0000000000',
 }
 
+// 004：担当者名は送らない（ログイン中の担当者で記録する）
 const statusChange = {
   toStatus: 'UNDER_REVIEW',
-  staffName: 'テスト 担当A',
   rejectionReason: '',
   version: '0',
 }
@@ -136,10 +136,40 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
   })
 })
 
+// 004 の CSRF のトークン（contracts/auth-api.md「CSRF のトークン」、tasks T024）
+describe('POST に CSRF のトークンを付ける', () => {
+  afterEach(() => {
+    document.cookie =
+      'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+  })
+
+  test('登録・状態の変更・差し戻しは、Cookie の XSRF-TOKEN を X-XSRF-TOKEN ヘッダーで送る', async () => {
+    document.cookie = 'XSRF-TOKEN=test-token-0001; path=/'
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json(detail, { status: 200 })),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await register(registration)
+    await changeStatus('A00000001', statusChange)
+    await correct('A00000001', {
+      correctionReason: 'テスト用の差し戻し理由',
+      version: '2',
+    })
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
+      expect(init.headers['Content-Type']).toBe('application/json')
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+})
+
 // 2026-12-01 の差し戻し（contracts 7、tasks T119）
 describe('correct（差し戻し）', () => {
   const correction = {
-    staffName: 'テスト 担当C',
     correctionReason: 'テスト用の差し戻し理由',
     version: '2',
   }
@@ -165,9 +195,8 @@ describe('correct（差し戻し）', () => {
     })
   })
 
-  test('errors のある 400 は inputError（4つの項目名）', async () => {
+  test('errors のある 400 は inputError（3つの項目名。004 で担当者名をなくした）', async () => {
     const errors = [
-      { field: 'staffName', message: '担当者名を入力してください' },
       {
         field: 'correctionReason',
         message: '差し戻しの理由を入力してください',
@@ -226,7 +255,7 @@ describe('結果の種類', () => {
 
   test('errors のある 400 は inputError', async () => {
     const errors = [
-      { field: 'staffName', message: '担当者名を入力してください' },
+      { field: 'toStatus', message: '変更後の状態を指定してください' },
     ]
     stubFetch(problem(400, { errors }))
 
@@ -287,5 +316,31 @@ describe('結果の種類', () => {
     await expect(getDetail('A00000001')).resolves.toEqual({
       kind: 'unexpectedError',
     })
+  })
+})
+
+// 004 US3：ログインしていない（ログアウト・期限切れ）ときの 401（contracts/auth-api.md「共通」）
+describe('401 は unauthorized', () => {
+  const calls = {
+    一覧: () => list(),
+    詳細: () => getDetail('A00000001'),
+    登録: () => register(registration),
+    状態の変更: () => changeStatus('A00000001', statusChange),
+    差し戻し: () =>
+      correct('A00000001', {
+        correctionReason: 'テスト用の差し戻し理由',
+        version: '2',
+      }),
+  }
+
+  test.each(Object.entries(calls))('%s', async (_name, call) => {
+    stubFetch(
+      problem(401, {
+        title: 'ログインが必要です',
+        detail: 'ログインしてから、もう一度操作してください',
+      }),
+    )
+
+    await expect(call()).resolves.toEqual({ kind: 'unauthorized' })
   })
 })

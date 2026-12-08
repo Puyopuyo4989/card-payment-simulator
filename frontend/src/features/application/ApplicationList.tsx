@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { formatDateTime } from '../../shared/formatDateTime'
 import { list } from './api'
+import { useSessionExpired } from './sessionExpired'
 import { STATUS_LABELS, STATUSES } from './statusLabels'
 import type {
   ApplicationList as ListResult,
@@ -48,6 +49,7 @@ export default function ApplicationList({
   const [query, setQuery] = useState<ListQuery>(initialQuery)
   const [keywordInput, setKeywordInput] = useState(initialQuery.keyword)
   const [shown, setShown] = useState<Shown | null>(null)
+  const onSessionExpired = useSessionExpired()
   const { status, keyword, page } = query
 
   function changeQuery(next: ListQuery) {
@@ -60,6 +62,10 @@ export default function ApplicationList({
     let current = true
     list(status, { keyword, page }).then((outcome) => {
       if (!current) {
+        return
+      }
+      if (outcome.kind === 'unauthorized') {
+        onSessionExpired()
         return
       }
       if (outcome.kind === 'success') {
@@ -88,7 +94,7 @@ export default function ApplicationList({
     return () => {
       current = false
     }
-  }, [status, keyword, page])
+  }, [status, keyword, page, onSessionExpired])
 
   const { attributes: errorAttributes, message: errorMessage } = fieldErrors(
     shown?.errors ?? [],
@@ -180,7 +186,7 @@ function ListBody({
   return (
     <>
       <div className="table-wrap">
-        <table className="schedule-table">
+        <table className="schedule-table list-table">
           <thead>
             <tr>
               <th scope="col">申込番号</th>

@@ -32,7 +32,12 @@ export default function App() {
       <header className="app-header">
         <div className="app-header-inner">
           <Logo />
-          <h1 className="app-title">カード支払シミュレーション</h1>
+          {/* 狭い画面では <wbr> の位置でだけ折り返す（index.css の .app-title、004 tasks T060） */}
+          <h1 className="app-title">
+            カード支払
+            <wbr />
+            シミュレーション
+          </h1>
         </div>
       </header>
       <main className="app-main">
