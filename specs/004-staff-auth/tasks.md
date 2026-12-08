@@ -495,8 +495,9 @@ description: "申込管理の担当者のログインのタスク一覧"
       psql の中に入り、シングルクォートで UPDATE し直すと `{bcrypt}$2y$`（68文字）になり、ログインできた。また、手元のシェルに `DB_USERNAME`・`DB_NAME` がなく、
       `-U`・`-d` が空になって `role "root" does not exist` になった。quickstart.md 6 を、コンテナの中の `POSTGRES_USER`・`POSTGRES_DB` を使って psql に入り、
       中で UPDATE して `left(…, 12)`・`length(…)` で確かめる手順（EC2 でもそのまま使える形）に直した。
-- [ ] T055 PR を出す前に、スキル②（pre-pr-check）を使い、結果の一覧を PR の説明文に貼る（CLAUDE.md）。PR の説明文の先頭に「**マージの前に、EC2 の `.env` に APP_INITIAL_STAFF_* を足すこと**（quickstart.md 7）」を書く。
+- [X] T055 PR を出す前に、スキル②（pre-pr-check）を使い、結果の一覧を PR の説明文に貼る（CLAUDE.md）。PR の説明文の先頭に「**マージの前に、EC2 の `.env` に APP_INITIAL_STAFF_* を足すこと**（quickstart.md 7）」を書く。
   **完了の条件**：スキル②の結果の一覧が PR の説明文にある。人が `docs/ai-review-log.md` に記録した。
+  - **結果（2026-12-07・12-08）**：スキル②の結果の一覧を PR #47 の説明文に貼った。`docs/ai-review-log.md` の #163 に記録し、2026-12-08 に人が確かめた。
 - [ ] T056 **人が行う**：マージの前に、EC2 の `.env` に `APP_INITIAL_STAFF_LOGIN_ID`・`APP_INITIAL_STAFF_NAME`・`APP_INITIAL_STAFF_PASSWORD` を足す（quickstart.md 7 の1。パスワードは使い回さない。ADR 0015 の守る条件 2）。
   **完了の条件**：人が足したと報告した（AI は EC2 の `.env` を見ない・書かない）。
 - [ ] T057 **人が行う**：マージしてデプロイしたあと、quickstart.md 7 の 2・3 を行う（ログに「最初の担当者を作りました」が出る、EC2 でログインできる、`.env` から `APP_INITIAL_STAFF_PASSWORD` を消して再起動しても起動する）。
