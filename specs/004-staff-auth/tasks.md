@@ -500,14 +500,24 @@ description: "申込管理の担当者のログインのタスク一覧"
   - **結果（2026-12-07・12-08）**：スキル②の結果の一覧を PR #47 の説明文に貼った。`docs/ai-review-log.md` の #163 に記録し、2026-12-08 に人が確かめた。
 - [ ] T056 **人が行う**：マージの前に、EC2 の `.env` に `APP_INITIAL_STAFF_LOGIN_ID`・`APP_INITIAL_STAFF_NAME`・`APP_INITIAL_STAFF_PASSWORD` を足す（quickstart.md 7 の1。パスワードは使い回さない。ADR 0015 の守る条件 2）。
   **完了の条件**：人が足したと報告した（AI は EC2 の `.env` を見ない・書かない）。
-- [ ] T057 **人が行う**：マージしてデプロイしたあと、quickstart.md 7 の 2・3 を行う（ログに「最初の担当者を作りました」が出る、EC2 でログインできる、`.env` から `APP_INITIAL_STAFF_PASSWORD` を消して再起動しても起動する）。
+- [X] T057 **人が行う**：マージしてデプロイしたあと、quickstart.md 7 の 2・3 を行う（ログに「最初の担当者を作りました」が出る、EC2 でログインできる、`.env` から `APP_INITIAL_STAFF_PASSWORD` を消して再起動しても起動する）。
   あわせて、quickstart.md 4 の #7 を EC2 で行う（T054 から移した。2026-12-07 にユーザーが決定。手元の DB には 004 より前の履歴がないため）。
   あわせて、EC2 で `GET /login` を開き、Spring の既定のログイン画面が出ないかを見る（PR #47 のコードレビューの Minor 1。`SecurityConfig` で `loginPage` を指定していないため。データは漏れない）。
   出たら、次のスプリントで直す（004 では直さない。2026-12-08 にユーザーが決定）。
   **完了の条件**：人が確かめた結果を、このタスクの下に記録した。
   デプロイのあと、EC2 で 004 より前の履歴を持つ申込の詳細を開き、前の履歴が自己申告の名前のまま表示された（spec FR-020、US2-6）。
-- [ ] T058 004 が終わったら（PR がマージされ、T057 まで済んだら）、Phase 1 の使い捨てのブランチ `spike/staff-auth-checks` をローカルから消す（`git branch -D`。T005 で残すことにした。2026-12-03 にユーザーが決定）。
+  - **結果（2026-12-08、人が EC2 で確かめた。PR #47 をマージしてデプロイしたあと）**：すべて期待どおり。
+    - ログインの画面が出る、誤ったパスワードで共通のエラー、ログインと「ログイン中」の表示、状態を変えると履歴にログインした担当者の名前が残る、
+      ログアウトのあとすぐログインしても 403 にならない、分割払い・リボ払いの計算：すべて OK。
+    - 4 の #7：前からある申込の詳細で、004 より前の履歴は自己申告の名前のまま表示された（spec FR-020、US2-6）。
+    - Minor 1：EC2 で `GET /login` を開くと、Spring の既定のログイン画面ではなく、Whitelabel Error Page が出た。ログインの入り口は増えていない。
+      Whitelabel を出さずにアプリのエラーの画面にすることを、次のスプリントのバックログに足した（`docs/sprint-plan.md`。2026-12-08 にユーザーが決定）。
+    - 7 の3：EC2 の `.env` から `APP_INITIAL_STAFF_PASSWORD` の行を消した。担当者が DB にいれば、値がなくても起動することは、
+      2026-12-07 に手元で確かめ済み（T054 の 3 の4行目）。
+- [X] T058 004 が終わったら（PR がマージされ、T057 まで済んだら）、Phase 1 の使い捨てのブランチ `spike/staff-auth-checks` をローカルから消す（`git branch -D`。T005 で残すことにした。2026-12-03 にユーザーが決定）。
   **完了の条件**：消す前に、push していないこと（`git ls-remote --heads origin spike/staff-auth-checks` が空）と、`feature/staff-auth`・`main` に入っていないこと（`git branch --contains` に出ない）を確かめ、`git branch --list 'spike/*'` が空になった。
+  - **結果（2026-12-08）**：`git ls-remote --heads origin spike/staff-auth-checks` は空。`git branch -a --contains spike/staff-auth-checks` は spike 自身だけ
+    （main・feature/staff-auth に入っていない）。`git branch -D` で消し（was ad5e524）、`git branch --list 'spike/*'` が空になった。
 - [X] T059 申込管理のタブの中で、「ログイン中：<担当者名>」と「ログアウト」のボタンを、「新規登録」のボタンと同じ行の右端に寄せる（「新規登録」は左のまま）。
   `{fe}/ApplicationPage.tsx` と、その CSS（色・余白は `tokens.css` の既存の変数だけ）を直す。タイトル行（アプリ全体の見出し）には出さない。
   画面の幅が狭くて1行に収まらないときは、右のかたまり（ログイン中・ログアウト）が次の行に回り、右寄せのままになる。

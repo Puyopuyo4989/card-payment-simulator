@@ -137,5 +137,6 @@
   - Minor 3：ログアウトに失敗しても画面に何も出ない（`ApplicationPage.tsx` の `handleLogout`）。失敗の知らせを出し、送っている間はボタンを押せなくする
   - Minor 4：長い担当者名（最大50文字）だと、狭い幅で画面がはみ出す（`index.css` の `.toolbar-end > *` の `white-space: nowrap`）。今の名前では起きない
   - Minor 5：Spring Security が `/assets/**` にも `Cache-Control: no-cache, no-store` を付け、画面のファイルがブラウザにキャッシュされない。1人で使う規模なら実害はほぼない
-  - Minor 1（`GET /login` で既定のログイン画面が出るか）は、T057 で EC2 で確かめ、出たら直す
+  - Minor 1（`GET /login` で既定のログイン画面が出るか）：12/08 に T057 で EC2 で確かめ、既定のログイン画面は出なかった（ログインの入り口は増えていない）。
+    ただし Whitelabel Error Page が出る。Whitelabel を出さず、アプリのエラーの画面にする
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する
