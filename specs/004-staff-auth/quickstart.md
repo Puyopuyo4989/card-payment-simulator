@@ -136,7 +136,14 @@ printf '%s' "$P" | curl -s -i -c "$CJ" -b "$CJ" -H "X-XSRF-TOKEN: $(xsrf)" \
 1. EC2 の `.env` に、`APP_INITIAL_STAFF_LOGIN_ID`・`APP_INITIAL_STAFF_NAME`・`APP_INITIAL_STAFF_PASSWORD` を足す（ADR 0015 の守る条件 2 のとおり、使い回さないパスワード）。
 2. マージしてデプロイしたあと、ログに「最初の担当者を作りました」が出たこと、ログインできることを確かめる。
 3. 確かめたら、EC2 の `.env` から `APP_INITIAL_STAFF_PASSWORD` を消してよい（担当者がいれば使われない。平文のパスワードをサーバーに残さないため）。
-   消したあとに再起動しても、起動することを確かめる。
+   消したあと、アプリのコンテナを作り直して、起動することを確かめる（EC2 で今動いているイメージのタグを使う）。
+
+   ```bash
+   IMAGE_TAG=<動いているタグ> docker compose -f compose.prod.yaml up -d
+   ```
+
+   `docker compose restart` や EC2 のインスタンスの再起動では、`.env` を読み直さない（値はコンテナを作るときに入り、`restart: unless-stopped` で前の値のまま立ち上がる）。
+   それでは、値がない状態を確かめたことにならない。コンテナの中の `APP_INITIAL_STAFF_PASSWORD` の長さが0であることも確かめる。
 
 ## 8. テスト
 
