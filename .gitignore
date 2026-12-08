@@ -14,3 +14,7 @@ frontend/dist/
 frontend/coverage/
 # tsc -b（型チェック）が作る、前回の結果のファイル
 frontend/tsconfig.tsbuildinfo
+# E2E（ADR 0016）の依存と、Playwright が作る結果
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/

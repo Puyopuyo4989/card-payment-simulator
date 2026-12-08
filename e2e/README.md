@@ -1,0 +1,47 @@
+# E2E テスト（お試し）
+
+本物のブラウザ（Chromium）で、アプリを動かして確かめる。決めたことと理由は [ADR 0016](../docs/adr/0016-E2Eテスト.md)。
+
+## 最初に1回（コンテナを作り直したときも）
+
+```bash
+cd e2e
+npm ci
+npx playwright install --with-deps chromium
+```
+
+ブラウザは `~/.cache/ms-playwright` に入る（約 700MB）。
+
+## 流し方
+
+1. 起動しているアプリ（`spring-boot:run`・`npm run dev`・`java -jar`）を止める。
+2. リポジトリの直下で `./mvnw verify` を流し、`target/*.jar` を作る（E2E はこの jar を使う）。
+3. verify が終わってから、E2E を流す。**verify と同時に流さない**（メモリ不足のおそれ。CLAUDE.md）。
+
+```bash
+cd e2e
+npm test
+```
+
+`npm test`（`scripts/run.sh`）は、E2E 専用の DB（ポート 5433）を作り、アプリをポート 8081 で起動してテストを流し、終わったらアプリと DB を片づける。
+失敗すると、`test-results/` にトレースが残る（`npx playwright show-trace <trace.zip のパス>` で見られる）。
+
+## 終わったあとの確かめ（verify を流す前に）
+
+アプリと DB が残っていないことを確かめる。どちらも何も出なければよい。
+
+```bash
+docker ps -a --filter name=card-payment-e2e-db --format '{{.Names}}'
+pgrep -af 'java -jar' | grep -v pgrep
+```
+
+途中で止めて DB が残ったときは、`docker rm -f card-payment-e2e-db` で消す。
+
+## 整形
+
+`e2e/` は、ファイルを変えたときの自動の整形の対象外。変えたら確かめる。
+
+```bash
+cd e2e
+npm run format:check
+```
