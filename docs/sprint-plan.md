@@ -133,4 +133,9 @@
 - 提出：11/26（木）11:50ごろ（締切16:00）。祝日（11/23）は使わなかった
 - 判断①・②は「削るものなし」、判断③は「申込管理のMustは完了。Shouldにも進む」。どの判断でも削ったものはなく、Mustに加えて、Shouldもすべて実装した
 - 次のスプリントでやること：認証の導入（ADR 0010）、画面のE2Eテスト、hookの同時実行のぶつかりを防ぐ仕組み、Minorと使われていないコード（`list`・`findAll`）の整理、例外の依存の向き（T082）
+- 004（担当者のログイン）のコードレビューの Minor で、次のスプリントでやること（PR #47。2026-12-08 にユーザーが決定）：
+  - Minor 3：ログアウトに失敗しても画面に何も出ない（`ApplicationPage.tsx` の `handleLogout`）。失敗の知らせを出し、送っている間はボタンを押せなくする
+  - Minor 4：長い担当者名（最大50文字）だと、狭い幅で画面がはみ出す（`index.css` の `.toolbar-end > *` の `white-space: nowrap`）。今の名前では起きない
+  - Minor 5：Spring Security が `/assets/**` にも `Cache-Control: no-cache, no-store` を付け、画面のファイルがブラウザにキャッシュされない。1人で使う規模なら実害はほぼない
+  - Minor 1（`GET /login` で既定のログイン画面が出るか）は、T057 で EC2 で確かめ、出たら直す
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する

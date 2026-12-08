@@ -16,7 +16,7 @@
 申込管理（画面と API）を、ログインした担当者だけが使えるようにする。分割払い・リボ払いのシミュレーションは、今までどおりログインなしで使える。
 状態の変更と差し戻しの担当者名は、入力欄をなくし、ログインした担当者から自動で記録する。
 
-- Spring Security を入れ、サーバーのセッションと CSRF の対策でログインを守る（ADR 0014）。ログインは `formLogin` を JSON で返すように使う（R8）。
+- Spring Security を入れ、サーバーのセッションと CSRF の対策でログインを守る（ADR 0014）。ログインは `formLogin` を使い、受け取りはフォームの形（`application/x-www-form-urlencoded`）、返すのは JSON にする（R8）。
 - 担当者の表と、変更履歴の `staff_id` の列を、Flyway の `V4__staff.sql` で足す（R2、data-model.md 1）。
 - 最初の担当者は、起動のときに、担当者が0人なら環境変数から作る。値がない・誤りなら起動を止める（R10、data-model.md 3）。
 - パスワードは BCrypt（`{bcrypt}` 付き）で保存する。使える文字は半角の英数字と記号だけ（R4）。
@@ -107,14 +107,20 @@ src/test/java/com/example/cardpayment/
 ├── common/config/SecurityConfigTest.java       # ログインが要る・要らないの一覧（contracts の表）、401・403、セッション ID の付け替え
 └── cardapplication/…                           # 既存の API のテストに、ログインと CSRF を足す。担当者名の期待値を変える
 frontend/src/
+├── App.tsx                                     # 狭い幅でアプリの見出しを <wbr> の位置でだけ折り返す（T060）
+├── index.css                                   # 申込管理の上の行（新規登録は左、ログイン中・ログアウトは右端。T059）、狭い幅で見出し・タブ・ボタンを言葉の途中で折り返さない・一覧の表は横スクロール（T060）
 ├── features/auth/                              # 新しく作る：LoginForm、useAuth（me・ログイン・ログアウト）、csrf（Cookie を読む）、api
 └── features/application/
-    ├── ApplicationPage.tsx                     # ログインしていなければ LoginForm。ログイン中の表示とログアウト
+    ├── ApplicationPage.tsx                     # ログインしていなければ LoginForm。ログイン中の表示とログアウト（並びは T059）
+    ├── ApplicationList.tsx                     # 一覧の表に list-table を付け、セルを折り返さず横スクロールにする（T060）
     ├── api.ts・types.ts                        # 401 を unauthorized に。POST に X-XSRF-TOKEN
     ├── StatusChangeForm.tsx・CorrectionForm.tsx # 担当者名の入力欄を消す
     └── *.test.tsx                              # 担当者名の入力をなくす、401 のときの表示
 specs/003-card-application/                      # spec・contracts を、004 spec の「003 の要件の変更」の表のとおりに直す（Q3: A。実装の PR で）
+specs/001-installment-simulation/spec.md         # FR-023（狭い幅で言葉の途中で折り返さない・表は横スクロール）を足す（T060。2026-12-07 にユーザーが決定）
 ```
+
+T059・T060 は、T054 の画面の確認のあとに足した直し（2026-12-04・12-07。tasks.md に記録）。
 
 **Structure Decision**: 今のパッケージの分け方（機能ごとに `domain`・`repository`・`service`・`web`）に合わせ、担当者を `staff` という新しい機能のパッケージにする。
 セキュリティの設定は、シミュレーションと申込管理の両方にかかるので `common/config` に置く。画面も `features/auth` を足す。

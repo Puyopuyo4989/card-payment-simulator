@@ -173,6 +173,7 @@ AIの出力や手順を、4つの問いで疑って確かめた記録。
 | 160 | 12/07 | Error: Unable to access jarfile … | 確認 | 手順の書き方 | 手順の「…」は省略の記号だった | 本当の jar の名前に書き換えて実行した |
 | 161 | 12/07 | F：UPDATE 1 なのに新しいパスワードでログインできない。保存されたハッシュは {bcrypt}y0r5… で62文字 | 照合 | 保存されたハッシュ | ハッシュをダブルクォートの中に入れたため、$2・$1・$r5… がシェルに展開されて壊れた | psql の中でシングルクォートで UPDATE し直して {bcrypt}$2y$・68 文字になり、ログインできた。quickstart を「psql に入ってから、BEGIN の中で UPDATE し、{bcrypt}$2y$・68 を確かめてから COMMIT」に直した。本番の EC2 でもこの手順を使う |
 | 162 | 12/07 | T059・T060 を 1280px・375px・320px と分割払い・リボ払いで確かめて OK | 照合 | 貼られた画面 | レビュー役は貼られた画面の幅を 500px くらいと読みちがえた（実際は 320px） | T059・T060 を完了にした |
+| 163 | 12/07 | 004 のスキル②（T055、PR #47） | 確認 | 終わりの基準（#70） | コードレビューは Critical 0・Important 0・Minor 5、analyze は CRITICAL 0・HIGH 0・MEDIUM 1・LOW 3。verify・CI も通過 | 12/08 に、analyze の I1・T1 と Minor 2（文書）をマージの前に直した。Minor 1 は T057 で EC2 で確かめ、Minor 3〜5 はバックログへ。U1・U2 は直さない |
 
 ## 理解したこと（メモ）
 - **git hooksとGitHubのRulesetは別物**：git hooksは手元で動き、`--no-verify`で飛ばせる。Rulesetはサーバー側で動き、Bypass listが空なら飛ばせない。Claude Code hooks → git hooks → CI＋Rulesetの3層で、お互いの弱いところを補い合う（多層防御）
