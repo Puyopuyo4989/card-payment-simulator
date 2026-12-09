@@ -83,13 +83,14 @@ jobs:
 
       # E2E 専用の DB を作り、jar を起動してテストを流し、終わったら片づける（e2e/scripts/run.sh）
       # ジョブの時間切れ（timeout-minutes: 15）で打ち切られると、後の手順が動かずトレースが残らない。
-      # この手順に短い時間切れを付けて、止まったときも「失敗」で終わらせ、下の手順で結果を残す
+      # この手順に短い時間切れを付けて、止まったときも「失敗」で終わらせる。
+      # 時間切れでも、それまでに落ちたテストの結果とアプリの出力を残す（結果は下の手順の成果物、アプリの出力はこの手順のログ）
       - name: E2E を流す
         working-directory: e2e
         timeout-minutes: 10
         run: npm test
 
-      # 落ちたとき（時間切れを含む）に、トレースを見られるようにする（npx playwright show-trace <trace.zip>）
+      # 落ちたとき（時間切れを含む）に、それまでに落ちたテストのトレースを見られるようにする（npx playwright show-trace <trace.zip>）
       - name: 落ちたときの結果を残す
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
