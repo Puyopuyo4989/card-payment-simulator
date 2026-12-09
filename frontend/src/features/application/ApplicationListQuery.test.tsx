@@ -164,6 +164,58 @@ test('ページの数がない応答（Should を外したとき）では、読�
   expect(listMock).toHaveBeenCalledTimes(1)
 })
 
+test('読み込みの途中で親が知らせ先を変えたら、最後のページに直したことは新しい知らせ先に知らせる', async () => {
+  // 親がその場で作る関数を渡しても、古い関数を呼ばない（003 tasks.md Minor 10。ESLint の react-hooks/exhaustive-deps）
+  let resolveFirst: (
+    outcome: ApiOutcome<ListResult, 'status'>,
+  ) => void = () => {}
+  listMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveFirst = resolve
+    }),
+  )
+  listMock.mockResolvedValueOnce(page(1, 1))
+  const first = vi.fn()
+  const second = vi.fn()
+  const query = { status: '' as const, keyword: '', page: 2 }
+  const { rerender } = render(
+    <ApplicationList
+      onSelect={vi.fn()}
+      initialQuery={query}
+      onQueryChange={first}
+    />,
+  )
+  rerender(
+    <ApplicationList
+      onSelect={vi.fn()}
+      initialQuery={query}
+      onQueryChange={second}
+    />,
+  )
+
+  resolveFirst(page(2, 1, []))
+
+  await vi.waitFor(() => expect(listMock).toHaveBeenCalledTimes(2))
+  expect(second).toHaveBeenCalledWith({ status: '', keyword: '', page: 1 })
+  expect(first).not.toHaveBeenCalled()
+})
+
+test('親が描き直されて知らせ先が変わっても、一覧を読み直さない', async () => {
+  const { rerender } = render(
+    <ApplicationList onSelect={vi.fn()} onQueryChange={vi.fn()} />,
+  )
+  await screen.findByRole('table')
+
+  for (let i = 0; i < 3; i++) {
+    rerender(<ApplicationList onSelect={vi.fn()} onQueryChange={vi.fn()} />)
+  }
+  // 読み直しが始まるなら、ここで始まっている。
+  // この待ちは念のため。待たなくても、読み直しが起きる作りならこのテストは落ちる（2026-12-09 に確かめた）
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  expect(listMock).toHaveBeenCalledTimes(1)
+})
+
 test('「次へ」で読んだページが、件数が減って最後のページを超えていたら、最後のページを読み直す', async () => {
   const user = userEvent.setup()
   listMock.mockResolvedValueOnce(page(1, 2))

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { formatDateTime } from '../../shared/formatDateTime'
 import { list } from './api'
@@ -56,6 +56,9 @@ export default function ApplicationList({
     setQuery(next)
     onQueryChange?.(next)
   }
+  // effect の中から呼ぶ。いつも最新の onQueryChange を使い、effect の依存には入れない
+  // （入れると、描くたびに作り直されて読み直しが止まらなくなる。003 tasks.md Minor 10）
+  const changeQueryFromEffect = useEffectEvent(changeQuery)
 
   useEffect(() => {
     // 絞り込みを続けて変えたとき、古い応答で新しい一覧を上書きしない
@@ -76,7 +79,7 @@ export default function ApplicationList({
           page > lastPage
         ) {
           // 最後のページを読み直す。そのあいだは「該当なし」を出さず、今の表示のままにする
-          changeQuery({ status, keyword, page: lastPage })
+          changeQueryFromEffect({ status, keyword, page: lastPage })
           return
         }
         setShown({ result: outcome.result, errors: [], failed: false })

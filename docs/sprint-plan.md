@@ -108,7 +108,7 @@
 | 12/04（金） | 004：Phase 5（ログアウト・セッションの期限・画面）とT046a・T048a・T048bのミューテーション、Phase 6のT049〜T053、T054の主な流れをブラウザで確認。最後のverify：バックエンド1,171件・フロント389件すべて通過、フロントの行100%・分岐99.62%。終わりにT059（ログイン中・ログアウトを右端に寄せる）を実装 | 会議が重なり、予定どおり〜少し遅れ。スキル②とPRは翌週へ。T054の残り（起動が止まること・パスワードを変える手順・APIでの確かめなど）とT059のブラウザでの確認も翌週へ |
 | 12/07（月） | 004：T059は12/04に実装済みと分かった。T054の残り（A〜G）をすべて手で確認し、quickstartのログインの例とパスワードを変える手順を直した。狭い画面の直しT060を足し、1280px・375px・320pxで確認。001のspecにFR-023（狭い幅での折り返し）を追加 | 手で確かめる作業で見つかったことが多く、スキル②・PR・デプロイは12/08へ。T054の#7（004より前の履歴）はT057（デプロイのあとEC2）へ移した。残り：T055 → T056（EC2の.env）→ マージ・デプロイ → T057 → T058 |
 | 12/08（火） | 004を本番に反映してEC2で確かめた（T055〜T058完了、PR #47）。EC2の.envからパスワードの行を消し、アプリのコンテナを作り直して、ログインできることを確かめた。Claude Codeの答え方を、やさしいタメ口に変えた（個人のCLAUDE.md、スキル①②に1行。PR #49）。E2E（Playwright）のお試しをして（1回17〜27秒、メモリ0.7GB、ブラウザ700MB、わざと壊すと落ちる）、本格的に入れると決めた（ADR 0016はProposed） | 予定どおり。004は完了。次の候補：自分の担当だけ見る（機能の改善①）、ESLint・dependabot・CodeQL、Minor 3〜5、Whitelabel |
-| 12/09（水） | 開発環境をCodespacesから新しいPC（Windows 11・WSL2・Docker Desktop・Dev Containers）に移し、Java・Node・Python・Docker・DBの箱・lefthook・hook・メモリが動くことを確かめた。VS CodeのJavaの拡張機能を止めると、verifyのときの使用メモリが6.4GBから4.4GBに減った。E2Eを本格的に入れた：テスト4本（4本とも通過、12秒）、CIに別のジョブ（最初は必須にしない）、作業環境を作るときにブラウザを入れる、ADR 0016をAccepted。コードレビューのImportant 1件（CIでアプリの起動の失敗の理由が見えない）とMinor 2件を直し、わざと壊して確かめた。devcontainerのロックファイルをコミットした | CIのe2eのジョブがGitHubで安定するかを見て、必須のチェックにする時期を決める（安定の条件はまだ決めていない）。コードレビューのMinor 6件はバックログへ。箱を作り直したときに、ブラウザが自動で入るかを確かめる |
+| 12/09（水） | 開発環境をCodespacesから新しいPC（Windows 11・WSL2・Docker Desktop・Dev Containers）に移し、Java・Node・Python・Docker・DBの箱・lefthook・hook・メモリが動くことを確かめた。VS CodeのJavaの拡張機能を止めると、verifyのときの使用メモリが6.4GBから4.4GBに減った。E2Eを本格的に入れた：テスト4本（4本とも通過、12秒）、CIに別のジョブ（最初は必須にしない）、作業環境を作るときにブラウザを入れる、ADR 0016をAccepted。コードレビューのImportant 1件（CIでアプリの起動の失敗の理由が見えない）とMinor 2件を直し、わざと壊して確かめた。devcontainerのロックファイルをコミットした。午後：画面のコードにESLintを入れた（ADR 0017、型を見ない版でverifyに入れる。verifyは58秒・メモリ最大4.2GB）。ESLintの指摘1件（一覧のeffectの依存）はuseEffectEventで直し、003のMinor 10の「今は変えない」を変更した（テストを先に書いて落ちることを確認）。typescript-eslintがTypeScript 7に対応していないため、TypeScript 6と7を並べて入れた。7日の決まりを間接の部品にも当てはめ、npm install --beforeで入れることをADR 0008に足した | CIのe2eのジョブがGitHubで安定するかを見て、必須のチェックにする時期を決める（安定の条件はまだ決めていない）。コードレビューのMinor 6件はバックログへ。箱を作り直したときに、ブラウザが自動で入るかを確かめる。ESLintの2回目（型を見る版・76件・hook）、Semgrep・SonarQubeの検討はバックログへ |
 
 ## 遅れたときに削る順番
 1. 申込管理のShould（キーワード検索・ページ分け）
@@ -148,4 +148,15 @@
   - E2E 用の DB のイメージ（`postgres:18.6`）を、タグではなくハッシュ（ダイジェスト）で固定するか。compose.yaml・Testcontainers と同じ形なので、ADR 0008 の範囲に入れるかから決める
   - `e2e/tests/simulation-without-login.spec.ts` だけ、CSS のクラス（`dl.summary`）で画面の部品を探している。見た目の直しで壊れやすいので、役割や名前で探す形にする
   - `e2e/` の整形（Prettier）を、lefthook と CI のどちらも確かめていない。CI の e2e のジョブに `npm run format:check` を足す（約1秒）
+- ESLint の2回目の PR（ADR 0017。2026-12-09 にユーザーが決定）：
+  - 決まりを「型を見る版」（`tseslint.configs.recommendedTypeChecked`）に上げ、今のコードへの指摘 76 件（アプリ 34・テスト 42、自動で直せるものは 0）を直す。
+    アプリ：関数の取り出し方（`unbound-method`）14、非同期の処理をそのまま渡している（`no-misused-promises`）7、放っておいている（`no-floating-promises`）5、型があいまいなまま受け取っている（`no-unsafe-assignment`）7 など。
+    テストの 42 件は、直すか、テストのコードだけ一部の決まりを止めるかを、そのとき決める
+  - ファイルを変えたあとの hook（`.claude/hooks/format_and_test.py`）に ESLint を入れる（1ファイル約 2.4 秒）。hook のテストも足す
+  - 設定の書き方を、古い `tseslint.config(...)` から、今すすめられている `defineConfig`（`eslint/config`）に変える。動きは同じ（1回目のコードレビューの Minor）
+  - 設定に直接書いている React の版（`settings.react.version: '19.3'`）を、React を上げてもずれない形（`'detect'` など）にする。React を先に上げるなら、そのときに直す（1回目のコードレビューの Minor）
+  - ESLint の設定ファイル自身（`frontend/eslint.config.js`）をチェックに入れる。今は `eslint .` で読まれるが、どの決まりも当たっていない（2回目のコードレビューの Minor）
+- Semgrep（独自の決まりやセキュリティの見張り。ADR 0017 の「ほかの案」）：金額に `double`・`float` を使わないことの確認（今はスキル②の grep）を、Semgrep の決まりに置きかえる案を含めて検討する
+- SonarQube（プロジェクト全体の健康診断：重複・複雑さ・セキュリティなど。サーバーが要る。ADR 0017 の「ほかの案」）：全体を定期的に見る道具として、入れるかを検討する
+- Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する

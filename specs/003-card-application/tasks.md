@@ -372,6 +372,9 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   `{fe}/ApplicationList.tsx` の effect（`list` を呼ぶもの）の中で、最後のページに直すときに `changeQuery` → `onQueryChange` を呼んでいるが、依存の配列は `[status, keyword, page]` だけ。
   今は `onQueryChange` に変わらない関数（`ApplicationPage` の `setListQuery`）を渡しているので実害はないが、親がその場で作る関数を渡すと古い関数が呼ばれうる。
   「`onQueryChange` は変わらない関数を渡す」とコメントに書くか、ref に入れて呼ぶ
+  - 【2026-12-09 に直した（ユーザーが決定を変更）】ESLint（ADR 0017）の `react-hooks/exhaustive-deps` がこの箇所を指摘したため、
+    effect の中からは `useEffectEvent` で作った関数を呼ぶようにした（依存に入れずに、いつも最新の `onQueryChange` を使う）。
+    `ApplicationListQuery.test.tsx` に「読み込みの途中で親が知らせ先を変えたら、新しい知らせ先に知らせる」「親が描き直されても読み直さない」の2つを足した
 - Minor 11【2026-12-01、同じレビューの Minor 2。今回はコードを変えない】：登録の直後の画面（`RegistrationComplete`）で「続けて登録する」「一覧に戻る」を押すと、
   押したボタンが画面から消えて、フォーカスが body に落ちる（キーボード・読み上げの利用者が位置を見失う）。詳細の「一覧に戻る」など、今までの戻り方も同じで、このブランチで新しく生じたものではない。
   移った先の見出しや最初の入力欄にフォーカスを移すかを検討する
