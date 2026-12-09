@@ -150,6 +150,17 @@
                         </configuration>
                     </execution>
                     <execution>
+                        <!-- 画面のコードの linter。設定は frontend/eslint.config.js。注意（warning）も失敗にする（ADR 0017） -->
+                        <id>npm-run-lint</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run lint</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <!-- 閾値は frontend/vite.config.ts の coverage.thresholds（ADR 0006） -->
                         <id>npm-run-coverage</id>
                         <phase>verify</phase>
