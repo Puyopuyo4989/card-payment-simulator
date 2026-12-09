@@ -32,9 +32,8 @@ jobs:
       - name: ビルド・テスト・カバレッジを確認する
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
-      # テストに通った jar を deploy のジョブに渡す（Build once。ADR 0009）
-      - name: jar を deploy のジョブに渡す
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      # テストに通った jar を e2e と deploy のジョブに渡す（Build once。ADR 0009・0016）
+      - name: jar を e2e と deploy のジョブに渡す
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-jar
@@ -42,6 +41,60 @@ jobs:
           path: target/*.jar
           if-no-files-found: error
           retention-days: 1
+
+  # E2E（ADR 0016）。verify で作った jar を動かし、本物のブラウザ（Chromium）で確かめる。
+  # 最初は、落ちてもマージを止めない：Ruleset の必須のチェックに入れず、deploy も e2e を待たない。
+  # 安定したら、Ruleset の必須のチェックに足す（ADR 0016）。
+  e2e:
+    needs: verify
+    runs-on: ubuntu-latest
+    # 手元では 12 秒。ブラウザと OS の部品のインストール（毎回）と、DB のイメージの取得の分を見て、余裕を持たせる
+    timeout-minutes: 15
+    steps:
+      - name: リポジトリを取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: verify のジョブで作った jar を受け取る
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-jar
+          path: target
+
+      - name: Java 25（Temurin）を用意する（jar を動かすため）
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Node.js を用意する（devcontainer と同じ版）
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: E2E の依存を入れる
+        working-directory: e2e
+        run: npm ci
+
+      - name: Playwright のブラウザ（Chromium）と OS の部品を入れる
+        working-directory: e2e
+        run: npx --no-install playwright install --with-deps chromium
+
+      # E2E 専用の DB を作り、jar を起動してテストを流し、終わったら片づける（e2e/scripts/run.sh）
+      - name: E2E を流す
+        working-directory: e2e
+        run: npm test
+
+      # 落ちたときに、トレースを見られるようにする（npx playwright show-trace <trace.zip>）
+      - name: 落ちたときの結果を残す
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-test-results
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # main への push で、verify が成功したときだけ EC2 に反映する（ADR 0009）
   deploy:
