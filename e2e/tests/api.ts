@@ -39,8 +39,8 @@ async function postJson(
   return response.json()
 }
 
-/** 申込を1件登録し、「申込 → 審査中 → 承認」まで進める。値は架空（原則IV） */
-export async function createApprovedApplication(request: APIRequestContext) {
+/** 申込を1件登録し、「申込 → 審査中」まで進める。値は架空（原則IV） */
+export async function createReviewingApplication(request: APIRequestContext) {
   const created = await postJson(
     request,
     '/api/card-applications',
@@ -61,14 +61,33 @@ export async function createApprovedApplication(request: APIRequestContext) {
     { toStatus: 'UNDER_REVIEW', version: String(created.version) },
     200,
   )
+  expect(reviewing.status).toBe('UNDER_REVIEW')
+  return reviewing
+}
+
+/** 申込を1件登録し、「申込 → 審査中 → 承認」まで進める */
+export async function createApprovedApplication(request: APIRequestContext) {
+  const reviewing = await createReviewingApplication(request)
   const approved = await postJson(
     request,
-    `/api/card-applications/${number}/status-changes`,
+    `/api/card-applications/${reviewing.applicationNumber}/status-changes`,
     { toStatus: 'APPROVED', version: String(reviewing.version) },
     200,
   )
   expect(approved.status).toBe('APPROVED')
   return approved
+}
+
+/** 申込の詳細を API で読む（画面の操作のあと、サーバーの状態を確かめるため） */
+export async function getDetailByApi(
+  request: APIRequestContext,
+  applicationNumber: string,
+): Promise<Detail> {
+  const response = await request.get(
+    `/api/card-applications/${applicationNumber}`,
+  )
+  expect(response.status()).toBe(200)
+  return response.json()
 }
 
 /** ほかの担当者の操作として、先に差し戻す */

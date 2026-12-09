@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { correctByApi, createApprovedApplication, loginByApi } from './api'
-import { E2E_STAFF } from './testStaff'
+import { loginByUi, openApplicationTab } from './ui'
 
 /**
  * 003 spec FR-029：差し戻しで 409 になったとき、詳細が読み直されて差し戻しの欄が消えたあとも、
@@ -15,11 +15,8 @@ test('差し戻しで409になったとき、詳細が審査中に読み直さ�
   const approved = await createApprovedApplication(request)
 
   // 画面でログインし、その申込の詳細を開いて、差し戻しの確認まで進める
-  await page.goto('/')
-  await page.getByRole('tab', { name: '申込管理' }).click()
-  await page.getByLabel('ログインID').fill(E2E_STAFF.loginId)
-  await page.getByLabel('パスワード').fill(E2E_STAFF.password)
-  await page.getByRole('button', { name: 'ログイン', exact: true }).click()
+  await openApplicationTab(page)
+  await loginByUi(page)
   await page
     .getByRole('button', { name: approved.applicationNumber, exact: true })
     .click()
