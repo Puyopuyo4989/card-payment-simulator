@@ -53,6 +53,9 @@ Accepted（2026-12-09）
 - TypeScript の公式の案内（TypeScript 7.0 の発表の「Running Side-by-Side with TypeScript 6.0」）のとおり、npm の別名で並べて入れる：
   - `"typescript": "npm:@typescript/typescript6@6.0.2"`：ESLint が読む（中で TypeScript 6.0.3 を使う）
   - `"@typescript/native": "npm:typescript@7.0.2"`：`tsc`（型チェック・`npm run build`）は今までどおり 7.0.2
+- `npm run build` の型チェックは、7.0.2 の `tsc` を道のりで名指しする（`node node_modules/@typescript/native/bin/tsc`）。
+  6.0 の互換パッケージが中で使う `typescript@6.0.3` も `tsc` という名前のコマンドを持ち、`node_modules/.bin/tsc` がどちらを指すかは、npm が部品を並べる順で決まるため。
+  7 で動いていることは `cd frontend && node node_modules/@typescript/native/bin/tsc --version`（`Version 7.0.2`）で確かめられる
 - **やめる条件**：`typescript-eslint` が TypeScript 7 に対応したら、`typescript` を 7 に戻し、`@typescript/native` を消す。
 
 ### 版

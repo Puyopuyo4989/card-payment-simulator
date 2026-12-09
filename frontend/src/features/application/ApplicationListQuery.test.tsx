@@ -209,7 +209,8 @@ test('親が描き直されて知らせ先が変わっても、一覧を読み�
   for (let i = 0; i < 3; i++) {
     rerender(<ApplicationList onSelect={vi.fn()} onQueryChange={vi.fn()} />)
   }
-  // 読み直しが始まるなら、ここで始まっている
+  // 読み直しが始まるなら、ここで始まっている。
+  // この待ちは念のため。待たなくても、読み直しが起きる作りならこのテストは落ちる（2026-12-09 に確かめた）
   await new Promise((resolve) => setTimeout(resolve, 50))
 
   expect(listMock).toHaveBeenCalledTimes(1)
