@@ -155,6 +155,7 @@
   - ファイルを変えたあとの hook（`.claude/hooks/format_and_test.py`）に ESLint を入れる（1ファイル約 2.4 秒）。hook のテストも足す
   - 設定の書き方を、古い `tseslint.config(...)` から、今すすめられている `defineConfig`（`eslint/config`）に変える。動きは同じ（1回目のコードレビューの Minor）
   - 設定に直接書いている React の版（`settings.react.version: '19.3'`）を、React を上げてもずれない形（`'detect'` など）にする。React を先に上げるなら、そのときに直す（1回目のコードレビューの Minor）
+  - ESLint の設定ファイル自身（`frontend/eslint.config.js`）をチェックに入れる。今は `eslint .` で読まれるが、どの決まりも当たっていない（2回目のコードレビューの Minor）
 - Semgrep（独自の決まりやセキュリティの見張り。ADR 0017 の「ほかの案」）：金額に `double`・`float` を使わないことの確認（今はスキル②の grep）を、Semgrep の決まりに置きかえる案を含めて検討する
 - SonarQube（プロジェクト全体の健康診断：重複・複雑さ・セキュリティなど。サーバーが要る。ADR 0017 の「ほかの案」）：全体を定期的に見る道具として、入れるかを検討する
 - Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
