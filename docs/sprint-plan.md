@@ -153,6 +153,9 @@
     アプリ：関数の取り出し方（`unbound-method`）14、非同期の処理をそのまま渡している（`no-misused-promises`）7、放っておいている（`no-floating-promises`）5、型があいまいなまま受け取っている（`no-unsafe-assignment`）7 など。
     テストの 42 件は、直すか、テストのコードだけ一部の決まりを止めるかを、そのとき決める
   - ファイルを変えたあとの hook（`.claude/hooks/format_and_test.py`）に ESLint を入れる（1ファイル約 2.4 秒）。hook のテストも足す
+  - 設定の書き方を、古い `tseslint.config(...)` から、今すすめられている `defineConfig`（`eslint/config`）に変える。動きは同じ（1回目のコードレビューの Minor）
+  - 設定に直接書いている React の版（`settings.react.version: '19.3'`）を、React を上げてもずれない形（`'detect'` など）にする。React を先に上げるなら、そのときに直す（1回目のコードレビューの Minor）
 - Semgrep（独自の決まりやセキュリティの見張り。ADR 0017 の「ほかの案」）：金額に `double`・`float` を使わないことの確認（今はスキル②の grep）を、Semgrep の決まりに置きかえる案を含めて検討する
 - SonarQube（プロジェクト全体の健康診断：重複・複雑さ・セキュリティなど。サーバーが要る。ADR 0017 の「ほかの案」）：全体を定期的に見る道具として、入れるかを検討する
+- Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する
