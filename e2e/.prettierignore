@@ -1,0 +1,4 @@
+# Playwright が作る結果は整形しない
+test-results/
+playwright-report/
+package-lock.json
