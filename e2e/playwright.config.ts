@@ -24,7 +24,9 @@ export default defineConfig({
     // 前の回のアプリが残っていたら、それを使わずに失敗させる（古い jar で流さないため）
     reuseExistingServer: false,
     timeout: 120_000,
-    stdout: 'ignore',
+    // アプリのログ（起動の失敗の理由も）は stdout に出る。CI では、落ちた理由を後から見られるように出す。
+    // 手元では、テストの結果が読みにくくならないように出さない（GitHub Actions は CI=true を付ける）
+    stdout: process.env.CI ? 'pipe' : 'ignore',
     stderr: 'pipe',
     env: {
       SERVER_PORT: String(APP_PORT),

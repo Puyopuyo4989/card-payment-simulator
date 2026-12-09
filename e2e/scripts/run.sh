@@ -45,7 +45,12 @@ for _ in $(seq 1 60); do
   fi
   sleep 1
 done
-docker exec "$DB_CONTAINER" pg_isready -h 127.0.0.1 -U card_payment_e2e -d card_payment_e2e >/dev/null
+if ! docker exec "$DB_CONTAINER" pg_isready -h 127.0.0.1 -U card_payment_e2e -d card_payment_e2e >/dev/null 2>&1; then
+  # 終わるとコンテナを消すので、理由を見られるように、消す前にログを出す
+  echo "!! E2E 用の DB が 60 秒たっても接続を受け付けなかった。DB のコンテナのログ：" >&2
+  docker logs "$DB_CONTAINER" >&2 2>&1 || echo "!! DB のコンテナがもうない（起動に失敗して止まった）" >&2
+  exit 1
+fi
 
 echo "==> テストを流す"
 npx playwright test "$@"
