@@ -33,7 +33,7 @@
 | [0013](0013-承認・否決のあとの差し戻し.md) | 承認・否決のあとの差し戻しを認める | Accepted |
 | [0014](0014-認証の方式.md) | 認証の方式：セッションと CSRF の対策 | Accepted |
 | [0015](0015-HTTPSを入れない.md) | HTTPS を入れない | Accepted |
-| [0016](0016-E2Eテスト.md) | E2E テスト：Playwright（お試し） | Proposed |
+| [0016](0016-E2Eテスト.md) | E2E テスト：Playwright | Accepted |
 
 ## TODO が残っているもの
 

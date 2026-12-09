@@ -1,16 +1,30 @@
-# E2E テスト（お試し）
+# E2E テスト
 
 本物のブラウザ（Chromium）で、アプリを動かして確かめる。決めたことと理由は [ADR 0016](../docs/adr/0016-E2Eテスト.md)。
 
-## 最初に1回（コンテナを作り直したときも）
+## テスト（4本）
+
+画面・サーバー・DB をつながないと確かめられない動きに絞っている。テストの準備と「ほかの担当者の操作」は API（`tests/api.ts`）で行い、確かめたい操作だけを画面（`tests/ui.ts`）で行う。
+
+| ファイル                                 | 確かめること                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `tests/correction-conflict.spec.ts`      | 差し戻しで 409 になったとき、詳細が審査中に読み直されても 409 のメッセージが残る（003 FR-029）           |
+| `tests/logout-relogin.spec.ts`           | ログアウトして、すぐもう一度ログインしても 403 にならずにログインできる（004 US3-1・FR-007）             |
+| `tests/session-expired.spec.ts`          | 期限が切れたあとに状態を変えると、変更されずに期限切れのログインの画面になる（004 US3-4・US3-5・FR-009） |
+| `tests/simulation-without-login.spec.ts` | ログインせずに分割払いを計算すると、結果が出る（004 FR-002・SC-004）                                     |
+
+## 準備（ふだんは自動）
+
+作業環境の箱（devcontainer）を作るときに、`.devcontainer/post-create.sh` が、依存とブラウザ（Chromium）と OS の部品を入れる。
+ブラウザは `~/.cache/ms-playwright` に入る（約 700MB）。
+
+箱を作ったときに入れられなかった（post-create.sh が `!! Playwright のブラウザを入れられなかった` と表示した）ときは、手で入れる。
 
 ```bash
 cd e2e
 npm ci
 npx playwright install --with-deps chromium
 ```
-
-ブラウザは `~/.cache/ms-playwright` に入る（約 700MB）。
 
 ## 流し方
 
@@ -36,6 +50,14 @@ pgrep -af 'java -jar' | grep -v pgrep
 ```
 
 途中で止めて DB が残ったときは、`docker rm -f card-payment-e2e-db` で消す。
+
+## CI
+
+PR と main への push で、`verify` のあとに、別のジョブ `e2e` が流れる（`.github/workflows/ci.yml`）。`verify` で作った jar を使う。
+
+- 今は、**落ちてもマージは止まらない**（Ruleset の必須のチェックではない）。PR では `e2e` の結果を見て、落ちていたら理由を確かめる。
+- 落ちたときは、トレースが成果物 `e2e-test-results` に7日残る。ダウンロードして `npx playwright show-trace <trace.zip のパス>` で見る。
+- 安定したら、必須のチェックにする（ADR 0016）。
 
 ## 整形
 
