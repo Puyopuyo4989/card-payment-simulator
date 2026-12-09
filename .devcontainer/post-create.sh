@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Codespace（devcontainer）を作ったあとに1回だけ動く。
-# Claude Code と Superpowers プラグイン、git hooks（lefthook・gitleaks）を入れる。
+# Claude Code と Superpowers プラグイン、git hooks（lefthook・gitleaks）、E2E のブラウザ（Playwright）を入れる。
 set -euo pipefail
 
 CLAUDE_BIN="$HOME/.local/bin/claude"
@@ -66,6 +66,17 @@ tar -xzf "$TMP_DIR/$GITLEAKS_FILE" -C "$BIN_DIR" gitleaks
 
 echo "==> フロントの依存（Prettier を含む）を入れる"
 npm ci --prefix frontend
+
+# E2E（ADR 0016）。ブラウザ（約 700MB）は ~/.cache/ms-playwright に入り、コンテナを作り直すと消えるので、ここで毎回入れる。
+# --with-deps で、Chromium が使う OS の部品（apt のパッケージ）も入れる（sudo を使う）。
+echo "==> E2E の依存と、Playwright のブラウザ（Chromium）と OS の部品を入れる"
+if npm ci --prefix e2e && (cd e2e && npx --no-install playwright install --with-deps chromium); then
+  echo "==> Playwright のブラウザを入れた"
+else
+  # ブラウザが入らなくても、コンテナ自体は使えるようにする（失敗は表示して続ける）。
+  echo "!! Playwright のブラウザを入れられなかった。E2E を流す前に、ターミナルで次を実行する：" >&2
+  echo "   cd e2e && npm ci && npx playwright install --with-deps chromium" >&2
+fi
 
 # Claude Code の PostToolUse hook（format_and_test.py）はコマンド 1 つを 25 秒で打ち切る。
 # 初回の ./mvnw は Maven 本体・依存・Spotless（google-java-format）のダウンロードで遅いので、ここで済ませておく。
