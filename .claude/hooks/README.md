@@ -91,7 +91,7 @@ python3 -m unittest discover -s .claude/hooks/tests -v
 
 | 変更したファイル | やること |
 |------------------|----------|
-| `src/**/*.java` | そのファイルだけを Spotless（`spotless:apply`）でフォーマットする。テストは動かさない（Stop の hook の `verify_on_stop.py` で動かす） |
+| `src/**/*.java` | そのファイルだけを Spotless（`spotless:apply`）でフォーマットする。アプリのコード（`src/main/java`）なら、続けて金額の決まり（Semgrep。`tools/semgrep/run.sh`。小数を使っていないか）で確かめる（ADR 0018。約 1.7 秒）。テストは動かさない（Stop の hook の `verify_on_stop.py` で動かす） |
 | `frontend/src/**/*.ts`, `*.tsx` | そのファイルを Prettier でフォーマットし、`vitest related` でそのファイルに関係するテストだけを動かす |
 | それ以外 | 何もしない |
 | （上の2つで）ほかの Maven のビルドが動いている | 何も動かさず、飛ばした理由を `additionalContext` で Claude に伝える（止めない）。下の「[ほかのビルドとぶつからないようにする](#ほかのビルドとぶつからないようにするother_buildspy)」 |
@@ -108,7 +108,8 @@ PostToolUse の時点で編集は済んでいるので、編集が取り消さ�
 | hook 全体 | 60 秒 | `.claude/settings.json` の `PostToolUse` の `timeout` |
 | コマンド 1 つ | 25 秒 | `format_and_test.py` の `COMMAND_TIMEOUT` |
 
-フロントは 2 つのコマンド（Prettier と vitest related）を順に動かすので、合わせても 60 秒に収まるよう 25 秒にしています。
+フロントは 2 つのコマンド（Prettier と vitest related）を、アプリの Java のコードは 2 つのコマンド（Spotless と Semgrep）を順に動かすので、合わせても 60 秒に収まるよう 25 秒にしています。
+Semgrep が入っていないときは、`tools/semgrep/run.sh` が入れ方を出して終了コード 127 で終わり、それを失敗として Claude に返します。
 コマンドが 25 秒を超えたときは、`25 秒でタイムアウトしました` を失敗として Claude に返します。
 どちらかの秒数を変えるときは、もう一方も見直してください。
 

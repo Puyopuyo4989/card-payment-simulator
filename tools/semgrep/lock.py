@@ -49,7 +49,7 @@ def write(path: Path, header: list, entries: list) -> None:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--before", required=True, help="YYYY-MM-DD。この日より前に公開された版だけを使う")
-    p.add_argument("--pip", required=True, help="pip の版（--uploaded-prior-to がある 26.0 以降）")
+    p.add_argument("--pip", required=True, help="pip の版（--uploaded-prior-to がある版。26.3 で確かめた）")
     p.add_argument("--semgrep", required=True, help="Semgrep の版")
     args = p.parse_args()
     cutoff = datetime.date.fromisoformat(args.before).isoformat()
