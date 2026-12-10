@@ -31,6 +31,10 @@ fi
 exit 0
 """
 
+# tools/semgrep/run.sh の偽物。引数の頭に「run.sh」を付けて記録し（Spotless の呼び出しと見分ける）、
+# FAKE_FAIL_ON="run.sh" で失敗させられるようにする
+FAKE_SEMGREP_RUN = FAKE_COMMAND.replace("$*", "run.sh $*")
+
 
 class HookTestCase(unittest.TestCase):
     def setUp(self):
@@ -40,10 +44,14 @@ class HookTestCase(unittest.TestCase):
         self.bin = self.project / "fake-bin"
         self.bin.mkdir()
         (self.project / "frontend").mkdir()
+        (self.project / "tools" / "semgrep").mkdir(parents=True)
         self.log = self.project / "calls.log"
         for path in (self.project / "mvnw", self.bin / "npx"):
             path.write_text(FAKE_COMMAND)
             path.chmod(0o755)
+        semgrep_run = self.project / "tools" / "semgrep" / "run.sh"
+        semgrep_run.write_text(FAKE_SEMGREP_RUN)
+        semgrep_run.chmod(0o755)
 
     def run_hook(self, file_path, tool_name="Edit", fail_on="", extra_env=None, under_build=False):
         payload = json.dumps(
@@ -101,7 +109,7 @@ class HookTestCase(unittest.TestCase):
 
 
 class TestJava(HookTestCase):
-    def test_formats_only_that_file_with_spotless(self):
+    def test_formats_only_that_file_with_spotless_then_checks_money_rule(self):
         for tool in ("Edit", "Write", "MultiEdit"):
             with self.subTest(tool=tool):
                 self.log.unlink(missing_ok=True)
@@ -114,15 +122,25 @@ class TestJava(HookTestCase):
                         (
                             str(self.project),
                             f"--quiet --batch-mode spotless:apply -DspotlessFiles=\\Q{target}\\E",
-                        )
+                        ),
+                        (str(self.project), f"run.sh {target}"),
                     ],
                 )
 
-    def test_test_sources_are_also_formatted(self):
+    def test_test_sources_are_formatted_but_not_checked_by_money_rule(self):
+        # 金額の決まり（Semgrep）の対象はアプリのコードだけ（ADR 0018。スキル①②の grep と同じ）
         proc = self.run_hook(self.path("src/test/java/com/example/FooTest.java"))
         self.assertSilent(proc)
         self.assertEqual(len(self.calls()), 1)
         self.assertIn("spotless:apply", self.calls()[0][1])
+
+    def test_money_rule_violation_is_returned_to_claude(self):
+        proc = self.run_hook(self.path("src/main/java/com/example/Foo.java"), fail_on="run.sh")
+        self.assertBlockedWith(proc, "Semgrep", "FAKE FAILURE", "Foo.java")
+
+    def test_spotless_failure_stops_before_money_rule(self):
+        self.run_hook(self.path("src/main/java/com/example/Foo.java"), fail_on="spotless:apply")
+        self.assertEqual([args for _, args in self.calls() if args.startswith("run.sh")], [])
 
     def test_does_not_run_tests(self):
         self.run_hook(self.path("src/main/java/com/example/Foo.java"))

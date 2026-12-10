@@ -4,6 +4,8 @@
 対象:
   - src/**/*.java
       そのファイルだけを Spotless（spotless:apply）でフォーマットする。
+      アプリのコード（src/main/java）なら、続けて金額の決まり（Semgrep の tools/semgrep/run.sh。
+      小数を使っていないか）で確かめる（ADR 0018）。
       テストは動かさない（Stop の hook の verify_on_stop.py で動かす）。
   - frontend/src/**/*.ts, frontend/src/**/*.tsx
       そのファイルを Prettier でフォーマットし、
@@ -61,13 +63,18 @@ def classify(file_path: str, project_dir: str):
 
 def java_commands(abs_path: str, project_dir: str) -> list:
     # spotlessFiles は「絶対パスに完全一致する正規表現」。. などを文字どおりに扱うため \Q...\E で囲む
-    return [
+    commands = [
         (
             "Spotless",
             ["./mvnw", "--quiet", "--batch-mode", "spotless:apply", f"-DspotlessFiles=\\Q{abs_path}\\E"],
             project_dir,
         )
     ]
+    # 金額の決まりの対象はアプリのコードだけ（スキル①②の grep と同じ）。1ファイル約2秒
+    rel = PurePosixPath(Path(abs_path).relative_to(Path(project_dir).resolve()).as_posix())
+    if rel.parts[:3] == ("src", "main", "java"):
+        commands.append(("Semgrep（金額の決まり）", ["tools/semgrep/run.sh", abs_path], project_dir))
+    return commands
 
 
 def frontend_commands(abs_path: str, project_dir: str) -> list:
