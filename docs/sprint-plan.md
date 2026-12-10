@@ -109,6 +109,7 @@
 | 12/07（月） | 004：T059は12/04に実装済みと分かった。T054の残り（A〜G）をすべて手で確認し、quickstartのログインの例とパスワードを変える手順を直した。狭い画面の直しT060を足し、1280px・375px・320pxで確認。001のspecにFR-023（狭い幅での折り返し）を追加 | 手で確かめる作業で見つかったことが多く、スキル②・PR・デプロイは12/08へ。T054の#7（004より前の履歴）はT057（デプロイのあとEC2）へ移した。残り：T055 → T056（EC2の.env）→ マージ・デプロイ → T057 → T058 |
 | 12/08（火） | 004を本番に反映してEC2で確かめた（T055〜T058完了、PR #47）。EC2の.envからパスワードの行を消し、アプリのコンテナを作り直して、ログインできることを確かめた。Claude Codeの答え方を、やさしいタメ口に変えた（個人のCLAUDE.md、スキル①②に1行。PR #49）。E2E（Playwright）のお試しをして（1回17〜27秒、メモリ0.7GB、ブラウザ700MB、わざと壊すと落ちる）、本格的に入れると決めた（ADR 0016はProposed） | 予定どおり。004は完了。次の候補：自分の担当だけ見る（機能の改善①）、ESLint・dependabot・CodeQL、Minor 3〜5、Whitelabel |
 | 12/09（水） | 開発環境をCodespacesから新しいPC（Windows 11・WSL2・Docker Desktop・Dev Containers）に移し、Java・Node・Python・Docker・DBの箱・lefthook・hook・メモリが動くことを確かめた。VS CodeのJavaの拡張機能を止めると、verifyのときの使用メモリが6.4GBから4.4GBに減った。E2Eを本格的に入れた：テスト4本（4本とも通過、12秒）、CIに別のジョブ（最初は必須にしない）、作業環境を作るときにブラウザを入れる、ADR 0016をAccepted。コードレビューのImportant 1件（CIでアプリの起動の失敗の理由が見えない）とMinor 2件を直し、わざと壊して確かめた。devcontainerのロックファイルをコミットした。午後：画面のコードにESLintを入れた（ADR 0017、型を見ない版でverifyに入れる。verifyは58秒・メモリ最大4.2GB）。ESLintの指摘1件（一覧のeffectの依存）はuseEffectEventで直し、003のMinor 10の「今は変えない」を変更した（テストを先に書いて落ちることを確認）。typescript-eslintがTypeScript 7に対応していないため、TypeScript 6と7を並べて入れた。7日の決まりを間接の部品にも当てはめ、npm install --beforeで入れることをADR 0008に足した。PR #50（E2E）・#51（ESLintの1回目）をマージし、Codespacesを消した。何もしていないときの使用メモリは約4.1GBから2.3GBに減った（JavaとPythonの拡張機能を止めた） | CIのe2eのジョブがGitHubで安定するかを見て、必須のチェックにする時期を決める（安定の条件はまだ決めていない）。mainのe2eは、PR #50・#51のマージのあと2回続けて通った（12/10に確認）。必須にするときは、deployがe2eの通過を待つようにも変える（ADR 0016、バックログ）。コードレビューのMinor 6件はバックログへ。箱を作り直したときに、ブラウザが自動で入るかを確かめる。ESLintの2回目（型を見る版・76件・hook）、Semgrep・SonarQubeの検討はバックログへ |
+| 12/10（木） | バックエンドの静的解析を決めた：Error Prone・SpotBugs・PMD・Semgrep を今のコードに試し（Java 25 で4つとも動く。アプリのコードへの指摘は Error Prone 0・SpotBugs 22・PMD 1〜19・Semgrep 0）、Error Prone と Semgrep を選んだ（ADR 0018）。1つ目の PR：Error Prone 2.53.0 をコンパイルに入れ、注意も失敗にした。テストのコードだけ日本語のテスト名への指摘（UnicodeInCode）を止め、ほかの3件（StringCaseLocaleUsage）は直した。Java 25 のために .mvn/jvm.config を足した。わざとバグを入れて verify が落ちることを確かめた。verify は main 52.6〜56.6 秒 → 55.6〜65.1 秒、使用メモリの最大は main とのちがいがばらつきの中（5.0〜5.2GB。動かす前が約3.0GBで、12/09 より多い）。Maven の部品の7日の決まりの確かめ方を ADR 0008 に足した。コードレビュー（2回）：1回目の Important 1件（-Werror は Java のコンパイラ自身の注意、たとえば いずれ消す機能を使っている、でも verify を落とす。そのことが書かれていない）は、厳しいままにして ADR 0018 と pom に書いた（ユーザーが決定）。2回目は Critical・Important とも 0。.mvn/jvm.config を足したあとも、lefthook の Spotless の確認が形のくずれを止めることを確かめた。PR #53 を出した | Semgrep の PR（金額の grep の置きかえ）はバックログへ。SpotBugs・PMD は入れない（理由とあとで入れるときの進め方はバックログ）。コードレビューの Minor 3件（Error Prone はコンパイルしなおすときだけ動く、など）はバックログへ |
 
 ## 遅れたときに削る順番
 1. 申込管理のShould（キーワード検索・ページ分け）
@@ -159,7 +160,19 @@
   - 設定の書き方を、古い `tseslint.config(...)` から、今すすめられている `defineConfig`（`eslint/config`）に変える。動きは同じ（1回目のコードレビューの Minor）
   - 設定に直接書いている React の版（`settings.react.version: '19.3'`）を、React を上げてもずれない形（`'detect'` など）にする。React を先に上げるなら、そのときに直す（1回目のコードレビューの Minor）
   - ESLint の設定ファイル自身（`frontend/eslint.config.js`）をチェックに入れる。今は `eslint .` で読まれるが、どの決まりも当たっていない（2回目のコードレビューの Minor）
-- Semgrep（独自の決まりやセキュリティの見張り。ADR 0017 の「ほかの案」）：金額に `double`・`float` を使わないことの確認（今はスキル②の grep）を、Semgrep の決まりに置きかえる案を含めて検討する
+- Semgrep の PR（ADR 0018 の2つ目の PR。2026-12-10 にユーザーが決定）：
+  - 金額に `double`・`float` を使わないことの確認（スキル①②の grep）を、Semgrep の決まりに置きかえる。しばらく grep と両方動かし、結果が合うことを確かめてから grep をやめる
+  - 試したときの決まりは、`List<Double>` と、double の配列を返すメソッドの返り値の型を見逃した。決まりを足し、わなを仕込んだファイルで確かめる
+  - 動かす場所：ファイルを変えたあとの hook（約2秒）、lefthook の pre-commit、CI の別の手順。verify には入れない（ADR 0018）
+  - 作業環境（`.devcontainer/post-create.sh`）と CI に入れる手順を足す。日付を決めて入れ（pip 26.3 以降の `--uploaded-prior-to`）、版とハッシュを書いたリストで固定する。CI では入れるのに約30秒かかる（キャッシュを使うかは、そのとき決める）
+  - 版はそのときに決める（試したときは 1.188.0。間接の部品 67 個も含めて7日たっていた）
+- SpotBugs・PMD（ADR 0018。2026-12-10 にユーザーが決定）：今は入れない。
+  - 理由：今のアプリのコードへの指摘が、わざとの書き方か、まちがいの指摘ばかりで、直す価値のあるバグがなかった（SpotBugs 22 件：リストを持つ record・Spring から受け取った部品を「外から書きかえられる」とするもの 21、実際には null にならない値 1。PMD：例外の言いかえ、Spring に渡す関数の引数、書き方の好み）
+  - あとで入れるときは、少しずつ強くする：最初は大事な種類だけを失敗にし、気にしなくてよい種類は理由を書いて止める。PMD は、Maven のプラグイン（3.28.0）の中の PMD が 7.17.0（試したのは 7.30.0 に差しかえた形。7.17.0 のままで Java 25 を読めるかは試していない）。テストのコードでは、日本語のテスト名への指摘（PMD 374 件）を止める
+- Error Prone（ADR 0018）のコードレビューの Minor（2026-12-10 にユーザーが決定。Important 1件は同じ日に直した）：
+  - Error Prone は、Maven がコンパイルしなおすときだけ動く。前に作ったファイルが `target/` に残っていると、何かを変えるまで動かない（CI は毎回まっさらな状態から作るので問題にならない）。ADR 0018 に「手元で全体を確かめるときは `./mvnw clean verify`」と書く
+  - コンパイルの手順だけを直接たたく使い方（`./mvnw compiler:compile`）では Error Prone が動かない（`-Xplugin` を `default-compile`・`default-testCompile` の設定に書いているため）。今はその使い方をしていない。使うようになったら設定の場所を見直す
+  - verify の中身の説明が「テスト・カバレッジ・フォーマット」のままのところがある（`lefthook.yml` の pre-push のジョブ名、`.claude/hooks/verify_on_stop.py` の説明）。ESLint（ADR 0017）・Error Prone が足されたことに合わせて直す
 - SonarQube（プロジェクト全体の健康診断：重複・複雑さ・セキュリティなど。サーバーが要る。ADR 0017 の「ほかの案」）：全体を定期的に見る道具として、入れるかを検討する
 - Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する

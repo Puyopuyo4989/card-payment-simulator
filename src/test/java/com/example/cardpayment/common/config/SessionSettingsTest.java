@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import org.apache.catalina.Context;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -191,6 +192,6 @@ class SessionSettingsTest {
     /** Set-Cookie の属性（名前と値のあと）を、小文字にして返す。 */
     private static String attributes(String setCookie) {
         int semicolon = setCookie.indexOf(';');
-        return semicolon < 0 ? "" : setCookie.substring(semicolon).toLowerCase();
+        return semicolon < 0 ? "" : setCookie.substring(semicolon).toLowerCase(Locale.ROOT);
     }
 }

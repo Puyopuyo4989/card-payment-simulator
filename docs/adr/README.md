@@ -35,6 +35,7 @@
 | [0015](0015-HTTPSを入れない.md) | HTTPS を入れない | Accepted |
 | [0016](0016-E2Eテスト.md) | E2E テスト：Playwright | Accepted |
 | [0017](0017-画面のコードのlinter.md) | 画面のコードの linter：ESLint | Accepted |
+| [0018](0018-バックエンドの静的解析.md) | バックエンドの静的解析：Error Prone と Semgrep | Accepted |
 
 ## TODO が残っているもの
 
