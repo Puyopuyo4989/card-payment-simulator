@@ -275,10 +275,10 @@ test('ほかの担当者とぶつかったとき、title と detail を外に渡
 test('「差し戻しを確定する」を押したら、送る前に外に知らせる（前の 409 のメッセージを消してもらう）', async () => {
   const user = userEvent.setup()
   const onSubmit = vi.fn()
-  correctMock.mockImplementation(async () => {
+  correctMock.mockImplementation(() => {
     // 送る時点で、すでに知らせている
     expect(onSubmit).toHaveBeenCalledTimes(1)
-    return { kind: 'unexpectedError' }
+    return Promise.resolve({ kind: 'unexpectedError' })
   })
   render(
     <CorrectionForm
