@@ -1,3 +1,4 @@
+import { readJson } from '../../shared/readJson'
 import type { FieldError } from '../../shared/types'
 import { csrfHeaders } from './csrf'
 import type {
@@ -31,11 +32,11 @@ export async function login(
       body: new URLSearchParams({ loginId, password }).toString(),
     })
     if (response.ok) {
-      const staff: Staff = await response.json()
+      const staff = await readJson<Staff>(response)
       return { kind: 'success', staff }
     }
     if (response.status === 400 || response.status === 401) {
-      const body: ProblemBody = await response.json()
+      const body = await readJson<ProblemBody>(response)
       if (response.status === 401) {
         return { kind: 'loginFailed', title: body.title ?? LOGIN_FAILED_TITLE }
       }
@@ -70,7 +71,7 @@ export async function getMe(): Promise<MeOutcome> {
   try {
     const response = await fetch('/api/auth/me')
     if (response.ok) {
-      const staff: Staff = await response.json()
+      const staff = await readJson<Staff>(response)
       return { kind: 'success', staff }
     }
     if (response.status === 401) {
