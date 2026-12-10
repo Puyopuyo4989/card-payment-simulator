@@ -15,6 +15,18 @@ pre-commit:
       glob: "*.java"
       run: bash .lefthook/spotless-check.sh {staged_files}
 
+    # 金額の決まり（ADR 0018）。対象はアプリのコードだけ。ファイル1つで約 1.7 秒
+    - name: Semgrep で金額に小数を使っていないかを確かめる
+      glob: "src/main/java/**/*.java"
+      run: bash tools/semgrep/run.sh {staged_files}
+
+    # 決まり・テスト・わな（tools/semgrep/ignore-check/）か .semgrepignore を変えたとき
+    - name: Semgrep の金額の決まりのテストを動かす
+      glob:
+        - "tools/semgrep/**"
+        - ".semgrepignore"
+      run: bash tools/semgrep/test.sh
+
     - name: Prettier でフロントのフォーマットを確かめる
       root: "frontend/"
       glob: "*.{js,jsx,ts,tsx,json,css,html,md}"

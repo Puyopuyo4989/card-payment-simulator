@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Codespace（devcontainer）を作ったあとに1回だけ動く。
-# Claude Code と Superpowers プラグイン、git hooks（lefthook・gitleaks）、E2E のブラウザ（Playwright）を入れる。
+# Claude Code と Superpowers プラグイン、git hooks（lefthook・gitleaks）、Semgrep、E2E のブラウザ（Playwright）を入れる。
 set -euo pipefail
 
 CLAUDE_BIN="$HOME/.local/bin/claude"
@@ -63,6 +63,18 @@ curl -fsSL -o "$TMP_DIR/$GITLEAKS_FILE" \
   "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GITLEAKS_FILE}"
 echo "${GITLEAKS_SHA256}  $TMP_DIR/$GITLEAKS_FILE" | sha256sum --check --quiet
 tar -xzf "$TMP_DIR/$GITLEAKS_FILE" -C "$BIN_DIR" gitleaks
+
+# 金額の決まり（ADR 0018）。ファイルを変えたあとの hook と lefthook の pre-commit で使う。
+# 版とハッシュは tools/semgrep/requirements*.txt で固定している。
+echo "==> Semgrep を入れる"
+if bash tools/semgrep/install.sh; then
+  echo "==> Semgrep を入れた"
+else
+  # 入らなくても、コンテナ自体は使えるようにする（失敗は表示して続ける）。
+  # 入っていないと、アプリのコードを変えたあとの hook とコミットの前の確認が「semgrep が入っていません」で止まる。
+  echo "!! Semgrep を入れられなかった。ターミナルで次を実行する：" >&2
+  echo "   bash tools/semgrep/install.sh" >&2
+fi
 
 echo "==> フロントの依存（Prettier を含む）を入れる"
 npm ci --prefix frontend

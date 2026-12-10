@@ -4,6 +4,8 @@
 対象:
   - src/**/*.java
       そのファイルだけを Spotless（spotless:apply）でフォーマットする。
+      アプリのコード（src/main/java）なら、続けて金額の決まり（Semgrep の tools/semgrep/run.sh。
+      小数を使っていないか）で確かめる（ADR 0018）。
       テストは動かさない（Stop の hook の verify_on_stop.py で動かす）。
   - frontend/src/**/*.ts, frontend/src/**/*.tsx
       そのファイルを Prettier でフォーマットし、
@@ -11,7 +13,8 @@
   - それ以外のファイルでは何もしない。
 
 ほかの Maven のビルド（verify、pre-push、Stop の hook など）が動いているとき:
-  何も動かさず、その理由を additionalContext で Claude に伝える（other_builds.py）。
+  フォーマットとテストは動かさず、その理由を additionalContext で Claude に伝える（other_builds.py）。
+  アプリのコードの金額の決まり（Semgrep）だけは、ビルドとぶつからないので動かす。反していたら block で返す。
 
 テスト: python3 -m unittest discover -s .claude/hooks/tests -v
 
@@ -59,6 +62,14 @@ def classify(file_path: str, project_dir: str):
     return None
 
 
+def money_rule_commands(abs_path: str, project_dir: str) -> list:
+    """金額の決まり（Semgrep）。対象はアプリのコードだけ（スキル①②の grep と同じ）。1ファイル約 1.7 秒（ADR 0018）。"""
+    rel = PurePosixPath(Path(abs_path).relative_to(Path(project_dir).resolve()).as_posix())
+    if rel.parts[:3] == ("src", "main", "java"):
+        return [("Semgrep（金額の決まり）", ["tools/semgrep/run.sh", abs_path], project_dir)]
+    return []
+
+
 def java_commands(abs_path: str, project_dir: str) -> list:
     # spotlessFiles は「絶対パスに完全一致する正規表現」。. などを文字どおりに扱うため \Q...\E で囲む
     return [
@@ -67,7 +78,7 @@ def java_commands(abs_path: str, project_dir: str) -> list:
             ["./mvnw", "--quiet", "--batch-mode", "spotless:apply", f"-DspotlessFiles=\\Q{abs_path}\\E"],
             project_dir,
         )
-    ]
+    ] + money_rule_commands(abs_path, project_dir)
 
 
 def frontend_commands(abs_path: str, project_dir: str) -> list:
@@ -127,29 +138,41 @@ def main() -> None:
     if kind is None:
         sys.exit(0)
 
+    abs_path = str(Path(file_path).resolve())
+
     builds = other_builds.find_other_maven_builds(project_dir)
     if builds:
-        skip(
+        note = (
             f"ほかの Maven のビルドが動いているので、{file_path} の変更後のフォーマットとテストを今回は飛ばしました: "
             f"{other_builds.summary(builds)}。\n"
             f"同時に動かすと、node_modules や target/ が入れ替わる途中のものを読んで失敗するためです。"
             f"Spotless・Prettier では直していません。Stop の hook の ./mvnw verify はフォーマットを確かめるだけなので、"
             f"そこで落ちたら直してください。応答を終えるときにまだビルドが動いていれば、Stop の hook も飛ばします。"
         )
+        # 金額の決まり（Semgrep）は target/ や node_modules を使わず、ぶつからないので動かす。
+        # Stop の hook の verify は Semgrep を動かさないので、ここで飛ばすと CI まで気づけない（ADR 0018）
+        money = money_rule_commands(abs_path, project_dir) if kind == "java" else []
+        run_all(money, file_path, note=note)
+        if money:
+            note += "\n金額の決まり（Semgrep）は確かめました（通過）。"
+        skip(note)
 
-    abs_path = str(Path(file_path).resolve())
     commands = (java_commands if kind == "java" else frontend_commands)(abs_path, project_dir)
+    run_all(commands, file_path)
+    sys.exit(0)
 
+
+def run_all(commands: list, file_path: str, note: str = "") -> None:
+    """コマンドを順に動かし、失敗したら block で Claude に返す（note があれば前に付ける）。"""
     for name, cmd, cwd in commands:
         code, output = run(cmd, cwd)
         if code != 0:
             block(
-                f"{file_path} の変更後に {name} が失敗しました（終了コード {code}）。"
+                (f"{note}\n\n" if note else "")
+                + f"{file_path} の変更後に {name} が失敗しました（終了コード {code}）。"
                 f"内容を確認して直してください。\n"
                 f"コマンド: {' '.join(cmd)}\n\n{truncate(output)}"
             )
-
-    sys.exit(0)
 
 
 if __name__ == "__main__":

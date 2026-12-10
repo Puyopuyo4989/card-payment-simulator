@@ -35,6 +35,8 @@ grep -rnE '\b(double|float|Double|Float)\b|Math\.pow|\bdoubleValue\(|\bfloatValu
 
 - 何も出さなければ通過。
 - 出た行はすべて一覧に載せる。金額に使っていれば「違反」、金額かどうかはっきりしなければ「要確認」。
+- grep を Semgrep に置きかえるまでの間、Semgrep の金額の決まり（`bash tools/semgrep/run.sh`）も動かす（[ADR 0018](../../../docs/adr/0018-バックエンドの静的解析.md)）。
+  Semgrep だけが出した場所も一覧に載せ、同じように「違反」か「要確認」にする。grep と結果が合わなかったことは、報告の文に書く。
 
 ## 2. `new BigDecimal(double)` を使っていない（文字列か整数から作る）
 

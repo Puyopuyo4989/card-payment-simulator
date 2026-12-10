@@ -1,0 +1,121 @@
+# 金額の決まり（constitution 原則III・ADR 0005・ADR 0018）。
+# アプリのコード（src/main/java）で、小数（double・float）を使わないことを確かめる。
+# テストは tools/semgrep/money.java（tools/semgrep/test.sh で動かす）。
+rules:
+  - id: money-no-floating-point
+    languages: [java]
+    severity: ERROR
+    message: >-
+      double・float（小数）を使わない。金額は BigDecimal を文字列か整数から作る（constitution 原則III・ADR 0005）。
+    pattern-either:
+      # 型が double・float・Double・Float の式（変数・小数の数字・メソッドの戻り値など）
+      - pattern: (double $X)
+      - pattern: (float $X)
+      - pattern: (Double $X)
+      - pattern: (Float $X)
+      # 型の名前に double・float・Double・Float を含む宣言（List<Double>、double[] なども）
+      - patterns:
+          - pattern-either:
+              - pattern: $TYPE $X;
+              - pattern: $TYPE $X = $E;
+              - pattern: |
+                  $TYPE $M(...) { ... }
+              - pattern: |
+                  $R $M(..., $TYPE $P, ...) { ... }
+              - pattern: new $TYPE[] { ... }
+              # record の項目
+              - pattern: |
+                  record $N(..., $TYPE $P, ...) { ... }
+              - pattern: |
+                  record $N(..., $C<$TYPE> $P, ...) { ... }
+              - pattern: |
+                  record $N(..., $C<$TYPE, $V> $P, ...) { ... }
+              - pattern: |
+                  record $N(..., $C<$K, $TYPE> $P, ...) { ... }
+              # 型の引数（List<Double>、Map<String, Float> など）。Semgrep は型の引数に ... を書けないので、1つと2つの形を並べる
+              - pattern: $C<$TYPE> $X = $E;
+              - pattern: $C<$TYPE> $X;
+              - pattern: $C<$TYPE, $V> $X = $E;
+              - pattern: $C<$TYPE, $V> $X;
+              - pattern: $C<$K, $TYPE> $X = $E;
+              - pattern: $C<$K, $TYPE> $X;
+              - pattern: |
+                  $C<$TYPE> $M(...) { ... }
+              - pattern: |
+                  $C<$TYPE, $V> $M(...) { ... }
+              - pattern: |
+                  $C<$K, $TYPE> $M(...) { ... }
+              - pattern: |
+                  $R $M(..., $C<$TYPE> $P, ...) { ... }
+              - pattern: |
+                  $R $M(..., $C<$TYPE, $V> $P, ...) { ... }
+              - pattern: |
+                  $R $M(..., $C<$K, $TYPE> $P, ...) { ... }
+              # 中身のないメソッドの宣言（インターフェース。Spring Data の repository など）
+              - pattern: $TYPE $M(...);
+              - pattern: $C<$TYPE> $M(...);
+              - pattern: $C<$TYPE, $V> $M(...);
+              - pattern: $C<$K, $TYPE> $M(...);
+              - pattern: $R $M(..., $TYPE $P, ...);
+              - pattern: $R $M(..., $C<$TYPE> $P, ...);
+              - pattern: $R $M(..., $C<$TYPE, $V> $P, ...);
+              - pattern: $R $M(..., $C<$K, $TYPE> $P, ...);
+              # 型の引数を持つ配列（Map<String, Double>[]）
+              - pattern: $C<$TYPE>[] $X;
+              - pattern: $C<$TYPE, $V>[] $X;
+              - pattern: $C<$K, $TYPE>[] $X;
+              # ? extends・? super（型の引数が1つの形）
+              - pattern: $C<? extends $TYPE> $X;
+              - pattern: $C<? extends $TYPE> $X = $E;
+              - pattern: $C<? super $TYPE> $X;
+              - pattern: $C<? super $TYPE> $X = $E;
+              - pattern: |
+                  $R $M(..., $C<? extends $TYPE> $P, ...) { ... }
+              - pattern: |
+                  $R $M(..., $C<? super $TYPE> $P, ...) { ... }
+              - pattern: $R $M(..., $C<? extends $TYPE> $P, ...);
+              - pattern: $R $M(..., $C<? super $TYPE> $P, ...);
+              # クラスの型の変数の上限（class Holder<T extends Double>）
+              - pattern: |
+                  class $N<$T extends $TYPE> { ... }
+              # instanceof と switch の型のパターン（switch は、switch の行を指す）
+              - pattern: $E instanceof $TYPE
+              - pattern: $E instanceof $TYPE $X
+              - pattern: |
+                  switch ($E) { case $TYPE $X -> $B; }
+              - pattern: |
+                  switch ($E) { case $TYPE $X: $B; }
+              # 型を書いたラムダの引数（(double d) -> ...）
+              - pattern: (..., $TYPE $P, ...) -> $B
+              # 引数の数を決めない書き方（double... xs）
+              - pattern: |
+                  $R $M(..., $TYPE... $P, ...) { ... }
+              - pattern: $R $M(..., $TYPE... $P, ...);
+              # コンストラクタの引数（戻り値の型がないので、上のメソッドの形に合わない）
+              - pattern: |
+                  $M(..., $TYPE $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$TYPE> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$TYPE, $V> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$K, $TYPE> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $TYPE... $P, ...) { ... }
+              # 小数用の型の static メソッド（DoubleStream.of(...) など）
+              - pattern: $TYPE.$F(...)
+          - metavariable-regex:
+              metavariable: $TYPE
+              # 1つ目：double・float・Double・Float。名前がそれで始まるだけの型（DoubleEntryJournal）は見つけない。
+              # 2つ目：Java にもとからある小数用の型（DoubleStream・OptionalDouble・ToDoubleFunction など）。名前を1つずつ書く
+              regex: >-
+                \b(double|float|Double|Float)\b|\b(Double(Stream|Supplier|Function|UnaryOperator|BinaryOperator|Consumer|Predicate|ToIntFunction|ToLongFunction|SummaryStatistics|Adder|Accumulator|Buffer)|FloatBuffer|OptionalDouble|ToDoubleFunction|ToDoubleBiFunction|IntToDoubleFunction|LongToDoubleFunction|ObjDoubleConsumer|OfDouble)\b
+      # 小数への変換と、小数の計算
+      - pattern: (double) $X
+      - pattern: (float) $X
+      - pattern: Math.pow(...)
+      - pattern: $X.doubleValue()
+      - pattern: $X.floatValue()
+      # 小数のストリームへの変換
+      - pattern: $X.mapToDouble(...)
+      - pattern: $X.asDoubleStream()

@@ -1,0 +1,6 @@
+# Semgrep が見ないファイル（ADR 0018）。
+# このファイルがないと、Semgrep はもとからのリスト（build/・dist/・vendor/・test/・tests/ など）を使い、
+# アプリのコードにその名前のパッケージがあると、フォルダを渡したとき（CI・スキル②）にそこを見ない。
+# このファイルを置くと、もとからのリストは使われない。.gitignore に書いたもの（target/ など）は、これまでどおり見ない。
+# 見る場所は tools/semgrep/run.sh で決めているので、ここには何も書かない。
+# 効いていることは tools/semgrep/test.sh（ignore-check/ のわな）で確かめる。
