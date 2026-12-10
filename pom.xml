@@ -17,6 +17,8 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- バックエンドの静的解析（ADR 0018）。公開から7日以上たった版にする（ADR 0008） -->
+        <error-prone.version>2.53.0</error-prone.version>
     </properties>
 
     <dependencies>
@@ -90,6 +92,48 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <!-- Error Prone：コンパイルの中で、よくあるバグの形を見つける（ADR 0018）。
+                     Java 25 では、コンパイラの中を Error Prone に見せる設定が .mvn/jvm.config に要る。
+                     指摘が出たら（注意も含めて）コンパイルを失敗にする（-Werror） -->
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs combine.children="append">
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>--should-stop=ifError=FLOW</arg>
+                        <arg>-Werror</arg>
+                    </compilerArgs>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${error-prone.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+                <executions>
+                    <execution>
+                        <!-- アプリのコード：指摘を止める設定は使わない -->
+                        <id>default-compile</id>
+                        <configuration>
+                            <compilerArgs combine.children="append">
+                                <arg>-Xplugin:ErrorProne</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- テストのコード：UnicodeInCode だけを止める。
+                             理由：テストのメソッド名を日本語で書くのが、このプロジェクトの決まりだから
+                             （日本語の名前1つずつが指摘になる。2026-12-10 の時点で 619 件） -->
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs combine.children="append">
+                                <arg>-Xplugin:ErrorProne -Xep:UnicodeInCode:OFF</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>com.github.eirslett</groupId>
