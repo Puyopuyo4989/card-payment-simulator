@@ -51,6 +51,42 @@ rules:
                   $R $M(..., $C<$TYPE, $V> $P, ...) { ... }
               - pattern: |
                   $R $M(..., $C<$K, $TYPE> $P, ...) { ... }
+              # 中身のないメソッドの宣言（インターフェース。Spring Data の repository など）
+              - pattern: $TYPE $M(...);
+              - pattern: $C<$TYPE> $M(...);
+              - pattern: $C<$TYPE, $V> $M(...);
+              - pattern: $C<$K, $TYPE> $M(...);
+              - pattern: $R $M(..., $TYPE $P, ...);
+              - pattern: $R $M(..., $C<$TYPE> $P, ...);
+              - pattern: $R $M(..., $C<$TYPE, $V> $P, ...);
+              - pattern: $R $M(..., $C<$K, $TYPE> $P, ...);
+              # 型の引数を持つ配列（Map<String, Double>[]）
+              - pattern: $C<$TYPE>[] $X;
+              - pattern: $C<$TYPE, $V>[] $X;
+              - pattern: $C<$K, $TYPE>[] $X;
+              # ? extends・? super（型の引数が1つの形）
+              - pattern: $C<? extends $TYPE> $X;
+              - pattern: $C<? extends $TYPE> $X = $E;
+              - pattern: $C<? super $TYPE> $X;
+              - pattern: $C<? super $TYPE> $X = $E;
+              - pattern: |
+                  $R $M(..., $C<? extends $TYPE> $P, ...) { ... }
+              - pattern: |
+                  $R $M(..., $C<? super $TYPE> $P, ...) { ... }
+              - pattern: $R $M(..., $C<? extends $TYPE> $P, ...);
+              - pattern: $R $M(..., $C<? super $TYPE> $P, ...);
+              # クラスの型の変数の上限（class Holder<T extends Double>）
+              - pattern: |
+                  class $N<$T extends $TYPE> { ... }
+              # instanceof と switch の型のパターン（switch は、switch の行を指す）
+              - pattern: $E instanceof $TYPE
+              - pattern: $E instanceof $TYPE $X
+              - pattern: |
+                  switch ($E) { case $TYPE $X -> $B; }
+              - pattern: |
+                  switch ($E) { case $TYPE $X: $B; }
+              # 型を書いたラムダの引数（(double d) -> ...）
+              - pattern: (..., $TYPE $P, ...) -> $B
           - metavariable-regex:
               metavariable: $TYPE
               regex: \b(double|float|Double|Float)\b

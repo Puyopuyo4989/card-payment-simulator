@@ -98,7 +98,112 @@ class MoneyRuleExamples {
     // ruleid: money-no-floating-point
     record Rates(List<Double> values) {}
 
+    // 中身のないメソッドの宣言（インターフェース。Spring Data の repository など）
+    interface RateRepository {
+        // ruleid: money-no-floating-point
+        double rate();
+
+        // ruleid: money-no-floating-point
+        Double sumAmount();
+
+        // ruleid: money-no-floating-point
+        long withParameter(long yen, double ratio);
+
+        // ruleid: money-no-floating-point
+        List<Double> all();
+
+        // ruleid: money-no-floating-point
+        Map<String, Double> byPlan();
+
+        // ruleid: money-no-floating-point
+        Map<Float, String> byRatio();
+
+        // ruleid: money-no-floating-point
+        long withListParameter(List<Double> ratios);
+
+        // ruleid: money-no-floating-point
+        long withMapParameter(Map<String, Float> ratios);
+
+        // ruleid: money-no-floating-point
+        long withMapKeyParameter(Map<Double, String> ratios);
+    }
+
+    // 型の引数を持つ配列
+    // ruleid: money-no-floating-point
+    private Map<String, Double>[] ratesArray;
+
+    // ruleid: money-no-floating-point
+    private List<Float>[] ratioArray;
+
+    // ? extends・? super
+    // ruleid: money-no-floating-point
+    private List<? extends Double> upperBounded;
+
+    // ruleid: money-no-floating-point
+    long withWildcardParameter(List<? super Float> ratios) {
+        return 0;
+    }
+
+    // クラスの型の変数の上限
+    // ruleid: money-no-floating-point
+    static class Holder<T extends Float> {}
+
+    // instanceof と switch の型のパターン
+    long typePatterns(Object value) {
+        // ruleid: money-no-floating-point
+        if (value instanceof Double d) {
+            return 0;
+        }
+        // ruleid: money-no-floating-point
+        if (value instanceof Float) {
+            return 0;
+        }
+        // switch は、switch の行を指す
+        // ruleid: money-no-floating-point
+        long arrow = switch (value) {
+            case String s -> 2;
+            case Double d -> 1;
+            default -> 0;
+        };
+        // ruleid: money-no-floating-point
+        switch (value) {
+            case String s:
+                return 2;
+            case Float f:
+                return 1;
+            default:
+                return arrow;
+        }
+    }
+
+    // 型を書いたラムダの引数
+    long typedLambda() {
+        // ruleid: money-no-floating-point
+        java.util.function.DoubleToLongFunction f = (double d) -> 0L;
+        // ruleid: money-no-floating-point
+        java.util.function.BiFunction<Long, Float, Long> g = (Long yen, Float ratio) -> yen;
+        return 0;
+    }
+
     // ---- 見つけてはいけないもの ----
+
+    // 名前が Double・Float で始まるだけの型（複式簿記の仕訳など）
+    // ok: money-no-floating-point
+    private DoubleEntryJournal journal;
+
+    // ok: money-no-floating-point
+    private List<DoubleEntryJournal> journals;
+
+    // ok: money-no-floating-point
+    FloatingRatePlan plan(Map<String, DoubleEntryJournal> journals) {
+        return null;
+    }
+
+    // ok: money-no-floating-point
+    long isJournal(Object value) {
+        // ok: money-no-floating-point
+        return value instanceof DoubleEntryJournal ? 1 : 0;
+    }
 
     // ok: money-no-floating-point
     record Amount(long yen, BigDecimal value) {}
