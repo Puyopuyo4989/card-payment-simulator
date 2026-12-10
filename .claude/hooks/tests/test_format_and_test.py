@@ -239,10 +239,26 @@ class TestOtherBuild(HookTestCase):
         self.assertSilent(proc)
         self.assertEqual(len(self.calls()), 2)
 
-    def test_java_の変更で_ほかのビルドが動いていたら何も動かさず理由を伝える(self):
+    def test_アプリのコードの変更で_ほかのビルドが動いていたら_金額の決まりだけ確かめて理由を伝える(self):
+        # Semgrep は target/ や node_modules を使わないので、ほかのビルドとぶつからない。
+        # Stop の hook の verify は Semgrep を動かさないので、ここで飛ばすと CI まで気づけない（ADR 0018）
         other = fake_maven.start_mvnw_build(self, self.project)
-        proc = self.run_hook(self.path("src/main/java/com/example/Foo.java"))
-        self.assertSkippedWith(proc, "ほかの Maven のビルド", str(other.pid), "Foo.java")
+        target = self.path("src/main/java/com/example/Foo.java")
+        proc = self.run_hook(target)
+        self.assertSkippedWith(
+            proc, "ほかの Maven のビルド", str(other.pid), "Foo.java", "金額の決まり（Semgrep）は確かめました"
+        )
+        self.assertEqual(self.calls(), [(str(self.project), f"run.sh {target}")])
+
+    def test_ほかのビルドが動いていても_金額の決まりに反していたら_Claude_に返す(self):
+        fake_maven.start_mvnw_build(self, self.project)
+        proc = self.run_hook(self.path("src/main/java/com/example/Foo.java"), fail_on="run.sh")
+        self.assertBlockedWith(proc, "Semgrep", "FAKE FAILURE", "Foo.java", "ほかの Maven のビルド")
+
+    def test_テストのコードの変更で_ほかのビルドが動いていたら何も動かさず理由を伝える(self):
+        other = fake_maven.start_mvnw_build(self, self.project)
+        proc = self.run_hook(self.path("src/test/java/com/example/FooTest.java"))
+        self.assertSkippedWith(proc, "ほかの Maven のビルド", str(other.pid), "FooTest.java")
         self.assertEqual(self.calls(), [])
 
     def test_対象外のファイルでは_ほかのビルドが動いていても何も言わない(self):

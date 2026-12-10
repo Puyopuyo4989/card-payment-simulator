@@ -94,7 +94,9 @@ python3 -m unittest discover -s .claude/hooks/tests -v
 | `src/**/*.java` | そのファイルだけを Spotless（`spotless:apply`）でフォーマットする。アプリのコード（`src/main/java`）なら、続けて金額の決まり（Semgrep。`tools/semgrep/run.sh`。小数を使っていないか）で確かめる（ADR 0018。約 1.7 秒）。テストは動かさない（Stop の hook の `verify_on_stop.py` で動かす） |
 | `frontend/src/**/*.ts`, `*.tsx` | そのファイルを Prettier でフォーマットし、`vitest related` でそのファイルに関係するテストだけを動かす |
 | それ以外 | 何もしない |
-| （上の2つで）ほかの Maven のビルドが動いている | 何も動かさず、飛ばした理由を `additionalContext` で Claude に伝える（止めない）。下の「[ほかのビルドとぶつからないようにする](#ほかのビルドとぶつからないようにするother_buildspy)」 |
+| （上の2つで）ほかの Maven のビルドが動いている | フォーマットとテストは動かさず、飛ばした理由を `additionalContext` で Claude に伝える（止めない）。下の「[ほかのビルドとぶつからないようにする](#ほかのビルドとぶつからないようにするother_buildspy)」。アプリのコードの金額の決まり（Semgrep）だけは動かす（`target/` や `node_modules` を使わず、ぶつからないため。Stop の hook の verify は Semgrep を動かさないので、飛ばすと CI まで気づけない）。反していたら、飛ばした理由と一緒に `block` で返す |
+
+金額の決まりは、コミットの前（lefthook の pre-commit）にも `tools/semgrep/run.sh` で確かめます。ただし、見るのはステージした中身ではなく作業中のファイルです（Spotless の確認と同じ）。一部だけステージしたときは結果がずれることがあり、最後は CI で確かめます。
 
 フォーマットやテストが失敗したときは、`decision: "block"` と失敗の出力（末尾 4000 文字まで）を Claude に返します。
 PostToolUse の時点で編集は済んでいるので、編集が取り消されるわけではありません。Claude が出力を読んで直します。
@@ -235,7 +237,7 @@ hook は確かめたあとに自分のコマンドを動かすので、hook 自�
 
 | hook | やること |
 |------|----------|
-| PostToolUse（`format_and_test.py`） | 何も動かさず、PID とコマンドと飛ばした理由を `additionalContext` で Claude に伝える。止めない（編集は済んでいるため） |
+| PostToolUse（`format_and_test.py`） | フォーマットとテストは動かさず、PID とコマンドと飛ばした理由を `additionalContext` で Claude に伝える。止めない（編集は済んでいるため）。アプリのコードなら金額の決まり（Semgrep）だけは動かし、反していたら `block` で返す |
 | Stop（`verify_on_stop.py`） | verify を動かさず、PID とコマンドと飛ばした理由を `decision: "block"` で Claude に返す。確認済みのハッシュ（`target/verify-on-stop.last-ok`）は残さないので、次にユーザーの依頼を受けて応答を終えるときに確かめる |
 
 Stop は、止めないと Claude に理由を伝えられないため `block` にしています。Claude がもう一度応答を終えるときは
