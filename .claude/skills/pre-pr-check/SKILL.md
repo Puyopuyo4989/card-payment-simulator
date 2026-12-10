@@ -53,6 +53,19 @@ grep -rnE '\b(double|float|Double|Float)\b|Math\.pow' src/main/java
 - 何も出さなければ通過（constitution 原則III、[ADR 0005](../../../docs/adr/0005-金額計算と端数処理.md)）。
 - 出したときは、該当する行をすべて報告に載せる。金額でない使い方に見えても、通過とは書かず、人の判断を仰ぐ。
 
+### Semgrep の金額の決まりでも確かめ、grep と比べる
+
+grep を Semgrep に置きかえるまでの間、両方を動かして結果を比べる（[ADR 0018](../../../docs/adr/0018-バックエンドの静的解析.md)。grep をやめる条件は `docs/sprint-plan.md` のバックログ）。
+
+```bash
+bash tools/semgrep/run.sh
+```
+
+- 何も出さず、終了コードが 0 なら通過。
+- 出したときは、場所（ファイル名と行番号）をすべて報告に載せる。
+- grep と Semgrep の結果が合わないとき（片方だけが出した行がある）は、その行をすべて報告に載せ、「要確認」にする。
+  コメントや文字列の中の `double` など、grep だけが出すはずの行もそのまま載せる（比べた記録として残す）。
+
 ### 金額の計算に関わるファイルが変わっていたら、スキル①も使う
 
 ```bash
@@ -85,7 +98,7 @@ git status --porcelain -- src/main/java frontend/src
 |---|---|---|---|
 | 1 | ブランチ・未コミットの変更 | | ブランチ名、未コミットの変更の有無 |
 | 2 | `./mvnw verify` | | テストの件数、カバレッジ、フォーマット |
-| 3 | `double`・`float` の grep | | 出た行の数 |
+| 3 | `double`・`float` の grep と Semgrep | | grep と Semgrep それぞれの出た行の数、結果が合ったか |
 | 3a | 金額計算のレビュー（スキル①） | | 使ったかどうか、違反・要確認の件数 |
 | 4 | `/speckit-analyze` | | 重要度ごとの件数 |
 | 5 | コードレビュー・完了前の確認 | | 指摘の件数 |
