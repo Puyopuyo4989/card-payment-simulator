@@ -63,7 +63,8 @@ export default function ApplicationList({
   useEffect(() => {
     // 絞り込みを続けて変えたとき、古い応答で新しい一覧を上書きしない
     let current = true
-    list(status, { keyword, page }).then((outcome) => {
+    // 待たない（list は失敗も結果として返し、例外を投げない）
+    void list(status, { keyword, page }).then((outcome) => {
       if (!current) {
         return
       }

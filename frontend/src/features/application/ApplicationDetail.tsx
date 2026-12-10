@@ -31,7 +31,8 @@ export default function ApplicationDetail({
 
   useEffect(() => {
     let current = true
-    getDetail(applicationNumber).then((result) => {
+    // 待たない（getDetail は失敗も結果として返し、例外を投げない）
+    void getDetail(applicationNumber).then((result) => {
       if (!current) {
         return
       }
@@ -139,7 +140,7 @@ export default function ApplicationDetail({
           // ほかの担当者が先に変えたので、最新の状態と履歴を読み直す（FR-019、research.md R12）。
           // 読み直せなかったときは、画面全体をエラーにせず、今の詳細と 409 のメッセージを残して知らせる（T084）
           setReloadFailed(false)
-          getDetail(applicationNumber).then((result) => {
+          void getDetail(applicationNumber).then((result) => {
             if (result.kind === 'success') {
               setOutcome(result)
             } else if (result.kind === 'unauthorized') {
