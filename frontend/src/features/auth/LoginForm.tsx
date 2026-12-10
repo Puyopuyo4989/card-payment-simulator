@@ -48,7 +48,12 @@ export default function LoginForm({ onLoggedIn, expired = false }: Props) {
           ログインの期限が切れました。もう一度ログインしてください
         </p>
       )}
-      <form className="form" noValidate onSubmit={handleSubmit}>
+      {/* handleSubmit は待たない（login は失敗も結果として返し、例外を投げない）。標準の送信は handleSubmit の最初に止める */}
+      <form
+        className="form"
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+      >
         {outcome?.kind === 'loginFailed' && (
           <p className="field-error" role="alert">
             {outcome.title}

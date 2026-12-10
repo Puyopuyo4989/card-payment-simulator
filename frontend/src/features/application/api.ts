@@ -1,3 +1,4 @@
+import { readJson } from '../../shared/readJson'
 import type {
   ApiOutcome,
   ApplicationDetail,
@@ -107,7 +108,7 @@ async function call<R, F extends string>(
   try {
     const response = await fetch(url, init)
     if (response.ok) {
-      const result: R = await response.json()
+      const result = await readJson<R>(response)
       return { kind: 'success', result }
     }
     if (response.status === 401) {
@@ -117,7 +118,7 @@ async function call<R, F extends string>(
       return { kind: 'notFound' }
     }
     if (response.status === 400 || response.status === 409) {
-      const body: ProblemBody<F> = await response.json()
+      const body = await readJson<ProblemBody<F>>(response)
       if (response.status === 409) {
         return {
           kind: 'conflict',

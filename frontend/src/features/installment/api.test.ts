@@ -15,7 +15,8 @@ afterEach(() => {
 })
 
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn().mockResolvedValue(response)
+  // fetch と同じ型にして、呼ばれたときの引数（URL と init）を型どおりに読めるようにする
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -28,9 +29,11 @@ test('3項目を文字列のまま JSON の本文にして POST する', async (
   expect(fetchMock).toHaveBeenCalledTimes(1)
   const [url, init] = fetchMock.mock.calls[0]
   expect(url).toBe('/api/installment-simulations')
-  expect(init.method).toBe('POST')
-  expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
-  expect(init.body).toBe(
+  expect(init?.method).toBe('POST')
+  expect(new Headers(init?.headers).get('Content-Type')).toBe(
+    'application/json',
+  )
+  expect(init?.body).toBe(
     '{"amount":"100000","paymentCount":"12","annualRate":"15.0"}',
   )
 })

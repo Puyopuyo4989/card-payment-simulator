@@ -157,7 +157,7 @@ class TestJava(HookTestCase):
 
 
 class TestFrontend(HookTestCase):
-    def test_prettier_then_vitest_related(self):
+    def test_prettier_then_eslint_then_vitest_related(self):
         for rel in ("frontend/src/App.tsx", "frontend/src/lib/util.ts"):
             with self.subTest(file=rel):
                 self.log.unlink(missing_ok=True)
@@ -168,6 +168,8 @@ class TestFrontend(HookTestCase):
                     self.calls(),
                     [
                         (str(self.project / "frontend"), f"--no-install prettier --write {frontend_rel}"),
+                        # 注意（warning）も失敗にする（npm run lint と同じ。ADR 0017）
+                        (str(self.project / "frontend"), f"--no-install eslint --max-warnings 0 {frontend_rel}"),
                         (
                             str(self.project / "frontend"),
                             f"--no-install vitest related --run --passWithNoTests {frontend_rel}",
@@ -179,7 +181,15 @@ class TestFrontend(HookTestCase):
         proc = self.run_hook(self.path("frontend/src/App.tsx"), fail_on="vitest")
         self.assertBlockedWith(proc, "vitest related", "FAKE FAILURE", "App.tsx")
 
-    def test_prettier_failure_stops_before_tests(self):
+    def test_eslint_failure_is_returned_to_claude(self):
+        proc = self.run_hook(self.path("frontend/src/App.tsx"), fail_on="eslint")
+        self.assertBlockedWith(proc, "ESLint", "FAKE FAILURE", "App.tsx")
+
+    def test_eslint_failure_stops_before_tests(self):
+        self.run_hook(self.path("frontend/src/App.tsx"), fail_on="eslint")
+        self.assertEqual([args for _, args in self.calls() if "vitest" in args], [])
+
+    def test_prettier_failure_stops_before_eslint_and_tests(self):
         proc = self.run_hook(self.path("frontend/src/App.tsx"), fail_on="prettier")
         self.assertBlockedWith(proc, "Prettier", "FAKE FAILURE")
         self.assertEqual(len(self.calls()), 1)
@@ -203,6 +213,34 @@ class TestFrontend(HookTestCase):
         (self.bin / "npx").write_text("#!/bin/sh\nexec sleep 5\n")
         proc = self.run_hook(self.path("frontend/src/App.tsx"), extra_env={"FORMAT_AND_TEST_TIMEOUT": "1"})
         self.assertBlockedWith(proc, "Prettier", "1 秒でタイムアウトしました")
+
+
+class TestTimeoutBudget(unittest.TestCase):
+    """コマンド 1 つの制限 × いちばん多いコマンドの数が、settings.json の hook 全体の制限に収まること。"""
+
+    def test_いちばん多いフロントの3つのコマンドが_hook_全体の制限に収まる(self):
+        settings = json.loads((SCRIPT.parent.parent / "settings.json").read_text())
+        timeouts = [
+            hook["timeout"]
+            for entry in settings["hooks"]["PostToolUse"]
+            for hook in entry["hooks"]
+            if "format_and_test.py" in hook["command"]
+        ]
+        self.assertEqual(len(timeouts), 1)
+        # FORMAT_AND_TEST_TIMEOUT を設定していないときの値（25 秒）で数える
+        env = {k: v for k, v in os.environ.items() if k != "FORMAT_AND_TEST_TIMEOUT"}
+        command_timeout = float(
+            subprocess.run(
+                [sys.executable, "-c", "import format_and_test; print(format_and_test.COMMAND_TIMEOUT)"],
+                cwd=SCRIPT.parent,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        )
+        # フロントは Prettier・ESLint・vitest related の3つ。Python の起動などの分も少し残す
+        self.assertLess(command_timeout * 3, timeouts[0])
 
 
 # ------------------------------------------------------------------ ほかのビルドとの衝突
@@ -233,11 +271,18 @@ class TestOtherBuild(HookTestCase):
         # verify はフォーマットを確かめるだけで直さない。Stop の時点でまだビルドが動いていれば Stop も飛ばす
         self.assertSkippedWith(proc, "Spotless・Prettier では直していません", "Stop の hook も飛ばします")
 
+    def test_フロントの変更で飛ばしたときは_ESLint_も動かしていないことを伝える(self):
+        # ESLint は node_modules を読むので、verify が部品を入れ直している途中だとぶつかる。Stop の verify で動く
+        fake_maven.start_java_build(self, self.project)
+        proc = self.run_hook(self.path("frontend/src/App.tsx"))
+        self.assertSkippedWith(proc, "フォーマット・ESLint・テストを今回は飛ばしました")
+        self.assertEqual(self.calls(), [])
+
     def test_動かし続けている_spring_boot_run_は数えない(self):
         fake_maven.start_java_run(self, self.project)
         proc = self.run_hook(self.path("frontend/src/App.tsx"))
         self.assertSilent(proc)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(len(self.calls()), 3)
 
     def test_アプリのコードの変更で_ほかのビルドが動いていたら_金額の決まりだけ確かめて理由を伝える(self):
         # Semgrep は target/ や node_modules を使わないので、ほかのビルドとぶつからない。
@@ -269,7 +314,7 @@ class TestOtherBuild(HookTestCase):
     def test_自分を動かしたビルドはほかのビルドと見間違えない(self):
         proc = self.run_hook(self.path("frontend/src/App.tsx"), under_build=True)
         self.assertSilent(proc)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(len(self.calls()), 3)
 
     def test_別のディレクトリのビルドは数えない(self):
         elsewhere = tempfile.TemporaryDirectory()
@@ -277,7 +322,7 @@ class TestOtherBuild(HookTestCase):
         fake_maven.start_java_build(self, elsewhere.name)
         proc = self.run_hook(self.path("frontend/src/App.tsx"))
         self.assertSilent(proc)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(len(self.calls()), 3)
 
 
 # ------------------------------------------------------------------ 対象外

@@ -36,6 +36,25 @@ async function fillAndSubmit(loginId: string, password: string) {
   await user.click(screen.getByRole('button', { name: 'ログイン' }))
 }
 
+test('送っても、ブラウザ標準の送信（画面の読み込み直し）はしない', async () => {
+  loginMock.mockResolvedValue({ kind: 'success', staff })
+  const { onLoggedIn } = renderForm()
+  // document で受けると、React が処理したあとの submit を見られる
+  const submitted: Event[] = []
+  const record = (event: Event) => submitted.push(event)
+  document.addEventListener('submit', record)
+
+  try {
+    await fillAndSubmit('test-staff-a', PASSWORD)
+  } finally {
+    document.removeEventListener('submit', record)
+  }
+
+  expect(submitted).toHaveLength(1)
+  expect(submitted[0].defaultPrevented).toBe(true)
+  await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith(staff))
+})
+
 test('ログインIDとパスワードの入力欄とログインのボタンがあり、必須の印はない', () => {
   renderForm()
 

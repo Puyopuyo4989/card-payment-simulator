@@ -119,6 +119,27 @@ test('入力したままの文字列で登録し、成功したら申込番号�
   expect(onRegistered).toHaveBeenCalledWith('A00000001')
 })
 
+test('登録しても、ブラウザ標準の送信（画面の読み込み直し）はしない', async () => {
+  const user = userEvent.setup()
+  const onRegistered = vi.fn()
+  registerMock.mockResolvedValue({ kind: 'success', result: registered })
+  render(<ApplicationForm onRegistered={onRegistered} />)
+  // document で受けると、React が処理したあとの submit を見られる
+  const submitted: Event[] = []
+  const record = (event: Event) => submitted.push(event)
+  document.addEventListener('submit', record)
+
+  try {
+    await user.click(screen.getByRole('button', { name: '登録する' }))
+  } finally {
+    document.removeEventListener('submit', record)
+  }
+
+  expect(submitted).toHaveLength(1)
+  expect(submitted[0].defaultPrevented).toBe(true)
+  expect(onRegistered).toHaveBeenCalledWith('A00000001')
+})
+
 test('入力エラーのとき、各項目の入力欄のすぐ下にメッセージを出す', async () => {
   const user = userEvent.setup()
   const onRegistered = vi.fn()

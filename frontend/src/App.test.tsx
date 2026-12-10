@@ -177,15 +177,17 @@ describe('選んでいる「申込管理」タブを押したとき', () => {
 
   beforeEach(() => {
     // 頼まれたページの、2ページある一覧を返す
-    vi.mocked(list).mockImplementation(async (_status, options) => ({
-      kind: 'success',
-      result: {
-        items: [summary],
-        page: options?.page ?? 1,
-        totalPages: 2,
-        totalItems: 21,
-      },
-    }))
+    vi.mocked(list).mockImplementation((_status, options) =>
+      Promise.resolve({
+        kind: 'success',
+        result: {
+          items: [summary],
+          page: options?.page ?? 1,
+          totalPages: 2,
+          totalItems: 21,
+        },
+      }),
+    )
     vi.mocked(getDetail).mockResolvedValue({ kind: 'success', result: detail })
     vi.mocked(register).mockResolvedValue({
       kind: 'success',

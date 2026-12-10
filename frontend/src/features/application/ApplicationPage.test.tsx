@@ -313,15 +313,17 @@ test('登録のフォームから、登録せずに一覧に戻れる', async ()
 
 /** 頼まれたページの、2ページある一覧を返す（申込は架空のもの） */
 function listWithTwoPages() {
-  vi.mocked(list).mockImplementation(async (_status, options) => ({
-    kind: 'success',
-    result: {
-      items: [summary],
-      page: options?.page ?? 1,
-      totalPages: 2,
-      totalItems: 21,
-    },
-  }))
+  vi.mocked(list).mockImplementation((_status, options) =>
+    Promise.resolve({
+      kind: 'success',
+      result: {
+        items: [summary],
+        page: options?.page ?? 1,
+        totalPages: 2,
+        totalItems: 21,
+      },
+    }),
+  )
 }
 
 async function filterBy(

@@ -14,7 +14,8 @@ afterEach(() => {
 })
 
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn().mockResolvedValue(response)
+  // fetch と同じ型にして、呼ばれたときの引数（URL と init）を型どおりに読めるようにする
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -34,12 +35,14 @@ describe('login（POST /api/auth/login。contracts/auth-api.md 1）', () => {
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/login')
-    expect(init.method).toBe('POST')
-    expect(init.headers['Content-Type']).toBe(
-      'application/x-www-form-urlencoded',
-    )
-    expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
-    const body = new URLSearchParams(init.body)
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toMatchObject({
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-XSRF-TOKEN': 'test-token-0001',
+    })
+    // 本文はフォームの形の文字列で送る
+    expect(typeof init?.body).toBe('string')
+    const body = new URLSearchParams(init?.body as string)
     expect(body.get('loginId')).toBe('test-staff-a')
     expect(body.get('password')).toBe('test pass&=1')
     expect(outcome).toEqual({ kind: 'success', staff })
@@ -134,8 +137,8 @@ describe('logout（POST /api/auth/logout。contracts/auth-api.md 2）', () => {
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/logout')
-    expect(init.method).toBe('POST')
-    expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toMatchObject({ 'X-XSRF-TOKEN': 'test-token-0001' })
     expect(outcome).toEqual({ kind: 'success' })
   })
 

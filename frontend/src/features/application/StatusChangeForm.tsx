@@ -123,8 +123,9 @@ export default function StatusChangeForm({
   }
 
   function handleDecide() {
-    // 選んでいなくても送る。誤りはサーバーがまとめて返す（登録の FR-003 と同じ）
-    submit(decision ?? '')
+    // 選んでいなくても送る。誤りはサーバーがまとめて返す（登録の FR-003 と同じ）。
+    // 待たない（changeStatus は失敗も結果として返し、例外を投げない）
+    void submit(decision ?? '')
   }
 
   function handleSelect(toStatus: ApplicationStatus) {
@@ -252,7 +253,7 @@ export default function StatusChangeForm({
                 type="button"
                 className="button"
                 disabled={submitting}
-                onClick={() => submit(actions[0].toStatus)}
+                onClick={() => void submit(actions[0].toStatus)}
               >
                 {actions[0].label}
               </button>

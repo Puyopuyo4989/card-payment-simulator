@@ -56,7 +56,8 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
 
   useEffect(() => {
     let current = true
-    getMe().then((outcome) => {
+    // 待たない（getMe は失敗も結果として返し、例外を投げない）
+    void getMe().then((outcome) => {
       if (current) {
         setAuth(toAuth(outcome))
       }
@@ -102,7 +103,8 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
             <button
               type="button"
               className="button-secondary"
-              onClick={handleLogout}
+              // 待たない（logout・getMe は失敗も結果として返し、例外を投げない）
+              onClick={() => void handleLogout()}
             >
               ログアウト
             </button>

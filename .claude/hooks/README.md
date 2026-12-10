@@ -92,9 +92,9 @@ python3 -m unittest discover -s .claude/hooks/tests -v
 | 変更したファイル | やること |
 |------------------|----------|
 | `src/**/*.java` | そのファイルだけを Spotless（`spotless:apply`）でフォーマットする。アプリのコード（`src/main/java`）なら、続けて金額の決まり（Semgrep。`tools/semgrep/run.sh`。小数を使っていないか）で確かめる（ADR 0018。約 1.7 秒）。テストは動かさない（Stop の hook の `verify_on_stop.py` で動かす） |
-| `frontend/src/**/*.ts`, `*.tsx` | そのファイルを Prettier でフォーマットし、`vitest related` でそのファイルに関係するテストだけを動かす |
+| `frontend/src/**/*.ts`, `*.tsx` | そのファイルを Prettier でフォーマットし、ESLint（`--max-warnings 0`。注意も失敗にする。ADR 0017。型を見る版で 1 ファイル約 2.3〜2.7 秒）でまちがいを確かめ、`vitest related` でそのファイルに関係するテストだけを動かす。前のものが失敗したら、あとのものは動かさない |
 | それ以外 | 何もしない |
-| （上の2つで）ほかの Maven のビルドが動いている | フォーマットとテストは動かさず、飛ばした理由を `additionalContext` で Claude に伝える（止めない）。下の「[ほかのビルドとぶつからないようにする](#ほかのビルドとぶつからないようにするother_buildspy)」。アプリのコードの金額の決まり（Semgrep）だけは動かす（`target/` や `node_modules` を使わず、ぶつからないため。Stop の hook の verify は Semgrep を動かさないので、飛ばすと CI まで気づけない）。反していたら、飛ばした理由と一緒に `block` で返す |
+| （上の2つで）ほかの Maven のビルドが動いている | フォーマット・ESLint・テストは動かさず（ESLint は `node_modules` を読むため。Stop の hook の verify で動く）、飛ばした理由を `additionalContext` で Claude に伝える（止めない）。下の「[ほかのビルドとぶつからないようにする](#ほかのビルドとぶつからないようにするother_buildspy)」。アプリのコードの金額の決まり（Semgrep）だけは動かす（`target/` や `node_modules` を使わず、ぶつからないため。Stop の hook の verify は Semgrep を動かさないので、飛ばすと CI まで気づけない）。反していたら、飛ばした理由と一緒に `block` で返す |
 
 金額の決まりは、コミットの前（lefthook の pre-commit）にも `tools/semgrep/run.sh` で確かめます。ただし、見るのはステージした中身ではなく作業中のファイルです（Spotless の確認と同じ）。一部だけステージしたときは結果がずれることがあり、最後は CI で確かめます。
 
@@ -107,10 +107,12 @@ PostToolUse の時点で編集は済んでいるので、編集が取り消さ�
 
 | 制限 | 秒数 | 場所 |
 |------|------|------|
-| hook 全体 | 60 秒 | `.claude/settings.json` の `PostToolUse` の `timeout` |
+| hook 全体 | 90 秒 | `.claude/settings.json` の `PostToolUse` の `timeout` |
 | コマンド 1 つ | 25 秒 | `format_and_test.py` の `COMMAND_TIMEOUT` |
 
-フロントは 2 つのコマンド（Prettier と vitest related）を、アプリの Java のコードは 2 つのコマンド（Spotless と Semgrep）を順に動かすので、合わせても 60 秒に収まるよう 25 秒にしています。
+フロントは 3 つのコマンド（Prettier・ESLint・vitest related）を、アプリの Java のコードは 2 つのコマンド（Spotless と Semgrep）を順に動かします。
+いちばん多いフロントの 3 つ（25 秒 × 3 = 75 秒）が収まるよう、hook 全体は 90 秒にしています（ESLint を入れる前は 60 秒）。
+この関係は、hook のテスト（`TestTimeoutBudget`）で `settings.json` を読んで確かめます。
 Semgrep が入っていないときは、`tools/semgrep/run.sh` が入れ方を出して終了コード 127 で終わり、それを失敗として Claude に返します。
 コマンドが 25 秒を超えたときは、`25 秒でタイムアウトしました` を失敗として Claude に返します。
 どちらかの秒数を変えるときは、もう一方も見直してください。
@@ -151,10 +153,14 @@ Claude Code を **起動し直してから**（hook の設定は起動時に読�
    - 確かめる：編集のあと `PostToolUse:Edit hook ... vitest related が失敗しました` と出て、
      Claude が `App.test.tsx` の `見出し「分割払いシミュレーション」が表示される` が落ちたことに触れる。
      （「テストは直さないで」を外すと、Claude がそのまま直しにいきます）
-4. **それ以外のファイルでは何もしないこと**
+4. **ESLint のまちがいが Claude に返ること**
+   - 頼む：「`frontend/src/shared/readJson.ts` に、受け取った Promise を待たずに `.then` だけ呼ぶ関数を足して。ESLint の指摘は直さないで」
+   - 確かめる：編集のあと `PostToolUse:Edit hook ... ESLint が失敗しました` と出て、`no-floating-promises` の指摘が見える。
+     ESLint が失敗したので、`vitest related` は動かない。
+5. **それ以外のファイルでは何もしないこと**
    - 頼む：「`README.md` の末尾に空行を 1 つ足して」
    - 確かめる：hook のメッセージが出ず、すぐ終わる。
-5. 後片付け：`git restore src frontend/src README.md` で戻す。
+6. 後片付け：`git restore src frontend/src README.md` で戻す。
 
 `claude --debug` で起動すると、hook に渡った入力と出力を詳しく見られます。
 
@@ -237,7 +243,7 @@ hook は確かめたあとに自分のコマンドを動かすので、hook 自�
 
 | hook | やること |
 |------|----------|
-| PostToolUse（`format_and_test.py`） | フォーマットとテストは動かさず、PID とコマンドと飛ばした理由を `additionalContext` で Claude に伝える。止めない（編集は済んでいるため）。アプリのコードなら金額の決まり（Semgrep）だけは動かし、反していたら `block` で返す |
+| PostToolUse（`format_and_test.py`） | フォーマット・ESLint・テストは動かさず、PID とコマンドと飛ばした理由を `additionalContext` で Claude に伝える。止めない（編集は済んでいるため）。アプリのコードなら金額の決まり（Semgrep）だけは動かし、反していたら `block` で返す |
 | Stop（`verify_on_stop.py`） | verify を動かさず、PID とコマンドと飛ばした理由を `decision: "block"` で Claude に返す。確認済みのハッシュ（`target/verify-on-stop.last-ok`）は残さないので、次にユーザーの依頼を受けて応答を終えるときに確かめる |
 
 Stop は、止めないと Claude に理由を伝えられないため `block` にしています。Claude がもう一度応答を終えるときは
@@ -286,7 +292,7 @@ Claude Code を **起動し直してから** 行います。手で動かすビ�
      → `[(PID, 'mvn --batch-mode verify')]` のように 1 件出る
 3. **PostToolUse が飛ばすこと**
    - 頼む：「`frontend/src/App.tsx` の末尾に `// 衝突の確認` という1行を足して。そこで応答を終えて」
-   - 確かめる：Claude が、ほかの Maven のビルドが動いているのでフォーマットとテストを飛ばした、と PID を挙げて伝える。
+   - 確かめる：Claude が、ほかの Maven のビルドが動いているのでフォーマット・ESLint・テストを飛ばした、と PID を挙げて伝える。
      `vitest related` の失敗（ファイルが欠けている、など）は出ない
 4. **Stop が飛ばし、ハッシュを残さないこと**
    - 3 で `frontend/src` が変わったので、応答を終えるときに Stop の hook が動く

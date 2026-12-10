@@ -9,16 +9,16 @@ export function fieldErrors<F extends string>(errors: FieldError<F>[]) {
     return errors.find((error) => error.field === field)?.message
   }
 
+  // 呼ぶ側は分割代入で取り出して使うので、this に頼らないアロー関数にする（unbound-method）
   return {
     /** エラーがある項目の入力欄に付ける属性 */
-    attributes(field: F) {
-      return messageOf(field)
+    attributes: (field: F) =>
+      messageOf(field)
         ? { 'aria-invalid': true, 'aria-describedby': `${field}-error` }
-        : {}
-    },
+        : {},
 
     /** 入力欄のすぐ下に出すメッセージ */
-    message(field: F) {
+    message: (field: F) => {
       const message = messageOf(field)
       return (
         message && (

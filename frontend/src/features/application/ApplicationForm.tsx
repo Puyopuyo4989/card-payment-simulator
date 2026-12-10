@@ -85,7 +85,8 @@ export default function ApplicationForm({ onRegistered }: Props) {
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
+    // handleSubmit は待たない（register は失敗も結果として返し、例外を投げない）。標準の送信は handleSubmit の最初に止める
+    <form className="form" onSubmit={(event) => void handleSubmit(event)}>
       <p className="notice">
         ダミーの情報だけを入力してください。本物の氏名・電話番号などは入力しないでください
       </p>

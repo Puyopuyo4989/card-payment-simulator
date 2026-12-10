@@ -39,7 +39,8 @@ afterEach(() => {
 })
 
 function stubFetch(response: Response) {
-  const fetchMock = vi.fn().mockResolvedValue(response)
+  // fetch と同じ型にして、呼ばれたときの引数（URL と init）を型どおりに読めるようにする
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -59,9 +60,9 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/card-applications')
-    expect(init.method).toBe('POST')
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
-    expect(init.body).toBe(JSON.stringify(registration))
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(init?.body).toBe(JSON.stringify(registration))
   })
 
   test('list は状態を指定しないとき、パラメーターを付けずに GET する', async () => {
@@ -130,9 +131,9 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/card-applications/A00000001/status-changes')
-    expect(init.method).toBe('POST')
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
-    expect(init.body).toBe(JSON.stringify(statusChange))
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(init?.body).toBe(JSON.stringify(statusChange))
   })
 })
 
@@ -146,7 +147,7 @@ describe('POST に CSRF のトークンを付ける', () => {
   test('登録・状態の変更・差し戻しは、Cookie の XSRF-TOKEN を X-XSRF-TOKEN ヘッダーで送る', async () => {
     document.cookie = 'XSRF-TOKEN=test-token-0001; path=/'
     const fetchMock = vi
-      .fn()
+      .fn<typeof fetch>()
       .mockImplementation(() =>
         Promise.resolve(Response.json(detail, { status: 200 })),
       )
@@ -160,8 +161,10 @@ describe('POST に CSRF のトークンを付ける', () => {
     })
 
     for (const [, init] of fetchMock.mock.calls) {
-      expect(init.headers['X-XSRF-TOKEN']).toBe('test-token-0001')
-      expect(init.headers['Content-Type']).toBe('application/json')
+      expect(init?.headers).toMatchObject({
+        'X-XSRF-TOKEN': 'test-token-0001',
+        'Content-Type': 'application/json',
+      })
     }
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
@@ -181,9 +184,9 @@ describe('correct（差し戻し）', () => {
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/card-applications/A00000001/corrections')
-    expect(init.method).toBe('POST')
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
-    expect(init.body).toBe(JSON.stringify(correction))
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(init?.body).toBe(JSON.stringify(correction))
   })
 
   test('200 は success', async () => {

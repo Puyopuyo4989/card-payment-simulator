@@ -11,7 +11,8 @@ export default function RevolvingPage() {
   return (
     <>
       <RevolvingForm
-        onSubmit={submit}
+        // 待たない（submit は失敗も結果として受け取り、例外を投げない。useSimulation）
+        onSubmit={(request) => void submit(request)}
         submitting={submitting}
         errors={outcome?.kind === 'inputError' ? outcome.errors : []}
       />
