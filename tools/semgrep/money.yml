@@ -119,3 +119,11 @@ rules:
       # 小数のストリームへの変換
       - pattern: $X.mapToDouble(...)
       - pattern: $X.asDoubleStream()
+      # Collectors の、小数を返す集計（Collectors.averagingLong(...) と、static import で呼ぶ averagingLong(...)）
+      - patterns:
+          - pattern-either:
+              - pattern: Collectors.$F(...)
+              - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(averagingInt|averagingLong|averagingDouble|summingDouble|summarizingDouble)$
