@@ -3,6 +3,8 @@
 // このファイルはコンパイルしない（src の外に置いている）。
 package money;
 
+import static java.util.stream.Collectors.averagingLong;
+
 import java.math.BigDecimal;
 import java.util.DoubleSummaryStatistics;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.function.DoubleToLongFunction;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.LongToDoubleFunction;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 import java.util.stream.DoubleStream;
 import java.util.stream.LongStream;
 
@@ -280,7 +283,36 @@ class MoneyRuleExamples {
         return DoubleStream.of(1, 2).count();
     }
 
+    // Collectors の、小数を返す集計（平均、小数の合計、小数の集計）
+    long collectors(List<Long> amounts) {
+        // ruleid: money-no-floating-point
+        long a = Math.round(amounts.stream().collect(Collectors.averagingLong(x -> x)));
+        // ruleid: money-no-floating-point
+        long b = Math.round(amounts.stream().collect(Collectors.averagingInt(Long::intValue)));
+        // ruleid: money-no-floating-point
+        long c = Math.round(amounts.stream().collect(Collectors.averagingDouble(x -> x)));
+        // ruleid: money-no-floating-point
+        long d = Math.round(amounts.stream().collect(Collectors.summingDouble(x -> x)));
+        // ruleid: money-no-floating-point
+        long e = amounts.stream().collect(Collectors.summarizingDouble(x -> x)).getCount();
+        // static import で呼ぶもの
+        // ruleid: money-no-floating-point
+        long f = Math.round(amounts.stream().collect(averagingLong(x -> x)));
+        return a + b + c + d + e + f;
+    }
+
     // ---- 見つけてはいけないもの ----
+
+    // Collectors の、整数を返す集計
+    long integerCollectors(List<Long> amounts) {
+        // ok: money-no-floating-point
+        long a = amounts.stream().collect(Collectors.summingLong(x -> x));
+        // ok: money-no-floating-point
+        long b = amounts.stream().collect(Collectors.summarizingLong(x -> x)).getSum();
+        // ok: money-no-floating-point
+        long c = amounts.stream().collect(Collectors.counting());
+        return a + b + c;
+    }
 
     // 整数用の型（LongStream など）
     // ok: money-no-floating-point
