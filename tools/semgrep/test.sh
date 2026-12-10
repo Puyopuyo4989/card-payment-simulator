@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# 金額の決まり（money.yml）のテスト（ADR 0018）。money.java の「ruleid:」「ok:」のとおりに見つけるかを確かめる。
+# 金額の決まり（money.yml）のテスト（ADR 0018）。
+#   1. money.java の「ruleid:」「ok:」のとおりに見つけるか（semgrep --test）
+#   2. フォルダを渡したときに、Semgrep がもとから見ない名前（build・dist・vendor・test・tests）の
+#      フォルダも見るか（リポジトリの一番上の .semgrepignore が効いているか）。ignore-check/ のわなを、
+#      CI と同じ入口（run.sh）でフォルダごと確かめ、全部見つけることを確かめる
 # 使う場所：lefthook の pre-commit（tools/semgrep/ を変えたとき）、CI。
 set -euo pipefail
 
@@ -10,5 +14,23 @@ if ! command -v semgrep > /dev/null 2>&1; then
   exit 127
 fi
 
-cd "$DIR"
-exec semgrep --test --metrics=off --disable-version-check --config money.yml money.java
+(cd "$DIR" && semgrep --test --metrics=off --disable-version-check --config money.yml money.java)
+
+# 2. わなは1ファイルに1つ。見つけたファイルの数が、わなのファイルの数と同じなら通る。
+# run.sh は見つけると終了コード 1 で終わるので、終了コードではなく JSON の中身で数える
+expected="$(find "$DIR/ignore-check" -name '*.java' | wc -l)"
+set +e
+json="$(bash "$DIR/run.sh" --json "$DIR/ignore-check")"
+code=$?
+set -e
+if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+  echo "run.sh が失敗しました（終了コード $code）" >&2
+  exit "$code"
+fi
+found="$(printf '%s' "$json" | python3 -I -c 'import json, sys; print(len({r["path"] for r in json.load(sys.stdin)["results"]}))')"
+if [ "$found" -ne "$expected" ]; then
+  echo "フォルダを渡したときに、わなを ${expected} 個中 ${found} 個しか見つけませんでした。" >&2
+  echo "Semgrep がもとから見ない名前のフォルダを飛ばしています。リポジトリの一番上の .semgrepignore を確かめてください（ADR 0018）" >&2
+  exit 1
+fi
+echo "フォルダを渡したときも、わなを ${found} 個すべて見つけました（.semgrepignore）"
