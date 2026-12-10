@@ -169,6 +169,10 @@
 - SpotBugs・PMD（ADR 0018。2026-12-10 にユーザーが決定）：今は入れない。
   - 理由：今のアプリのコードへの指摘が、わざとの書き方か、まちがいの指摘ばかりで、直す価値のあるバグがなかった（SpotBugs 22 件：リストを持つ record・Spring から受け取った部品を「外から書きかえられる」とするもの 21、実際には null にならない値 1。PMD：例外の言いかえ、Spring に渡す関数の引数、書き方の好み）
   - あとで入れるときは、少しずつ強くする：最初は大事な種類だけを失敗にし、気にしなくてよい種類は理由を書いて止める。PMD は、Maven のプラグイン（3.28.0）の中の PMD が 7.17.0（試したのは 7.30.0 に差しかえた形。7.17.0 のままで Java 25 を読めるかは試していない）。テストのコードでは、日本語のテスト名への指摘（PMD 374 件）を止める
+- Error Prone（ADR 0018）のコードレビューの Minor（2026-12-10 にユーザーが決定。Important 1件は同じ日に直した）：
+  - Error Prone は、Maven がコンパイルしなおすときだけ動く。前に作ったファイルが `target/` に残っていると、何かを変えるまで動かない（CI は毎回まっさらな状態から作るので問題にならない）。ADR 0018 に「手元で全体を確かめるときは `./mvnw clean verify`」と書く
+  - コンパイルの手順だけを直接たたく使い方（`./mvnw compiler:compile`）では Error Prone が動かない（`-Xplugin` を `default-compile`・`default-testCompile` の設定に書いているため）。今はその使い方をしていない。使うようになったら設定の場所を見直す
+  - verify の中身の説明が「テスト・カバレッジ・フォーマット」のままのところがある（`lefthook.yml` の pre-push のジョブ名、`.claude/hooks/verify_on_stop.py` の説明）。ESLint（ADR 0017）・Error Prone が足されたことに合わせて直す
 - SonarQube（プロジェクト全体の健康診断：重複・複雑さ・セキュリティなど。サーバーが要る。ADR 0017 の「ほかの案」）：全体を定期的に見る道具として、入れるかを検討する
 - Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する

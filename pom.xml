@@ -96,7 +96,9 @@
             <plugin>
                 <!-- Error Prone：コンパイルの中で、よくあるバグの形を見つける（ADR 0018）。
                      Java 25 では、コンパイラの中を Error Prone に見せる設定が .mvn/jvm.config に要る。
-                     指摘が出たら（注意も含めて）コンパイルを失敗にする（-Werror） -->
+                     指摘が出たら（注意も含めて）コンパイルを失敗にする（-Werror）。
+                     -Werror は Java のコンパイラ自身の注意（いずれ消す機能を使っている、など）でも失敗にする。
+                     Spring Boot や Java の版を上げたときに落ちたら、その場で直す -->
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <compilerArgs combine.children="append">
