@@ -15,7 +15,7 @@ pre-commit:
       glob: "*.java"
       run: bash .lefthook/spotless-check.sh {staged_files}
 
-    # 金額の決まり（ADR 0018）。対象はアプリのコードだけ。1回約2秒
+    # 金額の決まり（ADR 0018）。対象はアプリのコードだけ。ファイル1つで約 1.7 秒
     - name: Semgrep で金額に小数を使っていないかを確かめる
       glob: "src/main/java/**/*.java"
       run: bash tools/semgrep/run.sh {staged_files}

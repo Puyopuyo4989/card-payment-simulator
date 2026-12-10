@@ -63,7 +63,7 @@ def classify(file_path: str, project_dir: str):
 
 
 def money_rule_commands(abs_path: str, project_dir: str) -> list:
-    """金額の決まり（Semgrep）。対象はアプリのコードだけ（スキル①②の grep と同じ）。1ファイル約2秒。"""
+    """金額の決まり（Semgrep）。対象はアプリのコードだけ（スキル①②の grep と同じ）。1ファイル約 1.7 秒（ADR 0018）。"""
     rel = PurePosixPath(Path(abs_path).relative_to(Path(project_dir).resolve()).as_posix())
     if rel.parts[:3] == ("src", "main", "java"):
         return [("Semgrep（金額の決まり）", ["tools/semgrep/run.sh", abs_path], project_dir)]
