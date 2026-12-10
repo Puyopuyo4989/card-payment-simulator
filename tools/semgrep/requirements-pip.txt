@@ -1,0 +1,6 @@
+# このファイルは tools/semgrep/lock.py で作る。手で書きかえない（ADR 0018）。
+# 作りなおし方：python3 -I tools/semgrep/lock.py --before 2026-12-03 --pip 26.3 --semgrep 1.188.0
+# 2026-12-03 より前に公開された版だけを使う（ADR 0008 の7日の決まり）。
+pip==26.3 \
+    --hash=sha256:6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c \
+    --hash=sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13
