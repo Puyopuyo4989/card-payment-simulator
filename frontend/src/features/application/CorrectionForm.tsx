@@ -140,7 +140,8 @@ export default function CorrectionForm({
               type="button"
               className="button"
               disabled={submitting}
-              onClick={handleConfirm}
+              // 待たない（correct は失敗も結果として返し、例外を投げない）
+              onClick={() => void handleConfirm()}
             >
               差し戻しを確定する
             </button>

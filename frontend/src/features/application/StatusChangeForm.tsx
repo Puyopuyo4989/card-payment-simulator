@@ -253,7 +253,7 @@ export default function StatusChangeForm({
                 type="button"
                 className="button"
                 disabled={submitting}
-                onClick={() => submit(actions[0].toStatus)}
+                onClick={() => void submit(actions[0].toStatus)}
               >
                 {actions[0].label}
               </button>
