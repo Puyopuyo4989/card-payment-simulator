@@ -87,12 +87,35 @@ rules:
                   switch ($E) { case $TYPE $X: $B; }
               # 型を書いたラムダの引数（(double d) -> ...）
               - pattern: (..., $TYPE $P, ...) -> $B
+              # 引数の数を決めない書き方（double... xs）
+              - pattern: |
+                  $R $M(..., $TYPE... $P, ...) { ... }
+              - pattern: $R $M(..., $TYPE... $P, ...);
+              # コンストラクタの引数（戻り値の型がないので、上のメソッドの形に合わない）
+              - pattern: |
+                  $M(..., $TYPE $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$TYPE> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$TYPE, $V> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $C<$K, $TYPE> $P, ...) { ... }
+              - pattern: |
+                  $M(..., $TYPE... $P, ...) { ... }
+              # 小数用の型の static メソッド（DoubleStream.of(...) など）
+              - pattern: $TYPE.$F(...)
           - metavariable-regex:
               metavariable: $TYPE
-              regex: \b(double|float|Double|Float)\b
+              # 1つ目：double・float・Double・Float。名前がそれで始まるだけの型（DoubleEntryJournal）は見つけない。
+              # 2つ目：Java にもとからある小数用の型（DoubleStream・OptionalDouble・ToDoubleFunction など）。名前を1つずつ書く
+              regex: >-
+                \b(double|float|Double|Float)\b|\b(Double(Stream|Supplier|Function|UnaryOperator|BinaryOperator|Consumer|Predicate|ToIntFunction|ToLongFunction|SummaryStatistics|Adder|Accumulator|Buffer)|FloatBuffer|OptionalDouble|ToDoubleFunction|ToDoubleBiFunction|IntToDoubleFunction|LongToDoubleFunction|ObjDoubleConsumer|OfDouble)\b
       # 小数への変換と、小数の計算
       - pattern: (double) $X
       - pattern: (float) $X
       - pattern: Math.pow(...)
       - pattern: $X.doubleValue()
       - pattern: $X.floatValue()
+      # 小数のストリームへの変換
+      - pattern: $X.mapToDouble(...)
+      - pattern: $X.asDoubleStream()

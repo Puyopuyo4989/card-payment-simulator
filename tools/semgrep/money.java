@@ -4,8 +4,19 @@
 package money;
 
 import java.math.BigDecimal;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
+import java.util.concurrent.atomic.DoubleAdder;
+import java.util.function.BiFunction;
+import java.util.function.DoubleSupplier;
+import java.util.function.DoubleToLongFunction;
+import java.util.function.DoubleUnaryOperator;
+import java.util.function.LongToDoubleFunction;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.DoubleStream;
+import java.util.stream.LongStream;
 
 class MoneyRuleExamples {
 
@@ -179,13 +190,112 @@ class MoneyRuleExamples {
     // 型を書いたラムダの引数
     long typedLambda() {
         // ruleid: money-no-floating-point
-        java.util.function.DoubleToLongFunction f = (double d) -> 0L;
+        DoubleToLongFunction f = (double d) -> 0L;
         // ruleid: money-no-floating-point
-        java.util.function.BiFunction<Long, Float, Long> g = (Long yen, Float ratio) -> yen;
+        BiFunction<Long, Float, Long> g = (Long yen, Float ratio) -> yen;
         return 0;
     }
 
+    // 引数の数を決めない書き方（double... xs）
+    // ruleid: money-no-floating-point
+    long sum(double... xs) {
+        return 0;
+    }
+
+    // ruleid: money-no-floating-point
+    long sumBoxed(long yen, Double... xs) {
+        return yen;
+    }
+
+    interface VarargsRepository {
+        // ruleid: money-no-floating-point
+        long sum(Float... xs);
+    }
+
+    // コンストラクタの引数（中で使っていないものも）
+    static class Fee {
+        private final BigDecimal rate;
+
+        // ruleid: money-no-floating-point
+        Fee(long yen, Double ratio) {
+            this.rate = BigDecimal.ONE;
+        }
+
+        // ruleid: money-no-floating-point
+        Fee(List<Float> ratios) {
+            this.rate = BigDecimal.ONE;
+        }
+
+        // ruleid: money-no-floating-point
+        Fee(String plan, double... ratios) {
+            this.rate = BigDecimal.ONE;
+        }
+    }
+
+    // Java にもとからある、小数用の型（名前が Double・Float だけではないもの）
+    // ruleid: money-no-floating-point
+    private DoubleStream stream;
+
+    // ruleid: money-no-floating-point
+    private OptionalDouble optional;
+
+    // ruleid: money-no-floating-point
+    private ToDoubleFunction<BigDecimal> toDouble;
+
+    // ruleid: money-no-floating-point
+    private DoubleSupplier supplier;
+
+    // ruleid: money-no-floating-point
+    private DoubleSummaryStatistics stats;
+
+    // ruleid: money-no-floating-point
+    private DoubleUnaryOperator operator;
+
+    // ruleid: money-no-floating-point
+    private LongToDoubleFunction longToDouble;
+
+    // ruleid: money-no-floating-point
+    private DoubleAdder adder;
+
+    // ruleid: money-no-floating-point
+    private List<OptionalDouble> optionals;
+
+    interface StatsRepository {
+        // ruleid: money-no-floating-point
+        OptionalDouble averageAmount();
+    }
+
+    long streamOfDouble(List<Long> amounts) {
+        // ruleid: money-no-floating-point
+        return Math.round(amounts.stream().mapToDouble(a -> a).sum());
+    }
+
+    long asDoubleStream(List<Long> amounts) {
+        // ruleid: money-no-floating-point
+        return amounts.stream().mapToLong(a -> a).asDoubleStream().count();
+    }
+
+    long staticCall() {
+        // ruleid: money-no-floating-point
+        return DoubleStream.of(1, 2).count();
+    }
+
     // ---- 見つけてはいけないもの ----
+
+    // 整数用の型（LongStream など）
+    // ok: money-no-floating-point
+    private LongStream longStream;
+
+    long integerStream(List<Long> amounts) {
+        // ok: money-no-floating-point
+        return amounts.stream().mapToLong(a -> a).sum();
+    }
+
+    // コンストラクタの引数が整数と BigDecimal だけ
+    static class Plain {
+        // ok: money-no-floating-point
+        Plain(long yen, BigDecimal value, List<Long> amounts) {}
+    }
 
     // 名前が Double・Float で始まるだけの型（複式簿記の仕訳など）
     // ok: money-no-floating-point
