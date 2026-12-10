@@ -8,12 +8,12 @@
       小数を使っていないか）で確かめる（ADR 0018）。
       テストは動かさない（Stop の hook の verify_on_stop.py で動かす）。
   - frontend/src/**/*.ts, frontend/src/**/*.tsx
-      そのファイルを Prettier でフォーマットし、
+      そのファイルを Prettier でフォーマットし、ESLint でまちがいを確かめ（注意も失敗にする。ADR 0017）、
       vitest related でそのファイルに関係するテストだけを動かす。
   - それ以外のファイルでは何もしない。
 
 ほかの Maven のビルド（verify、pre-push、Stop の hook など）が動いているとき:
-  フォーマットとテストは動かさず、その理由を additionalContext で Claude に伝える（other_builds.py）。
+  フォーマット・ESLint・テストは動かさず、その理由を additionalContext で Claude に伝える（other_builds.py）。
   アプリのコードの金額の決まり（Semgrep）だけは、ビルドとぶつからないので動かす。反していたら block で返す。
 
 テスト: python3 -m unittest discover -s .claude/hooks/tests -v
@@ -37,7 +37,8 @@ import other_builds
 # Claude に返す出力の上限（長すぎると読みにくいので末尾だけ残す）
 MAX_OUTPUT_CHARS = 4000
 
-# コマンド 1 つの制限（秒）。settings.json の hook の timeout（60 秒）に 2 つ分が収まるようにする。
+# コマンド 1 つの制限（秒）。settings.json の hook の timeout（90 秒）に、いちばん多いフロントの 3 つ分
+# （Prettier・ESLint・vitest related）が収まるようにする（tests の TestTimeoutBudget で確かめる）。
 # テストで短くできるよう、環境変数 FORMAT_AND_TEST_TIMEOUT で上書きできる
 COMMAND_TIMEOUT = float(os.environ.get("FORMAT_AND_TEST_TIMEOUT", "25"))
 
@@ -86,6 +87,8 @@ def frontend_commands(abs_path: str, project_dir: str) -> list:
     rel = os.path.relpath(abs_path, frontend_dir)
     return [
         ("Prettier", ["npx", "--no-install", "prettier", "--write", rel], frontend_dir),
+        # 注意（warning）も失敗にする（npm run lint と同じ。ADR 0017）。型を見る版なので 1 ファイル約 2.3〜2.7 秒
+        ("ESLint", ["npx", "--no-install", "eslint", "--max-warnings", "0", rel], frontend_dir),
         # 関係するテストがないファイルでも失敗にしない
         ("vitest related", ["npx", "--no-install", "vitest", "related", "--run", "--passWithNoTests", rel], frontend_dir),
     ]
@@ -142,8 +145,9 @@ def main() -> None:
 
     builds = other_builds.find_other_maven_builds(project_dir)
     if builds:
+        skipped = "フォーマット・ESLint・テスト" if kind == "frontend" else "フォーマットとテスト"
         note = (
-            f"ほかの Maven のビルドが動いているので、{file_path} の変更後のフォーマットとテストを今回は飛ばしました: "
+            f"ほかの Maven のビルドが動いているので、{file_path} の変更後の{skipped}を今回は飛ばしました: "
             f"{other_builds.summary(builds)}。\n"
             f"同時に動かすと、node_modules や target/ が入れ替わる途中のものを読んで失敗するためです。"
             f"Spotless・Prettier では直していません。Stop の hook の ./mvnw verify はフォーマットを確かめるだけなので、"
