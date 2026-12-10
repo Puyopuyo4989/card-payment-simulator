@@ -19,6 +19,19 @@ jobs:
       - name: リポジトリを取得する
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # 金額の決まり（ADR 0018）。verify と同じジョブに置き、反したら PR のマージを止める（Ruleset の必須のチェック verify）。
+      # Semgrep は、版とハッシュを固定した requirements で入れる（tools/semgrep/install.sh）。公開されている決まりは使わない
+      - name: Semgrep を入れる（版とハッシュを固定）
+        run: |
+          bash tools/semgrep/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: 金額の決まりのテストを動かす（Semgrep）
+        run: bash tools/semgrep/test.sh
+
+      - name: アプリのコードで金額に小数を使っていないかを確かめる（Semgrep）
+        run: bash tools/semgrep/run.sh
+
       - name: Java 25（Temurin）を用意する
         uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
