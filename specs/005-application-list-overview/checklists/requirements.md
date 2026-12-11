@@ -31,7 +31,8 @@
 
 ## Notes
 
-- [NEEDS CLARIFICATION] が3つ残っている（FR-002 件数の範囲、FR-007 「自分の担当」の定め方、FR-014 条件を URL に残すか）。
-  ユーザーの指示で、specify では聞かずに `/speckit-clarify` で聞く。FR-003・FR-004・FR-008・FR-009 は、仮の決定を Assumptions に書き、clarify で確かめる。
+- [NEEDS CLARIFICATION] は残っていない。specify で残した3つ（FR-002 件数の範囲、FR-007 「自分の担当」の定め方、FR-014 条件を URL に残すか）と、
+  FR-008・FR-009 は、2026-12-11 の `/speckit-clarify` でユーザーが決めた（spec の Clarifications）。
+  FR-003・FR-004 は、clarify の質問の数の上限（5つ）を超えたので AI が仮に決め、同じ日にユーザーがそのままでよいとした。
 - 「言葉の確かめ」と「plan への引き継ぎ」に、今のコードとデータの形（`URLSearchParams`・`staff_id`）を書いた。要件ではなく、入力の説明と今の作りの違いを示す根拠と、
   plan で確かめることの記録として置いた（003・004 の spec と同じ扱い）。要件（FR・SC）には実装の言葉を入れていない。
