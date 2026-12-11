@@ -12,6 +12,9 @@ Key Entities・SC-004 を変更。US3-9〜US3-16 を追加。FR-032・US3-16 と
 **Updated**: 2026-12-04（004 のログインで、担当者名を自動の記録に変えた。FR-016・FR-018・FR-027・FR-030、US3-1・2・3・5・9・10・12・13、エッジケース、SC-004、
 Key Entities、Assumptions を変更。[004 spec](../004-staff-auth/spec.md) の「003（申込管理）の要件の変更」。ブランチ `feature/staff-auth`、[ADR 0014](../../docs/adr/0014-認証の方式.md)）
 
+**Updated**: 2026-12-11（005 で、一覧の上に状態ごとの件数を出し、一覧に「担当分のみ」の絞り込みを足した。この spec の要件は変えていない（一覧の動き FR-007〜FR-013・FR-023・FR-024 はそのまま）。
+[005 spec](../005-application-list-overview/spec.md)。ブランチ `feature/application-list-overview`）
+
 **Status**: Draft
 
 **Input**: User description: "クレジットカードの申込管理機能。カード会社の担当者が、カードの申込を登録し、審査の進み具合を管理できるようにする。"

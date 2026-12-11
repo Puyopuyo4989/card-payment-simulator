@@ -123,6 +123,9 @@ Content-Type: application/json
 
 ## 2. 申込の一覧（US2）
 
+（2026-12-11）005 で、状態ごとの件数の API と、一覧のパラメーター `mine`（担当分のみ）を足した。
+[005 の契約](../../005-application-list-overview/contracts/card-application-api-changes.md)。この節のパラメーターと応答の形は変わらない。
+
 ```text
 GET /api/card-applications
 GET /api/card-applications?status=UNDER_REVIEW

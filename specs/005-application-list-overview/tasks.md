@@ -229,13 +229,13 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ## Phase 5: 履歴1万行での速さを測る（research.md R4-1・R4-3）
 
-- [ ] T023 `{test}/{ca}/StaffFilterPerformanceTest.java` を作る（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。`@EnabledIfSystemProperty(named = "perf", matches = "true")`）：
+- [X] T023 `{test}/{ca}/StaffFilterPerformanceTest.java` を作る（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。`@EnabledIfSystemProperty(named = "perf", matches = "true")`）：
   架空の申込 2,000 件と、変更履歴 1万行ほど（担当者A・B と、`staff_id` が NULL の古い行を混ぜる）を、バッチの INSERT で入れる。
   そのうえで、A でログインして `GET /api/card-applications/status-counts` と `GET /api/card-applications?mine=true` を、それぞれ（DB を温めるため）1回呼んでから3回呼んで時間を測る。
   3回とも1秒以内であることを確かめ、申込・履歴の数と、それぞれの時間をログに出す（個人情報は出さない）。終わったら `CardApplicationTables.clear` で消す。
   最初に、`./mvnw test -Dtest=StaffFilterPerformanceTest -Dperf=true` で `perf` がテストの JVM に渡ることを確かめる。渡らなければ、`pom.xml` の surefire の設定でこの値だけを渡す（`<systemPropertyVariables>`）。
   **完了の条件**：`./mvnw test -Dtest=StaffFilterPerformanceTest -Dperf=true` で動いて通る。`-Dperf=true` なしの `./mvnw verify` では、このテストが skip される（実行されない）ことを、テストの報告で確かめた。
-- [ ] T024 T023 の手順を流し、結果（測った日、PC、申込・履歴の数、件数の API と `mine=true` の一覧のそれぞれの時間、1秒以内か）を
+- [X] T024 T023 の手順を流し、結果（測った日、PC、申込・履歴の数、件数の API と `mine=true` の一覧のそれぞれの時間、1秒以内か）を
   `specs/005-application-list-overview/research.md` の「R4-3 測った結果」に書く。1秒を超えたら、索引を足さずに作業を止めて人に報告する（R4-2 の条件に当たるため）。
   **完了の条件**：R4-3 に結果が書いてある。結果が1秒以内であること、または、超えたことを人に報告したこと。
 
@@ -243,7 +243,7 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ## Phase 6: 仕上げ（003 の文書・手での確かめ・verify・PR の前の確認）
 
-- [ ] T025 [P] `specs/003-card-application/spec.md` に Updated の行（2026-12-xx、005 で一覧に件数と自分の担当を足した。[005 spec] への参照）を足し、
+- [X] T025 [P] `specs/003-card-application/spec.md` に Updated の行（2026-12-xx、005 で一覧に件数と自分の担当を足した。[005 spec] への参照）を足し、
   `specs/003-card-application/contracts/card-application-api.md` の「2. 申込の一覧」に、005 の contracts（件数の API と `mine`）への参照を1行足す。003 の要件そのものは変えない。
   **完了の条件**：2つのファイルに参照があり、リンクが正しいファイルを指す。
 - [ ] T026 quickstart.md の 2・3 を、手元でアプリを起動して確かめる（**人が行う**。画面の読み上げとキーボードを含む）。結果を tasks.md のこのタスクの下に書く。
