@@ -35,6 +35,17 @@ test('4つの状態を、状態の名前と件数を1つの項目にして、申
   expect(items()).toEqual(['申込 3件', '審査中 5件', '承認 2件', '否決 1件'])
 })
 
+test('各項目の中身は「審査中 5件」の1つの文字のまとまりで、読み上げで区切られない（tasks T029）', () => {
+  render(<StatusCounts state={{ kind: 'success', counts }} />)
+
+  const list = screen.getByRole('list', { name: 'すべての申込の状態' })
+  for (const item of within(list).getAllByRole('listitem')) {
+    // 子が文字のまとまり1つだけなら、アクセシビリティのツリーでも1つの文字として扱われる
+    expect(item.childNodes).toHaveLength(1)
+    expect(item.firstChild?.nodeType).toBe(Node.TEXT_NODE)
+  }
+})
+
 test('0件の状態も出す', () => {
   render(
     <StatusCounts

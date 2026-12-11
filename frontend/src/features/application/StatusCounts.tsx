@@ -24,8 +24,10 @@ export default function StatusCounts({ state }: { state: CountsState }) {
       {state.kind === 'success' && (
         <ul aria-labelledby={HEADING_ID}>
           {state.counts.map(({ status, count }) => (
+            // 1つの文字列にして出す。分けて書くと、アクセシビリティのツリーで「審査中」「 」「2」「件」に分かれ、
+            // 読み上げソフトによっては区切って読まれる（005 tasks T026・T029）
             <li key={status}>
-              {STATUS_LABELS[status]} {numberFormat.format(count)}件
+              {`${STATUS_LABELS[status]} ${numberFormat.format(count)}件`}
             </li>
           ))}
         </ul>
