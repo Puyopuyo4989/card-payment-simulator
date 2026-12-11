@@ -57,6 +57,8 @@ GET /api/card-applications?mine=true&status=UNDER_REVIEW&keyword=タロウ&page=
 |---|---|---|
 | `mine` | `true`・`false`・空のどれでもない | 担当は true か false を指定してください |
 
+ほかの項目の誤りといっしょのときは、`errors[]` を `status` → `keyword` → `page` → `mine` の順に並べる（今のコントローラーの確かめる順に、`mine` を最後に足す）。
+
 ## 3. 変えないもの
 
 - 一覧の応答の形（`items`・`page`・`totalPages`・`totalItems`）と、今のパラメーター（`status`・`keyword`・`page`）の意味とメッセージ。

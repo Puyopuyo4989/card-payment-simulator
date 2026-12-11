@@ -57,7 +57,7 @@ PostgreSQL の既定の分離レベル（READ COMMITTED）では、問い合わ�
 同じ情報を別の形で持つ（B・C）と、食い違ったときにどちらが正しいか分からなくなる。
 
 **確かめ方**（A のとき）：`staff_id` が NULL で、`staff_name` がログイン中の担当者の名前と同じ文字の履歴だけを持つ申込を、テストのデータで作る。
-その申込が「自分の担当だけ」に出ないことを、API のテストで確かめる（spec US2-5）。
+その申込が「担当分のみ」に出ないことを、API のテストで確かめる（spec US2-5）。
 
 **決定（2026-12-11、ユーザー）：案A。**
 
@@ -106,7 +106,7 @@ PostgreSQL の既定の分離レベル（READ COMMITTED）では、問い合わ�
 
   ```sql
   -- 担当者ごとに変更履歴を探すための索引（005 research.md R4-2）。
-  -- 「自分の担当だけ」（005 spec FR-007）で、申込ごとに自分の行があるかを、表を読まずに索引だけで答える。
+  -- 「担当分のみ」（005 spec FR-007）で、申込ごとに自分の行があるかを、表を読まずに索引だけで答える。
   -- 名前は 63 バイト（PostgreSQL の名前の上限）に収まるよう短くした。
   CREATE INDEX status_history_staff_id_application_number_idx
       ON card_application_status_history (staff_id, application_number);
@@ -120,11 +120,11 @@ PostgreSQL の既定の分離レベル（READ COMMITTED）では、問い合わ�
 
 まだ測っていない（tasks で測って、ここに書く）。
 
-## R5. 【提案】「自分の担当だけ」の API
+## R5. 【提案】「担当分のみ」の API
 
 一覧の API（003 contracts 2・6）に、パラメーター `mine` を足す。
 
-- `mine=true`：自分の担当だけ。省略・空・`false`：すべての担当（今と同じ）。それ以外の値は 400（「担当は true か false を指定してください」）。
+- `mine=true`：自分の担当だけ（画面の「担当分のみ」）。省略・空・`false`：すべての担当（今と同じ）。それ以外の値は 400（「担当は true か false を指定してください」）。
 - 担当者は、サーバーがログイン中の担当者（`@AuthenticationPrincipal LoggedInStaff`）から決める。担当者の ID や名前を受け取るパラメーターは作らない（spec FR-012）。
 - 状態・キーワード・ページと組み合わせられる（spec FR-009）。条件は `AND` でつなぐ。並び順・ページ分けは今と同じ（spec FR-010）。
 - 絞り込みの式：`EXISTS (SELECT 1 FROM card_application_status_history h WHERE h.application_number = card_application.application_number AND h.staff_id = :staffId)`。
@@ -144,7 +144,7 @@ PostgreSQL の既定の分離レベル（READ COMMITTED）では、問い合わ�
   1つの項目の中に状態の名前と件数を続けて書くので、読み上げでも組で伝わる（spec FR-005・US1-6）。押せる部品にはしない（spec FR-003）ので、Tab キーで止まらない（US1-7）。
   件数は3桁ごとに区切る（spec エッジケース）。色は使わず、`tokens.css` の既存の変数だけを使う。
   読み込み中は「件数を読み込んでいます」、失敗したら「件数を表示できませんでした」を出し、一覧はそのまま出す（spec FR-006）。
-- **自分の担当**：今の「状態」の選ぶ欄（`<select>`、`<label>` 付き）と同じ形で、「担当」の選ぶ欄を足す。値は「すべての担当」「自分の担当」。
+- **自分の担当**：今の「状態」の選ぶ欄（`<select>`、`<label>` 付き）と同じ形で、「担当」の選ぶ欄を足す。値は「すべての担当」「担当分のみ」（選択肢の文は、2026-12-11 にユーザーが決定）。
   今の状態の選ぶ欄と同じく、選んだら1ページ目に戻って読み直す（spec FR-011・US2-8）。チェックボックスにしないのは、spec の言い方（「すべての担当」に戻す、US2-3）と、隣の「状態」の欄にそろえるため。
 
 ## R8. 【提案】条件の保ち方（spec FR-013・FR-014）
