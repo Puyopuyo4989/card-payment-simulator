@@ -88,7 +88,7 @@ frontend/src/features/application/
 ├── api.ts・types.ts           statusCounts を足す。list と ListQuery に mine を足す
 ├── StatusCounts.tsx（新しく作る）  件数のリスト（読み込み中・失敗の表示を含む）
 ├── ApplicationList.tsx        件数を出す。「担当」の選ぶ欄を足す
-├── ApplicationPage.tsx        listQuery の最初の値に mine: false を足す
+├── ApplicationPage.tsx        listQuery は変えない（mine は省略できる値。ないときは「すべての担当」。data-model.md 3）
 └── *.test.tsx                 件数、担当の欄、条件の保ち方（タブを押したとき・一覧に戻ったとき）
 specs/003-card-application/   spec・contracts に、005 で足したもの（件数の API、mine）への参照を足す（実装の PR で）
 ```

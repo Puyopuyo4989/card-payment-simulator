@@ -357,6 +357,26 @@ describe('選んでいる「申込管理」タブを押したとき', () => {
     expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
   })
 
+  // 005 US2（spec のエッジケース、tasks T018）
+  test('「担当分のみ」を選んでから別のタブに切り替えて戻ると、「すべての担当」の最初の一覧になる', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '担当' }),
+      '担当分のみ',
+    )
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('tab', { name: '分割払い' }))
+    await openApplicationTab(user)
+
+    expect(screen.getByRole('combobox', { name: '担当' })).toHaveDisplayValue(
+      'すべての担当',
+    )
+    expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
+  })
+
   test('選んでいる「分割払い」のタブをもう一度押しても、入力は残る', async () => {
     const user = userEvent.setup()
     render(<App />)

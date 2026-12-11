@@ -35,7 +35,8 @@
 
 | 型 | 変え方 |
 |---|---|
-| `ListQuery` | `mine: boolean` を足す。最初は `false` |
+| `ListQuery` | `mine?: boolean` を足す（省略できる。ないときは「すべての担当」）。最初の条件には足さない（今の一覧の条件と、それを確かめる今のテストを変えないため。2026-12-11、tasks T017・T021） |
+| `list` の検索の引数 | 「担当分のみ」のときだけ `mine: true` を付ける。「すべての担当」のときは付けず、今と同じ呼び方にする |
 | `StatusCount`（新しく作る） | `{ status: ApplicationStatus; count: number }` |
 | 件数の API の結果 | 成功・失敗・ログインしていない（`unauthorized`）の3つ。今の `ApiOutcome` の形に合わせる |
 

@@ -114,6 +114,19 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
     expect(fetchMock.mock.calls[0][0]).toBe('/api/card-applications?page=1')
   })
 
+  // 005 US2：「担当分のみ」（contracts 2、tasks T016）
+  test('list は mine が true なら mine=true を付け、false なら付けずに今と同じ URL にする', async () => {
+    const fetchMock = stubFetch(Response.json({ items: [] }))
+
+    await list('APPLIED', { keyword: 'タロウ', page: 2, mine: true })
+    await list('', { keyword: '', page: 1, mine: false })
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/card-applications?status=APPLIED&keyword=%E3%82%BF%E3%83%AD%E3%82%A6&page=2&mine=true',
+      '/api/card-applications?page=1',
+    ])
+  })
+
   test('getDetail は申込番号の詳細を GET する', async () => {
     const fetchMock = stubFetch(Response.json(detail))
 

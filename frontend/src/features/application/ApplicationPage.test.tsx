@@ -715,6 +715,92 @@ test('差し戻しが unauthorized を返すと期限切れを知らせ、ログ
   ).not.toBeInTheDocument()
 })
 
+// 005 US2：「担当分のみ」を、ほかの条件と同じに保つ（spec FR-013・US2-7、research.md R8、tasks T018）
+
+function staffFilter() {
+  return screen.getByRole('combobox', { name: '担当' })
+}
+
+test('「担当分のみ」で2ページ目から詳細を開き「一覧に戻る」と、mine と2ページ目を保って読み直す', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await user.click(await screen.findByRole('button', { name: '次へ' }))
+  await screen.findByText('2 / 2 ページ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByText('2 / 2 ページ')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 2,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」で新規登録し、登録の直後の「一覧に戻る」で mine を保つ', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await screen.findByRole('table')
+  await registerFromList(user)
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 1,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」で詳細を開き、選んでいる「申込管理」タブを押すと、mine を保って1ページ目を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  const { rerender } = render(<ApplicationPage backToListSignal={0} />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await user.click(await screen.findByRole('button', { name: '次へ' }))
+  await screen.findByText('2 / 2 ページ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  rerender(<ApplicationPage backToListSignal={1} />)
+
+  await screen.findByText('1 / 2 ページ')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 1,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」のまま期限が切れてログインし直すと、「すべての担当」の最初の一覧を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  vi.mocked(list).mockResolvedValueOnce({ kind: 'unauthorized' })
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  await loginAgain(user)
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
+  expect(staffFilter()).toHaveDisplayValue('すべての担当')
+})
+
 // 005：一覧に戻ったとき、件数も取り直す（research.md R2 の決定の追加の指示、spec US1-2、tasks T007）
 
 /** 件数のリストの各項目の文 */

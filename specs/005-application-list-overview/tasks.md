@@ -41,7 +41,7 @@ description: "申込の一覧の、状態ごとの件数と自分の担当の絞
 - **作業を始める前と、コミットの前に、`git branch --show-current` が `feature/application-list-overview` であることを確かめる**（CLAUDE.md）。
 - **今の一覧のテストの期待値を変えない**（spec FR-013・SC-005）。今のテスト（`CardApplicationApiTest`・`CardApplicationSearchApiTest`・`CardApplicationSearchRepositoryTest`・
   `CardApplicationServiceTest`・`{fe}/ApplicationList*.test.tsx`・`{fe}/ApplicationPage.test.tsx`・`frontend/src/App.test.tsx`）に手を入れてよいのは、
-  (a) 呼び出しの引数を足す（`Optional.empty()`・`mine: false` など、今と同じ意味の値）、(b) 件数の API のモックを足す、の2つだけ。期待値を変えたくなったら、作業を止めて人に報告する。
+  (a) 呼び出しの引数を足す（`Optional.empty()` など、今と同じ意味の値）、(b) 件数の API のモックを足す、の2つだけ。期待値を変えたくなったら、作業を止めて人に報告する。
 - **担当者の値をリクエストから受け取らない**（spec FR-012）。自分の担当の担当者 ID は、コントローラーが `@AuthenticationPrincipal LoggedInStaff` から取る。
 - **データは架空のものだけ**（spec FR-015、原則IV）。2人目の担当者は、ログインID `test-staff-b`・担当者名「テスト 担当B」（004 tasks の決まりと同じ）。
   パスワードのハッシュも、テストの中だけの架空の値。
@@ -157,7 +157,7 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   補助の確かめのテストは `{test}/staff/web/TestStaffBAuthenticationTest.java` に書く。
   **完了の条件**：`TestStaffBAuthenticationTest` で、2人目でログインした状態の `GET /api/auth/me` が「テスト 担当B」を返し、2回続けて呼んでも2人目の行が1行だけであることを確かめた。
   `./mvnw verify` が通る（004 の `StaffRepositoryTest`・`InitialStaffCreatorIntegrationTest` を含めて）。gitleaks に止められない。
-- [ ] T014 [US2] `{test}/{ca}/repository/MineSearchRepositoryTest.java` を書く（`search` に担当者 ID の条件を渡す。data-model.md 4）：
+- [X] T014 [US2] `{test}/{ca}/repository/MineSearchRepositoryTest.java` を書く（`search` に担当者 ID の条件を渡す。data-model.md 4）：
   (1) 担当者Aが X・Y を、担当者Bが Z を操作 → A の ID で X・Y だけ（申込日時の新しい順）、B の ID で Z だけ（spec US2-1・US2-2）、
   (2) 担当者Aが X を「申込→審査中」、そのあと担当者Bが X を「審査中→承認」→ A でも B でも X が出る（spec FR-007・US2-4）、
   (3) `staff_id` が NULL で、`staff_name` が「テスト 担当A」の古い行だけを持つ申込 → A の ID で出ない（spec FR-008・US2-5）。古い行と A の新しい行の両方を持つ申込は出る、
@@ -167,7 +167,8 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   (7) A の担当が25件 → 1ページ目20件・2ページ目5件、`totalItems` 25・`totalPages` 2（spec FR-010）、
   (8) 担当者 ID なし（`Optional.empty()`）→ 今と同じ結果。
   **完了の条件**：(1)〜(8) のテストがあり、担当者 ID の引数がない状態で red（コンパイルの失敗）を確かめた。
-- [ ] T015 [US2] `{test}/{ca}/web/MineFilterApiTest.java` を書く（MockMvc。contracts 2）：
+  **結果（2026-12-11）**：`search` の引数の数が合わず、コンパイルが通らないこと（red）を確かめた。
+- [X] T015 [US2] `{test}/{ca}/web/MineFilterApiTest.java` を書く（MockMvc。contracts 2）：
   (1) A でログインして `GET /api/card-applications?mine=true` → A が操作した申込だけ、B でログインして → B の申込だけ（spec US2-1・US2-2）、
   (2) `mine=false`・`mine=`（空）・`mine` なし → すべての申込（今と同じ。spec US2-3）、
   (3) `mine=yes` → 400、`errors[]` に `mine`「担当は true か false を指定してください」（contracts 2）。
@@ -177,25 +178,31 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   (6) A が一度も操作していない → `items` が空、200（spec US2-6）、
   (7) ログインしていない → 401。
   **完了の条件**：(1)〜(7) のテストがあり、`mine` がない状態で (1)・(3)〜(6) が red になることを確かめた。
-- [ ] T016 [P] [US2] `{fe}/api.test.ts` に足す：`list` に `mine: true` を渡すと URL に `mine=true` が付く。`mine: false` のときは `mine` を付けず、今と同じ URL になる。
+  **結果（2026-12-11）**：T014 のテストがコンパイルできないので、T014 だけを外してテストのコードを `javac` でコンパイルし（ソースは変えず、`target/test-classes` にだけ書いた）、
+  `./mvnw -o surefire:test -Dtest=MineFilterApiTest` で流した。10件のうち6件が落ちた：(1)、(3) の 400 と並び順の2件、(4)、(5)、(6)。
+  通ったのは、今と同じ動きの (2)（`mine=false`・空・なしの3件）と (7)（401）。予想どおり。
+- [X] T016 [P] [US2] `{fe}/api.test.ts` に足す：`list` に `mine: true` を渡すと URL に `mine=true` が付く。`mine: false` のときは `mine` を付けず、今と同じ URL になる。
   **完了の条件**：テストがあり、red を確かめた。今ある `api.test.ts` のテストの期待値（URL）は変えていない。
-- [ ] T017 [US2] `{fe}/ApplicationListMine.test.tsx` を書く：
+  **結果（2026-12-11）**：`mine=true` が付かずに red。`mine: false` の URL は今と同じで一致した。
+- [X] T017 [US2] `{fe}/ApplicationListMine.test.tsx` を書く：
   (1) ラベル「担当」の選ぶ欄（`combobox`）があり、選択肢は「すべての担当」「担当分のみ」の2つ、最初は「すべての担当」（spec FR-007・FR-011・US2-8）、
   (2) 「担当分のみ」を選ぶと、`list` を `mine: true`・ページ1で呼ぶ。状態とキーワードは変えない（spec FR-009）。`onQueryChange` に `mine: true` が渡る、
-  (3) 「すべての担当」に戻すと `mine: false` で呼ぶ（spec US2-3）、
+  (3) 「すべての担当」に戻すと、`mine` を付けずに今と同じ形（`{ keyword, page }`）で `list` を呼ぶ。`onQueryChange` には `mine: false` が渡る（spec US2-3）、
   (4) 0件のとき、今と同じ「該当する申込がない」メッセージが出る（spec US2-6）、
   (5) Tab キーで「担当」の欄に移れ、欄の名前「担当」と今の値が、アクセシビリティの名前と値で取れる（今の「状態」の欄のテストと同じ確かめ方）、
   (6) 「担当分のみ」を選んでも、件数（US1 の `StatusCounts`）は `statusCounts` の応答の数のまま変わらない。`statusCounts` に `mine` を渡さない（spec FR-002）。
   US1 を作る前にこのタスクを行うときは、(6) は US1 のあとで足す。
   **完了の条件**：(1)〜(6) のテストがあり、red を確かめた。
-- [ ] T018 [US2] `{fe}/ApplicationPage.test.tsx` に足す（spec FR-013・US2-7、research.md R8）：
+  **結果（2026-12-11）**：6件とも red（「担当」の欄がない）。
+- [X] T018 [US2] `{fe}/ApplicationPage.test.tsx` に足す（spec FR-013・US2-7、research.md R8）：
   (1) 「担当分のみ」を選んで2ページ目 → 詳細 →「一覧に戻る」→ `mine: true`・2ページ目で読み直し、「担当」の欄が「担当分のみ」、
   (2) 「担当分のみ」→「新規登録」→ 登録の直後の「一覧に戻る」→ `mine: true` を保つ、
   (3) 「担当分のみ」→ 詳細 → 選んでいる「申込管理」タブ → `mine: true` を保ち、1ページ目、
   (4) `frontend/src/App.test.tsx` に：「担当分のみ」→ 分割払いのタブ → 申込管理のタブ → 「すべての担当」に戻る（spec エッジケース）、
-  (5) 「担当分のみ」を選んだあと、一覧の API が `unauthorized`（期限切れ）→ ログインの画面 → ログインし直す → 一覧を `mine: false`・状態「すべて」・キーワードなし・1ページ目で読み、「担当」の欄が「すべての担当」（spec エッジケース。
-  今の作りでは、ログインの画面になると一覧の部品ごと作り直されるので、何もしなくても通る見込み。そのときは red にならないことを記録し、今の動きを守るテストとして残す）。
-  **完了の条件**：(1)〜(5) のテストがあり、(1)〜(4) が red になることを確かめた（(5) は上の記録でよい）。今あるテストは、引数（`mine: false`）とモックを足しただけで、期待値を変えていない。
+  (5) 「担当分のみ」を選んだあと、一覧の API が `unauthorized`（期限切れ）→ ログインの画面 → ログインし直す → 一覧を `mine` なし・状態「すべて」・キーワードなし・1ページ目で読み、「担当」の欄が「すべての担当」（spec エッジケース。
+  今の作りでは、ログインの画面になると一覧の部品ごと作り直されるので、本体を作れば何もしなくても通る見込み。今は「担当」の欄がないので red になる）。
+  **完了の条件**：(1)〜(5) のテストがあり、red になることを確かめた。今あるテストは、モックを足しただけで、期待値を変えていない。
+  **結果（2026-12-11）**：(1)〜(5) の5件とも red（「担当」の欄がない）。今ある `ApplicationPage.test.tsx`・`App.test.tsx` の52件は通ったまま。
 
 ### Implementation for User Story 2
 
@@ -208,8 +215,10 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   `true` なら `Optional.of(staff.id())`、省略・空・`false` なら `Optional.empty()`、それ以外は 400（項目 `mine`、「担当は true か false を指定してください」。
   今の `status`・`keyword`・`page` の誤りと同じ形で、`status` → `keyword` → `page` → `mine` の順に並べる。contracts 2）。
   **完了の条件**：T015 のテストがすべて通る。T013 の補助のテストと、`CardApplicationApiTest`・`CardApplicationSearchApiTest` が通ったまま。
-- [ ] T021 [P] [US2] `{fe}/types.ts` の `ListQuery` に `mine: boolean` を、`{fe}/api.ts` の `list` に `mine` を足す（`true` のときだけ `mine=true` を付ける）。
-  `{fe}/ApplicationPage.tsx` の `listQuery` の最初の値と、`{fe}/ApplicationList.tsx` の `FIRST_QUERY` に `mine: false` を足す。
+- [ ] T021 [P] [US2] `{fe}/types.ts` の `ListQuery` に、省略できる `mine?: boolean` を足す（ないときは「すべての担当」）。`{fe}/api.ts` の `ListSearch` にも `mine?: boolean` を足し、`true` のときだけ `mine=true` を付ける。
+  `{fe}/ApplicationList.tsx` は、「担当分のみ」のときだけ `list` の引数に `mine: true` を入れ、「すべての担当」のときは今と同じ `{ keyword, page }` で呼ぶ。
+  状態・キーワード・ページを変えるときは、今の条件を広げて（`{ ...query, … }`）`mine` を保つ。`ApplicationPage.tsx` の `listQuery` の最初の値と `FIRST_QUERY` は変えない
+  （今の一覧の条件と、それを確かめる今のテストの期待値を変えないため。2026-12-11 に T017 を書いたときに決めた。data-model.md 3）。
   **完了の条件**：T016 のテストが通る。`npx tsc` の型の誤りが0件。
 - [ ] T022 [US2] `{fe}/ApplicationList.tsx` に「担当」の選ぶ欄を、今の「状態」の欄と同じ形（`<label htmlFor>`・`<select>`）で足す。選んだら1ページ目にして `changeQuery` を呼ぶ。
   **完了の条件**：T017・T018 のテストがすべて通る。`npm test` のテストがすべて通り、フロントの行・分岐カバレッジが90%以上。ESLint の指摘が0件。`styles/contrast.test.ts` が通る。
