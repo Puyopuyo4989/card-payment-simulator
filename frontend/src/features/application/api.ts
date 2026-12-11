@@ -12,6 +12,7 @@ import type {
   RegistrationField,
   StatusChangeField,
   StatusChangeRequest,
+  StatusCount,
 } from './types'
 
 import { csrfHeaders } from '../auth/csrf'
@@ -49,6 +50,21 @@ export function list(
   const encoded = params.toString()
   const query = encoded ? `?${encoded}` : ''
   return call(`${BASE}${query}`)
+}
+
+/**
+ * GET /api/card-applications/status-counts（005 contracts 1）。すべての申込の、状態ごとの件数を、受け取った順（状態が進む順）で返す。
+ * 絞り込みの条件は渡さない（005 spec FR-002）
+ */
+export async function statusCounts(): Promise<
+  ApiOutcome<StatusCount[], never>
+> {
+  const outcome = await call<{ counts: StatusCount[] }, never>(
+    `${BASE}/status-counts`,
+  )
+  return outcome.kind === 'success'
+    ? { kind: 'success', result: outcome.result.counts }
+    : outcome
 }
 
 /** 【Should】一覧のキーワード（空なら絞り込まない）とページ（1から） */

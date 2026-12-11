@@ -3,6 +3,7 @@ package com.example.cardpayment.cardapplication.repository;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
+import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,6 +11,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -165,6 +168,25 @@ public class CardApplicationRepository {
                         .query(CardApplicationRepository::toApplication)
                         .list();
         return new CardApplicationSearchResult(items, page, totalItems);
+    }
+
+    /**
+     * すべての申込を状態ごとに数える（005 spec FR-001・FR-002・FR-004）。DB は行のない状態を返さないので、その状態は 0 にし、
+     * 状態が進む順（ApplicationStatus の並び）で4つ返す。
+     */
+    public List<StatusCount> countByStatus() {
+        Map<ApplicationStatus, Long> counted = new EnumMap<>(ApplicationStatus.class);
+        jdbcClient
+                .sql("SELECT status, count(*) AS count FROM card_application GROUP BY status")
+                .query((rs, rowNum) ->
+                        new StatusCount(
+                                ApplicationStatus.valueOf(rs.getString("status")),
+                                rs.getLong("count")))
+                .list()
+                .forEach(row -> counted.put(row.status(), row.count()));
+        return Arrays.stream(ApplicationStatus.values())
+                .map(status -> new StatusCount(status, counted.getOrDefault(status, 0L)))
+                .toList();
     }
 
     /** LIKE の特別な文字（\・%・_）を、文字そのものとして探すようにエスケープする。 */

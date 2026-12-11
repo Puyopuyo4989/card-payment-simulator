@@ -5,6 +5,7 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusChange;
+import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.cardapplication.repository.CardApplicationSearchResult;
 import com.example.cardpayment.common.time.BusinessTime;
@@ -46,6 +47,12 @@ public class CardApplicationService {
     public CardApplicationSearchResult search(
             Optional<ApplicationStatus> status, Optional<String> keyword, int page) {
         return repository.search(status, keyword, page);
+    }
+
+    /** すべての申込の、状態ごとの件数（005 spec FR-001・FR-002・FR-004）。状態が進む順で4つ。 */
+    @Transactional(readOnly = true)
+    public List<StatusCount> statusCounts() {
+        return repository.countByStatus();
     }
 
     /** 詳細と変更履歴（spec FR-010）。ないときは ApplicationNotFoundException。 */

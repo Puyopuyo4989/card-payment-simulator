@@ -11,6 +11,8 @@ vi.mock('./features/application/api', () => ({
   register: vi.fn(),
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
+  // 005：一覧は件数も読む。ここでは件数を見ないので、読めない（unexpectedError）として扱う（tasks T007）
+  statusCounts: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
 }))
 // 004：申込管理はログインが要る。ここでは、ログインしている状態（getMe が success）で動かす（tasks T024）
 vi.mock('./features/auth/api', () => ({

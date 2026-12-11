@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { formatDateTime } from '../../shared/formatDateTime'
-import { list } from './api'
+import { list, statusCounts } from './api'
 import { useSessionExpired } from './sessionExpired'
+import StatusCounts, { type CountsState } from './StatusCounts'
 import { STATUS_LABELS, STATUSES } from './statusLabels'
 import type {
   ApplicationList as ListResult,
@@ -49,6 +50,7 @@ export default function ApplicationList({
   const [query, setQuery] = useState<ListQuery>(initialQuery)
   const [keywordInput, setKeywordInput] = useState(initialQuery.keyword)
   const [shown, setShown] = useState<Shown | null>(null)
+  const [counts, setCounts] = useState<CountsState>({ kind: 'loading' })
   const onSessionExpired = useSessionExpired()
   const { status, keyword, page } = query
 
@@ -63,6 +65,23 @@ export default function ApplicationList({
   useEffect(() => {
     // 絞り込みを続けて変えたとき、古い応答で新しい一覧を上書きしない
     let current = true
+    // 005：一覧を読むたびに、すべての申込の件数も並べて読む（spec FR-001、research.md R2）。
+    // 絞り込みの条件は渡さない（FR-002）。失敗しても一覧とは分けて、件数のところにだけ出す（FR-006）。
+    // 読み直しているあいだは、前の件数をそのまま出す
+    void statusCounts().then((outcome) => {
+      if (!current) {
+        return
+      }
+      if (outcome.kind === 'unauthorized') {
+        onSessionExpired()
+        return
+      }
+      setCounts(
+        outcome.kind === 'success'
+          ? { kind: 'success', counts: outcome.result }
+          : { kind: 'failed' },
+      )
+    })
     // 待たない（list は失敗も結果として返し、例外を投げない）
     void list(status, { keyword, page }).then((outcome) => {
       if (!current) {
@@ -106,6 +125,7 @@ export default function ApplicationList({
 
   return (
     <>
+      <StatusCounts state={counts} />
       <div className="form">
         <form
           className="form-field search-field"

@@ -5,7 +5,11 @@ import ApplicationList from './ApplicationList'
 import { list } from './api'
 import type { ApiOutcome, ApplicationList as ListResult } from './types'
 
-vi.mock('./api', () => ({ list: vi.fn() }))
+// 005：一覧は件数も読む。ここでは件数を見ないので、読めない（unexpectedError）として一覧だけを確かめる（tasks T007）
+vi.mock('./api', () => ({
+  list: vi.fn(),
+  statusCounts: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
+}))
 
 const listMock = vi.mocked(list)
 

@@ -46,6 +46,12 @@ export type ListQuery = {
   page: number
 }
 
+/** ある状態の申込の件数（005 contracts 1）。件数で、金額ではない */
+export type StatusCount = {
+  status: ApplicationStatus
+  count: number
+}
+
 /** 一覧の API が誤りを返す項目（contracts 2・6）。keyword・page は【Should】 */
 export type ListField = 'status' | 'keyword' | 'page'
 

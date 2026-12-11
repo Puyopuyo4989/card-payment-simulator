@@ -94,6 +94,15 @@ public class CardApplicationController {
                 items, result.page(), result.totalPages(), result.totalItems());
     }
 
+    /**
+     * すべての申込の、状態ごとの件数（005 contracts 1）。パラメーターはない。 文字どおりのパスなので、詳細（変数を含むパス）より先に選ばれる（005 research.md
+     * R6）。
+     */
+    @GetMapping("/status-counts")
+    public StatusCountsResponse statusCounts() {
+        return StatusCountsResponse.from(service.statusCounts());
+    }
+
     /** 詳細と変更履歴（contracts 3）。ないときは 404。 */
     @GetMapping("/{applicationNumber}")
     public CardApplicationDetailResponse detail(@PathVariable String applicationNumber) {

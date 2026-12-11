@@ -58,7 +58,7 @@ description: "申込の一覧の、状態ごとの件数と自分の担当の絞
 
 ## Phase 1: 始める前の確かめ
 
-- [ ] T001 ブランチが `feature/application-list-overview` であること、`git status` に、コミットしていない変更がないことを確かめ、`./mvnw verify` を流す（場所：リポジトリの根）。
+- [X] T001 ブランチが `feature/application-list-overview` であること、`git status` に、コミットしていない変更がないことを確かめ、`./mvnw verify` を流す（場所：リポジトリの根）。
   **完了の条件**：verify が通った（テスト・カバレッジ・フォーマット・ESLint・Error Prone）。かかった時間を控えた（Phase 6 で比べる）。通らなければ、何もせずに止めて報告する。
 
 ---
@@ -78,13 +78,13 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ### Tests for User Story 1（先に書き、red を確かめる）
 
-- [ ] T002 [P] [US1] `{test}/{ca}/repository/StatusCountRepositoryTest.java` を書く（`@SpringBootTest` ＋ Testcontainers。今の `CardApplicationRepositoryTest` と同じ準備）：
+- [X] T002 [P] [US1] `{test}/{ca}/repository/StatusCountRepositoryTest.java` を書く（`@SpringBootTest` ＋ Testcontainers。今の `CardApplicationRepositoryTest` と同じ準備）：
   (1) 「申込」3件・「審査中」5件・「承認」2件・「否決」1件 → `countByStatus()` が `APPLIED 3, UNDER_REVIEW 5, APPROVED 2, REJECTED 1` をこの順で返す、
   (2) 申込が0件 → 4つとも 0 を、同じ順で返す（spec US1-3・FR-004）、
   (3) 「否決」だけ0件 → `REJECTED 0` も入り、4つ返る（spec US1-4）、
   (4) 差し戻したあとの「審査中」の申込は、`UNDER_REVIEW` に数えられる（spec エッジケース）。
   **完了の条件**：(1)〜(4) のテストがあり、`countByStatus` がない状態で red（コンパイルの失敗）を確かめた。
-- [ ] T003 [P] [US1] `{test}/{ca}/web/StatusCountsApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。ログインは `StaffAuthentication.asTestStaff`。contracts 1）：
+- [X] T003 [P] [US1] `{test}/{ca}/web/StatusCountsApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。ログインは `StaffAuthentication.asTestStaff`。contracts 1）：
   (1) 申込を用意して `GET /api/card-applications/status-counts` → 200、本文が `{ "counts": [ { "status": "APPLIED", "count": … }, { "status": "UNDER_REVIEW", … }, { "status": "APPROVED", … }, { "status": "REJECTED", … } ] }` の形と順で、数が合う、
   (2) 0件の状態も `count: 0` で入る、
   (3) API で状態を変えた（`POST …/status-changes`、CSRF 付き）あとにもう一度呼ぶと、数が変わる（spec US1-2）、
@@ -92,10 +92,10 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   (5) `GET /api/card-applications/A00000001`（詳細）が今までどおり動く（パスがぶつからない。research.md R6）、
   (6) 本文に、氏名など個人情報が含まれない（数と状態だけ）。
   **完了の条件**：(1)〜(6) のテストがあり、件数の API がない状態で (1)〜(3)・(6) が red（404 など）になることを確かめた。(4)・(5) は、今の作りでもすでに通ってよい。
-- [ ] T004 [P] [US1] `{fe}/api.test.ts` に足す（`fetch` をモック）：`statusCounts()` が `GET /api/card-applications/status-counts` を呼び、
+- [X] T004 [P] [US1] `{fe}/api.test.ts` に足す（`fetch` をモック）：`statusCounts()` が `GET /api/card-applications/status-counts` を呼び、
   (1) 200 → `{ kind: 'success', result: [{ status, count }, …] }`（4つ、受け取った順）、(2) 401 → `{ kind: 'unauthorized' }`、(3) 500・ネットワークの誤り → 予期しないエラー（今の `list` と同じ形）。
   **完了の条件**：テストがあり、`statusCounts` がない状態で red を確かめた。今ある `api.test.ts` のテストは変えていない。
-- [ ] T005 [P] [US1] `{fe}/StatusCounts.test.tsx` を書く（新しい部品 `StatusCounts`。表示だけを受け持ち、読み込みは親が行う。props は「読み込み中」「成功（4つの件数）」「失敗」のどれか）：
+- [X] T005 [P] [US1] `{fe}/StatusCounts.test.tsx` を書く（新しい部品 `StatusCounts`。表示だけを受け持ち、読み込みは親が行う。props は「読み込み中」「成功（4つの件数）」「失敗」のどれか）：
   (1) 見出し「すべての申込の状態」があり、件数がすべての申込の数であることが分かる（spec FR-002・US1-5）、
   (2) 4つの項目が、リスト（`role="list"`）の中に「申込 3件」「審査中 5件」「承認 2件」「否決 1件」の順で並ぶ。1つの項目（`listitem`）の文に、状態の名前と件数がいっしょに入っている（spec FR-005・US1-6）、
   (3) 「否決 0件」のように 0件も出る（spec FR-004）、
@@ -103,14 +103,14 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   (5) 読み込み中は「件数を読み込んでいます」、失敗は「件数を表示できませんでした」が出る（spec FR-006。research.md R7）、
   (6) ボタン・リンク・`tabindex` のある要素がない（Tab キーで止まらない。spec FR-003・US1-7）。
   **完了の条件**：(1)〜(6) のテストがあり、`StatusCounts.tsx` がない状態で red を確かめた。
-- [ ] T006 [US1] `{fe}/ApplicationList.test.tsx`（または新しい `{fe}/ApplicationListCounts.test.tsx`）に足す（`./api` の `list` と `statusCounts` をモック）：
+- [X] T006 [US1] `{fe}/ApplicationList.test.tsx`（または新しい `{fe}/ApplicationListCounts.test.tsx`）に足す（`./api` の `list` と `statusCounts` をモック）：
   (1) 一覧を開くと `statusCounts` を1回呼び、件数が絞り込みの欄の上に出る、
   (2) 状態「申込」を選ぶ・キーワードで検索する・ページを送ると、そのたびに `statusCounts` をもう一度呼ぶ（spec FR-001）。件数は応答の数のまま（絞り込みの条件を `statusCounts` に渡さない。spec FR-002）、
   (3) `statusCounts` が失敗しても、一覧の行は出る。件数のところに「件数を表示できませんでした」が出る（spec FR-006）、
   (4) `statusCounts` が `unauthorized` → 今の一覧の `unauthorized` と同じく、期限切れの扱い（`useSessionExpired`）になる、
   (5) 申込が0件（`list` の `items` が空、`statusCounts` が4つとも 0件）→ 「申込 0件」〜「否決 0件」の4つと、今までどおりの「申込がない」ことが分かるメッセージ（003 FR-009）が、両方出る（spec US1-3）。
   **完了の条件**：(1)〜(5) のテストがあり、red を確かめた。
-- [ ] T007 [US1] `{fe}/ApplicationPage.test.tsx` に足す（`./api` の `list`・`statusCounts`・`getDetail`・状態の変更・差し戻し・登録をモック。research.md R2 の追加の指示）：
+- [X] T007 [US1] `{fe}/ApplicationPage.test.tsx` に足す（`./api` の `list`・`statusCounts`・`getDetail`・状態の変更・差し戻し・登録をモック。research.md R2 の追加の指示）：
   一覧へ戻ったときに件数を取り直し、新しい件数が出ることを、次の4つの戻り方それぞれで確かめる。どれも、`statusCounts` のモックの2回目の応答を1回目と違う数にし、2回目の数が出ることを確かめる。
   (1) 詳細で状態を変更 →「一覧に戻る」、(2) 詳細で差し戻し（画面の中の確認で確定）→「一覧に戻る」、(3) 新規登録 → 登録の直後の画面の「一覧に戻る」、
   (4) 詳細を開いた状態で、選んでいる「申込管理」タブを押す（003 FR-023）。
@@ -119,18 +119,18 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] `{main}/{ca}/domain/StatusCount.java`（record：`ApplicationStatus status`、`long count`）を作り、`{main}/{ca}/repository/CardApplicationRepository.java` に `countByStatus()` を足す
+- [X] T008 [US1] `{main}/{ca}/domain/StatusCount.java`（record：`ApplicationStatus status`、`long count`）を作り、`{main}/{ca}/repository/CardApplicationRepository.java` に `countByStatus()` を足す
   （`SELECT status, count(*) FROM card_application GROUP BY status`。DB が返さない状態は 0 で足し、`ApplicationStatus` の並び（申込 → 審査中 → 承認 → 否決）で返す。data-model.md 2）。
   **完了の条件**：T002 のテストがすべて通る。今のリポジトリのテストが通ったまま。
-- [ ] T009 [US1] `{main}/{ca}/service/CardApplicationService.java` に `statusCounts()`（`@Transactional(readOnly = true)`）を、
+- [X] T009 [US1] `{main}/{ca}/service/CardApplicationService.java` に `statusCounts()`（`@Transactional(readOnly = true)`）を、
   `{main}/{ca}/web/CardApplicationController.java` に `GET /api/card-applications/status-counts` を、`{main}/{ca}/web/StatusCountsResponse.java`（`counts` の配列。contracts 1 の形）を足す。
   ログを書かない（今のコントローラーと同じ）。
   **完了の条件**：T003 のテストがすべて通る。`CardApplicationApiTest`・`CardApplicationSearchApiTest`・`SecurityConfigTest` が通ったまま。
-- [ ] T010 [P] [US1] `{fe}/types.ts` に `StatusCount` を、`{fe}/api.ts` に `statusCounts()` を足す（今の `call` と `ApiOutcome` の形を使う）。
+- [X] T010 [P] [US1] `{fe}/types.ts` に `StatusCount` を、`{fe}/api.ts` に `statusCounts()` を足す（今の `call` と `ApiOutcome` の形を使う）。
   **完了の条件**：T004 のテストがすべて通る。今ある `api.test.ts` のテストが通ったまま。
-- [ ] T011 [US1] `{fe}/StatusCounts.tsx` を作る（見出し・`<ul>`・数の3桁の区切りは `Intl.NumberFormat('ja-JP')`。読み込み中・失敗の文。色は既存の変数だけ）。必要なら `frontend/src/index.css` に、既存の変数を使うクラスを足す。
+- [X] T011 [US1] `{fe}/StatusCounts.tsx` を作る（見出し・`<ul>`・数の3桁の区切りは `Intl.NumberFormat('ja-JP')`。読み込み中・失敗の文。色は既存の変数だけ）。必要なら `frontend/src/index.css` に、既存の変数を使うクラスを足す。
   **完了の条件**：T005 のテストがすべて通る。`styles/contrast.test.ts` が通る。
-- [ ] T012 [US1] `{fe}/ApplicationList.tsx` で、一覧を読むのと同じ effect の中で `statusCounts()` も並べて呼び、絞り込みの欄の上に `StatusCounts` を出す。
+- [X] T012 [US1] `{fe}/ApplicationList.tsx` で、一覧を読むのと同じ effect の中で `statusCounts()` も並べて呼び、絞り込みの欄の上に `StatusCounts` を出す。
   件数の失敗は件数のところだけに出し、一覧の表示と分ける（spec FR-006）。古い応答で新しい表示を上書きしない（今の `current` の仕組みを件数にも使う）。
   **完了の条件**：T006・T007 のテストがすべて通る。`npm test` のテストがすべて通り、フロントの行・分岐カバレッジが90%以上。ESLint の指摘が0件。
 
