@@ -2,11 +2,11 @@
 
 **Feature**: [spec.md](spec.md) | **Research**: [research.md](research.md)
 
-> research.md の R2〜R4 は**まだ決まっていない**。この文書は推奨の案（R2 案C・R3 案A・R4 案A）で仮に書いてある。
+> research.md の R2 は案C、R3 は案A、R4 は案A に決まった（2026-12-11、ユーザー）。
 
 ## 1. 表
 
-**表は変えない。移行（Flyway の V5）は足さない**（R3 案A・R4 案A のとき）。
+**表は変えない。移行（Flyway の V5）は足さない**（R3 案A・R4 案A）。
 
 使う表と列（003 data-model.md 1、004 data-model.md 1）：
 
@@ -17,7 +17,7 @@
 | `card_application_status_history` | `staff_id` | ログイン中の担当者の ID と比べる。NULL（004 より前の行）は等しくならないので、自分の担当にならない（R3） |
 | `card_application_status_history` | `staff_name` | **使わない**（spec FR-008。名前の文字では判定しない） |
 
-R4 で案B・C に決まったときは、`V5__status_history_staff_id_index.sql` で索引を足す（列と行は変えない）。
+変更履歴が1万行を超えたとき、または1秒を超えたときは、担当者の番号と申込番号を組にした索引を足す（列と行は変えない）。条件と SQL の下書きは research.md R4-2。
 
 ## 2. 型（サーバー）
 

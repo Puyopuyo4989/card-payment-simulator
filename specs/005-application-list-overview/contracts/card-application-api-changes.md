@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](../spec.md) | **Research**: [research.md](../research.md)
 
-> research.md の R2 は**まだ決まっていない**。この文書は推奨の案（R2 案C：件数を別の API にする）で仮に書いてある。
+> research.md の R2 は案C（件数を別の API にする）に決まった（2026-12-11、ユーザー）。
 
 共通の決まり（状態の値・エラーの形・ログインが要ること・401）は、[003 の契約](../../003-card-application/contracts/card-application-api.md) の「共通」と、
 [004 の契約](../../004-staff-auth/contracts/auth-api.md) のとおり。どちらも GET なので、CSRF のトークンは要らない。

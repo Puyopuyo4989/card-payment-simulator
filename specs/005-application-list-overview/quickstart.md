@@ -2,8 +2,6 @@
 
 **Feature**: [spec.md](spec.md) | **Contracts**: [contracts/card-application-api-changes.md](contracts/card-application-api-changes.md)
 
-> research.md の R2〜R4 は**まだ決まっていない**。この手順は推奨の案で仮に書いてある。
-
 使うデータは、すべて架空のもの（spec FR-015。例：氏名「テスト　タロウ」、担当者「テスト 担当A」「テスト 担当B」）。
 
 ## 1. 自動のテスト
@@ -39,7 +37,20 @@
 5. 分割払いのタブに切り替えてから申込管理に戻り、「すべての担当」に戻ることを確かめる（spec エッジケース）。
 6. Tab キーで「担当」の欄に移って選べること、読み上げで欄の名前と今の値が伝わることを確かめる（US2-8）。
 
-## 4. 速さ（spec SC-004）
+## 4. 速さ（spec SC-004、research.md R4-1）
 
-R4 が案A（索引を足さない）のときは、申込100件・変更履歴200行ほどのテストのデータで、件数の API と `mine=true` の一覧が、それぞれ1秒以内に返ることを確かめる。
-測り方（自動のテストで測るか、手で測るか）は tasks で決める。
+索引を足していない（R4 案A）ので、履歴が多いときの速さを、ふだんの verify とは別に測る。起動しているアプリを止めてから流す。
+
+```bash
+./mvnw test -Dtest=StaffFilterPerformanceTest -Dperf=true
+```
+
+- 申込 2,000 件・変更履歴 1万行ほどを入れて、件数の API と `mine=true` の一覧が、それぞれ1秒以内に返れば通る。かかった時間はテストのログに出る。
+- 測った結果は research.md R4-3 に書く。
+- 1秒を超えたとき、または本番の変更履歴が1万行を超えたときは、research.md R4-2 の索引を足す（バックログにも書いてある）。
+
+本番の変更履歴の行の数は、EC2 で次のように数えられる（人が行う。004 quickstart.md 6 と同じく、シングルクォートでコンテナの中の環境変数を使う）。
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM card_application_status_history"'
+```
