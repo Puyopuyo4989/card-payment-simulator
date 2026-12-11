@@ -45,7 +45,10 @@ description: "申込の一覧の、状態ごとの件数と自分の担当の絞
 - **担当者の値をリクエストから受け取らない**（spec FR-012）。自分の担当の担当者 ID は、コントローラーが `@AuthenticationPrincipal LoggedInStaff` から取る。
 - **データは架空のものだけ**（spec FR-015、原則IV）。2人目の担当者は、ログインID `test-staff-b`・担当者名「テスト 担当B」（004 tasks の決まりと同じ）。
   パスワードのハッシュも、テストの中だけの架空の値。
-- **担当者の表（`staff`）の行を消さない**（004 research.md R5）。2人目は「なければ入れる」（`ON CONFLICT (login_id) DO NOTHING`）で入れる。
+- **最初の担当者（`test-staff-a`）の行は消さない**（004 research.md R5）。**2人目（`test-staff-b`）は、テストの中で入れて、テストのあとで消す**
+  （004 のテストと同じやり方。`StaffAuthentication.ensureTestStaffB` で入れ、`@AfterEach` で `StaffAuthentication.deleteTestStaffB` を呼ぶ。
+  消す前に申込と変更履歴の表を空にする。2026-12-11 にユーザーが決定（案A）。
+  もとは「なければ入れて、消さない」だったが、`test-staff-b` を入れて消す 004 のテストと、担当者がちょうど1人であることを確かめる 004 のテストとぶつかったため変えた。004 のテストは変えない）。
   DB を使うテストのクラスは、今までどおり `@BeforeEach` で `CardApplicationTables.clear(jdbcClient)` を呼ぶ。
 - **文は contracts と spec の文を一字一句そのまま使う**（「担当は true か false を指定してください」、選択肢の「すべての担当」「担当分のみ」など）。テストの期待値も写す。
   「担当分のみ」は画面の選択肢の文、「自分の担当」はその意味（spec FR-007 の定め）を表す言葉（2026-12-11 にユーザーが決定）。
@@ -146,13 +149,14 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ### Tests for User Story 2（先に書き、red を確かめる）
 
-- [ ] T013 [P] [US2] テストの補助を作る：`{test}/staff/TestStaff.java` に2人目の定数（ログインID `test-staff-b`、担当者名「テスト 担当B」）を足し、
+- [X] T013 [P] [US2] テストの補助を作る：`{test}/staff/TestStaff.java` に2人目の定数（ログインID `test-staff-b`、担当者名「テスト 担当B」）を足し、
   `{test}/staff/web/StaffAuthentication.java` に、2人目でログインした状態を付ける `asTestStaffB(StaffRepository, JdbcClient)` を足す。
-  2人目の行は、`staff` の表に `ON CONFLICT (login_id) DO NOTHING` で入れる（パスワードのハッシュは、テストの中だけの架空の値。消さない）。
+  2人目の行は、`staff` の表に `ON CONFLICT (login_id) DO NOTHING` で入れ（パスワードのハッシュは、テストの中だけの架空の値）、
+  テストのあとで `deleteTestStaffB`（申込と変更履歴の表を空にしてから、2人目の行を消す）で消す（上の「全タスクで守ること」）。
   あわせて、`staff_id` が NULL の古い変更履歴の行をテストの DB に直接入れる補助（例：`{test}/{ca}/repository/LegacyHistoryRows.java`）を作る（research.md R3・R9）。
   補助の確かめのテストは `{test}/staff/web/TestStaffBAuthenticationTest.java` に書く。
   **完了の条件**：`TestStaffBAuthenticationTest` で、2人目でログインした状態の `GET /api/auth/me` が「テスト 担当B」を返し、2回続けて呼んでも2人目の行が1行だけであることを確かめた。
-  `./mvnw verify` で gitleaks に止められない。
+  `./mvnw verify` が通る（004 の `StaffRepositoryTest`・`InitialStaffCreatorIntegrationTest` を含めて）。gitleaks に止められない。
 - [ ] T014 [US2] `{test}/{ca}/repository/MineSearchRepositoryTest.java` を書く（`search` に担当者 ID の条件を渡す。data-model.md 4）：
   (1) 担当者Aが X・Y を、担当者Bが Z を操作 → A の ID で X・Y だけ（申込日時の新しい順）、B の ID で Z だけ（spec US2-1・US2-2）、
   (2) 担当者Aが X を「申込→審査中」、そのあと担当者Bが X を「審査中→承認」→ A でも B でも X が出る（spec FR-007・US2-4）、
