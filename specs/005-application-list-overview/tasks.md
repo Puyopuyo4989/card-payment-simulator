@@ -206,21 +206,21 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] `{main}/{ca}/repository/CardApplicationRepository.java` の `search` に `Optional<Long> staffId` を足し、あるときだけ
+- [X] T019 [US2] `{main}/{ca}/repository/CardApplicationRepository.java` の `search` に `Optional<Long> staffId` を足し、あるときだけ
   `AND EXISTS (SELECT 1 FROM card_application_status_history h WHERE h.application_number = card_application.application_number AND h.staff_id = :staffId)` を `where` に足す
   （件数と行の両方にかかる。research.md R5）。`staff_name` は使わない（spec FR-008）。`{main}/{ca}/service/CardApplicationService.java` の `search` も同じ引数を足して渡す。
   今の呼び出し（今のテストを含む）には `Optional.empty()` を足す。
   **完了の条件**：T014 のテストがすべて通る。`CardApplicationSearchRepositoryTest`・`CardApplicationServiceTest` が、引数を足しただけで通ったまま。
-- [ ] T020 [US2] `{main}/{ca}/web/CardApplicationController.java` の一覧に `@RequestParam(required = false) String mine` と `@AuthenticationPrincipal LoggedInStaff staff` を足す。
+- [X] T020 [US2] `{main}/{ca}/web/CardApplicationController.java` の一覧に `@RequestParam(required = false) String mine` と `@AuthenticationPrincipal LoggedInStaff staff` を足す。
   `true` なら `Optional.of(staff.id())`、省略・空・`false` なら `Optional.empty()`、それ以外は 400（項目 `mine`、「担当は true か false を指定してください」。
   今の `status`・`keyword`・`page` の誤りと同じ形で、`status` → `keyword` → `page` → `mine` の順に並べる。contracts 2）。
   **完了の条件**：T015 のテストがすべて通る。T013 の補助のテストと、`CardApplicationApiTest`・`CardApplicationSearchApiTest` が通ったまま。
-- [ ] T021 [P] [US2] `{fe}/types.ts` の `ListQuery` に、省略できる `mine?: boolean` を足す（ないときは「すべての担当」）。`{fe}/api.ts` の `ListSearch` にも `mine?: boolean` を足し、`true` のときだけ `mine=true` を付ける。
+- [X] T021 [P] [US2] `{fe}/types.ts` の `ListQuery` に、省略できる `mine?: boolean` を足す（ないときは「すべての担当」）。`{fe}/api.ts` の `ListSearch` にも `mine?: boolean` を足し、`true` のときだけ `mine=true` を付ける。
   `{fe}/ApplicationList.tsx` は、「担当分のみ」のときだけ `list` の引数に `mine: true` を入れ、「すべての担当」のときは今と同じ `{ keyword, page }` で呼ぶ。
   状態・キーワード・ページを変えるときは、今の条件を広げて（`{ ...query, … }`）`mine` を保つ。`ApplicationPage.tsx` の `listQuery` の最初の値と `FIRST_QUERY` は変えない
   （今の一覧の条件と、それを確かめる今のテストの期待値を変えないため。2026-12-11 に T017 を書いたときに決めた。data-model.md 3）。
   **完了の条件**：T016 のテストが通る。`npx tsc` の型の誤りが0件。
-- [ ] T022 [US2] `{fe}/ApplicationList.tsx` に「担当」の選ぶ欄を、今の「状態」の欄と同じ形（`<label htmlFor>`・`<select>`）で足す。選んだら1ページ目にして `changeQuery` を呼ぶ。
+- [X] T022 [US2] `{fe}/ApplicationList.tsx` に「担当」の選ぶ欄を、今の「状態」の欄と同じ形（`<label htmlFor>`・`<select>`）で足す。選んだら1ページ目にして `changeQuery` を呼ぶ。
   **完了の条件**：T017・T018 のテストがすべて通る。`npm test` のテストがすべて通り、フロントの行・分岐カバレッジが90%以上。ESLint の指摘が0件。`styles/contrast.test.ts` が通る。
 
 **Checkpoint**: 「担当分のみ」が使える。US1 の件数は、「担当分のみ」を選んでも変わらない（spec FR-002。T017 の (6) で確かめる）。
@@ -248,6 +248,10 @@ US1 と US2 が共通に使う土台はない。表も変えない（data-model.
   **完了の条件**：2つのファイルに参照があり、リンクが正しいファイルを指す。
 - [ ] T026 quickstart.md の 2・3 を、手元でアプリを起動して確かめる（**人が行う**。画面の読み上げとキーボードを含む）。結果を tasks.md のこのタスクの下に書く。
   **完了の条件**：quickstart.md 2 の 1〜7、3 の 1〜6 がすべて確かめられ、結果が書いてある。違いがあれば、直すタスクを足した。
+  **US1（quickstart.md 2）の結果（2026-12-11、ユーザーが手元の画面で確かめた。コミット `884dd3d` の時点。サーバーは `spring-boot:run`、画面は `npm run dev`）**：
+  すべて期待どおり。4つの状態の件数が出る、0件の状態も出る、絞り込んでも件数は変わらない、状態を変えて一覧に戻ると件数が動く。
+  読み上げ（2 の 6）とキーボード（2 の 7）は、報告の中で個別には挙がっていない（US2 の確かめのときに、あわせて確かめるか決める）。
+  US2（quickstart.md 3）は、本体を作ってから確かめる。
 - [ ] T027 アプリを止めてから `./mvnw verify` を流す。
   **完了の条件**：verify が通る。バックエンド・フロントとも行・分岐カバレッジが90%以上。かかった時間を T001 と比べて控えた（`StaffFilterPerformanceTest` が skip されていることも確かめた）。
 - [ ] T028 スキル②（pre-pr-check）を流し、結果の一覧を PR の説明文に貼れる形で残す（CLAUDE.md）。PR の作成と push は、人が決めてから行う。

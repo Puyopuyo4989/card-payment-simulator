@@ -61,7 +61,7 @@ class CardApplicationSearchRepositoryTest {
     void キーワードは氏名の漢字とカナのどちらかに含むものだけを返す() {
         insertThree();
 
-        var result = repository.search(Optional.empty(), Optional.of("タロウ"), 1);
+        var result = repository.search(Optional.empty(), Optional.of("タロウ"), Optional.empty(), 1);
 
         assertThat(numbers(result)).containsExactly("A00000003", "A00000001");
         assertThat(result.totalItems()).isEqualTo(2);
@@ -71,7 +71,7 @@ class CardApplicationSearchRepositoryTest {
     void 申込番号の一部でも探せる() {
         insertThree();
 
-        var result = repository.search(Optional.empty(), Optional.of("00002"), 1);
+        var result = repository.search(Optional.empty(), Optional.of("00002"), Optional.empty(), 1);
 
         assertThat(numbers(result)).containsExactly("A00000002");
     }
@@ -83,7 +83,10 @@ class CardApplicationSearchRepositoryTest {
 
         var result =
                 repository.search(
-                        Optional.of(ApplicationStatus.UNDER_REVIEW), Optional.of("タロウ"), 1);
+                        Optional.of(ApplicationStatus.UNDER_REVIEW),
+                        Optional.of("タロウ"),
+                        Optional.empty(),
+                        1);
 
         assertThat(numbers(result)).containsExactly("A00000001");
         assertThat(result.totalItems()).isEqualTo(1);
@@ -95,9 +98,9 @@ class CardApplicationSearchRepositoryTest {
             repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW.plus(Duration.ofMinutes(i)));
         }
 
-        var first = repository.search(Optional.empty(), Optional.empty(), 1);
-        var second = repository.search(Optional.empty(), Optional.empty(), 2);
-        var third = repository.search(Optional.empty(), Optional.empty(), 3);
+        var first = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
+        var second = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 2);
+        var third = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 3);
 
         assertThat(first.items()).hasSize(20);
         assertThat(numbers(first).getFirst()).isEqualTo("A00000025");
@@ -120,7 +123,7 @@ class CardApplicationSearchRepositoryTest {
             repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW);
         }
 
-        var result = repository.search(Optional.empty(), Optional.empty(), 1);
+        var result = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
 
         assertThat(result.items()).hasSize(20);
         assertThat(result.totalPages()).isEqualTo(1);
@@ -128,7 +131,7 @@ class CardApplicationSearchRepositoryTest {
 
     @Test
     void 該当なしのときは0ページ() {
-        var result = repository.search(Optional.empty(), Optional.empty(), 1);
+        var result = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
 
         assertThat(result.items()).isEmpty();
         assertThat(result.totalItems()).isZero();
@@ -140,9 +143,20 @@ class CardApplicationSearchRepositoryTest {
         insertThree();
         repository.insert(application("テスト%太郎", "テスト　タロウ"), NOW);
 
-        assertThat(numbers(repository.search(Optional.empty(), Optional.of("%"), 1)))
+        assertThat(
+                        numbers(
+                                repository.search(
+                                        Optional.empty(), Optional.of("%"), Optional.empty(), 1)))
                 .containsExactly("A00000004");
-        assertThat(repository.search(Optional.empty(), Optional.of("_"), 1).items()).isEmpty();
-        assertThat(repository.search(Optional.empty(), Optional.of("\\"), 1).items()).isEmpty();
+        assertThat(
+                        repository
+                                .search(Optional.empty(), Optional.of("_"), Optional.empty(), 1)
+                                .items())
+                .isEmpty();
+        assertThat(
+                        repository
+                                .search(Optional.empty(), Optional.of("\\"), Optional.empty(), 1)
+                                .items())
+                .isEmpty();
     }
 }

@@ -47,6 +47,10 @@ export function list(
   if (search) {
     params.set('page', String(search.page))
   }
+  // 005「担当分のみ」（contracts 2）。true のときだけ付け、ほかは今と同じ URL にする
+  if (search?.mine) {
+    params.set('mine', 'true')
+  }
   const encoded = params.toString()
   const query = encoded ? `?${encoded}` : ''
   return call(`${BASE}${query}`)
@@ -68,7 +72,12 @@ export async function statusCounts(): Promise<
 }
 
 /** 【Should】一覧のキーワード（空なら絞り込まない）とページ（1から） */
-export type ListSearch = { keyword: string; page: number }
+export type ListSearch = {
+  keyword: string
+  page: number
+  /** 005「担当分のみ」。true のときだけ付ける（ないときは、すべての担当） */
+  mine?: boolean
+}
 
 /** GET /api/card-applications/{applicationNumber}（contracts 3） */
 export function getDetail(

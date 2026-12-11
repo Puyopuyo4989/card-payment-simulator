@@ -135,7 +135,10 @@ public class CardApplicationRepository {
 
     /** 【Should】キーワードと状態で絞り込み、page ページ目（1から）を返す（research.md R13）。 */
     public CardApplicationSearchResult search(
-            Optional<ApplicationStatus> status, Optional<String> keyword, int page) {
+            Optional<ApplicationStatus> status,
+            Optional<String> keyword,
+            Optional<Long> staffId,
+            int page) {
         StringBuilder where = new StringBuilder(" WHERE TRUE");
         Map<String, Object> params = new HashMap<>();
         status.ifPresent(s -> {
@@ -148,6 +151,16 @@ public class CardApplicationRepository {
                             + " OR name_kana ILIKE :pattern ESCAPE '\\'"
                             + " OR application_number ILIKE :pattern ESCAPE '\\')");
             params.put("pattern", "%" + escapeLike(k) + "%");
+        });
+        // 005「担当分のみ」：その担当者が一度でも状態の変更・差し戻しをした申込（spec FR-007）。
+        // staff_id が NULL の、004 より前の行は等しくならないので外れる。staff_name は見ない（FR-008、research.md R3）。
+        // EXISTS なので、何回操作した申込も1回だけ数える
+        staffId.ifPresent(id -> {
+            where.append(
+                    " AND EXISTS (SELECT 1 FROM card_application_status_history h"
+                            + " WHERE h.application_number = card_application.application_number"
+                            + " AND h.staff_id = :staffId)");
+            params.put("staffId", id);
         });
         long totalItems =
                 jdbcClient
