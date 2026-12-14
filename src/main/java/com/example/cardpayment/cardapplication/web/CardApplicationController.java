@@ -40,6 +40,7 @@ public class CardApplicationController {
     private static final int KEYWORD_MAX_LENGTH = 50;
     private static final String KEYWORD_TOO_LONG = "キーワードは50文字以内で入力してください";
     private static final String PAGE_INVALID = "ページは1以上の半角数字で指定してください";
+    private static final String MINE_INVALID = "担当は true か false を指定してください";
 
     /** 半角数字の9桁まで（int に収まる）。0 は parsePage で誤りにする。先頭の0は受け付ける（年収と同じ）。 */
     private static final Pattern PAGE_PATTERN = Pattern.compile("[0-9]{1,9}");
@@ -78,20 +79,34 @@ public class CardApplicationController {
     public CardApplicationListResponse list(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String page) {
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String mine,
+            @AuthenticationPrincipal LoggedInStaff staff) {
         List<FieldError> errors = new ArrayList<>();
         Optional<ApplicationStatus> statusFilter = parseStatusFilter(status, errors);
         Optional<String> keywordFilter = parseKeyword(keyword, errors);
         int pageNumber = parsePage(page, errors);
+        boolean mineOnly = parseMine(mine, errors);
         if (!errors.isEmpty()) {
             throw new InputValidationException(errors);
         }
+        // 担当者は、リクエストからではなく、ログインしている担当者から決める（005 spec FR-012）
+        Optional<Long> staffFilter = mineOnly ? Optional.of(staff.id()) : Optional.empty();
         CardApplicationSearchResult result =
-                service.search(statusFilter, keywordFilter, pageNumber);
+                service.search(statusFilter, keywordFilter, staffFilter, pageNumber);
         List<CardApplicationSummaryResponse> items =
                 result.items().stream().map(CardApplicationSummaryResponse::from).toList();
         return new CardApplicationListResponse(
                 items, result.page(), result.totalPages(), result.totalItems());
+    }
+
+    /**
+     * すべての申込の、状態ごとの件数（005 contracts 1）。パラメーターはない。 文字どおりのパスなので、詳細（変数を含むパス）より先に選ばれる（005 research.md
+     * R6）。
+     */
+    @GetMapping("/status-counts")
+    public StatusCountsResponse statusCounts() {
+        return StatusCountsResponse.from(service.statusCounts());
     }
 
     /** 詳細と変更履歴（contracts 3）。ないときは 404。 */
@@ -202,5 +217,17 @@ public class CardApplicationController {
             return 1;
         }
         return Integer.parseInt(page);
+    }
+
+    /** 005「担当分のみ」（contracts 2）。true なら真。省略・空・false なら偽。それ以外は誤り。 */
+    private static boolean parseMine(String mine, List<FieldError> errors) {
+        if (mine == null || mine.isEmpty() || "false".equals(mine)) {
+            return false;
+        }
+        if ("true".equals(mine)) {
+            return true;
+        }
+        errors.add(new FieldError("mine", MINE_INVALID));
+        return false;
     }
 }

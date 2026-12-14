@@ -299,6 +299,32 @@ body {
   margin: 0;
 }
 
+/* 申込の一覧の上の、状態ごとの件数（005 research.md R7）。押せる部品ではないので、ボタンに見えない形にする */
+.status-counts h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-heading);
+  font-size: var(--font-size-base);
+}
+
+.status-counts p {
+  margin: 0;
+}
+
+.status-counts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  list-style: none;
+}
+
+.status-counts li {
+  white-space: nowrap;
+}
+
 /* 返済表（狭い画面では表だけを横に動かせるようにする） */
 .table-wrap {
   overflow-x: auto;

@@ -11,6 +11,8 @@ vi.mock('./features/application/api', () => ({
   register: vi.fn(),
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
+  // 005：一覧は件数も読む。ここでは件数を見ないので、読めない（unexpectedError）として扱う（tasks T007）
+  statusCounts: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
 }))
 // 004：申込管理はログインが要る。ここでは、ログインしている状態（getMe が success）で動かす（tasks T024）
 vi.mock('./features/auth/api', () => ({
@@ -352,6 +354,26 @@ describe('選んでいる「申込管理」タブを押したとき', () => {
     await openApplicationTab(user)
 
     expectFilterShown('すべて', '')
+    expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
+  })
+
+  // 005 US2（spec のエッジケース、tasks T018）
+  test('「担当分のみ」を選んでから別のタブに切り替えて戻ると、「すべての担当」の最初の一覧になる', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await openApplicationTab(user)
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '担当' }),
+      '担当分のみ',
+    )
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('tab', { name: '分割払い' }))
+    await openApplicationTab(user)
+
+    expect(screen.getByRole('combobox', { name: '担当' })).toHaveDisplayValue(
+      'すべての担当',
+    )
     expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
   })
 

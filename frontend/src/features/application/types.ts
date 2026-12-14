@@ -44,10 +44,21 @@ export type ListQuery = {
   status: ApplicationStatus | ''
   keyword: string
   page: number
+  /**
+   * 005「担当分のみ」（spec FR-007）。ないとき・false のときは、すべての担当。
+   * 最初の条件には足さない（今の一覧の条件と、それを確かめる今のテストを変えないため。data-model.md 3）
+   */
+  mine?: boolean
+}
+
+/** ある状態の申込の件数（005 contracts 1）。件数で、金額ではない */
+export type StatusCount = {
+  status: ApplicationStatus
+  count: number
 }
 
 /** 一覧の API が誤りを返す項目（contracts 2・6）。keyword・page は【Should】 */
-export type ListField = 'status' | 'keyword' | 'page'
+export type ListField = 'status' | 'keyword' | 'page' | 'mine'
 
 /**
  * 変更履歴の1行（contracts 3・7）。否決でない行の rejectionReason、差し戻しでない行の correctionReason は null

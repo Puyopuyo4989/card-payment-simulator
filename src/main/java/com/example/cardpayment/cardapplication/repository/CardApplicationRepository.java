@@ -3,6 +3,7 @@ package com.example.cardpayment.cardapplication.repository;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
+import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -10,6 +11,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -132,7 +135,10 @@ public class CardApplicationRepository {
 
     /** 【Should】キーワードと状態で絞り込み、page ページ目（1から）を返す（research.md R13）。 */
     public CardApplicationSearchResult search(
-            Optional<ApplicationStatus> status, Optional<String> keyword, int page) {
+            Optional<ApplicationStatus> status,
+            Optional<String> keyword,
+            Optional<Long> staffId,
+            int page) {
         StringBuilder where = new StringBuilder(" WHERE TRUE");
         Map<String, Object> params = new HashMap<>();
         status.ifPresent(s -> {
@@ -145,6 +151,16 @@ public class CardApplicationRepository {
                             + " OR name_kana ILIKE :pattern ESCAPE '\\'"
                             + " OR application_number ILIKE :pattern ESCAPE '\\')");
             params.put("pattern", "%" + escapeLike(k) + "%");
+        });
+        // 005「担当分のみ」：その担当者が一度でも状態の変更・差し戻しをした申込（spec FR-007）。
+        // staff_id が NULL の、004 より前の行は等しくならないので外れる。staff_name は見ない（FR-008、research.md R3）。
+        // EXISTS なので、何回操作した申込も1回だけ数える
+        staffId.ifPresent(id -> {
+            where.append(
+                    " AND EXISTS (SELECT 1 FROM card_application_status_history h"
+                            + " WHERE h.application_number = card_application.application_number"
+                            + " AND h.staff_id = :staffId)");
+            params.put("staffId", id);
         });
         long totalItems =
                 jdbcClient
@@ -165,6 +181,25 @@ public class CardApplicationRepository {
                         .query(CardApplicationRepository::toApplication)
                         .list();
         return new CardApplicationSearchResult(items, page, totalItems);
+    }
+
+    /**
+     * すべての申込を状態ごとに数える（005 spec FR-001・FR-002・FR-004）。DB は行のない状態を返さないので、その状態は 0 にし、
+     * 状態が進む順（ApplicationStatus の並び）で4つ返す。
+     */
+    public List<StatusCount> countByStatus() {
+        Map<ApplicationStatus, Long> counted = new EnumMap<>(ApplicationStatus.class);
+        jdbcClient
+                .sql("SELECT status, count(*) AS count FROM card_application GROUP BY status")
+                .query((rs, rowNum) ->
+                        new StatusCount(
+                                ApplicationStatus.valueOf(rs.getString("status")),
+                                rs.getLong("count")))
+                .list()
+                .forEach(row -> counted.put(row.status(), row.count()));
+        return Arrays.stream(ApplicationStatus.values())
+                .map(status -> new StatusCount(status, counted.getOrDefault(status, 0L)))
+                .toList();
     }
 
     /** LIKE の特別な文字（\・%・_）を、文字そのものとして探すようにエスケープする。 */

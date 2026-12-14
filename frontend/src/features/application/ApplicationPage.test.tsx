@@ -1,10 +1,17 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationPage from './ApplicationPage'
 import { getMe, login, logout } from '../auth/api'
-import { changeStatus, correct, getDetail, list, register } from './api'
-import type { ApplicationDetail } from './types'
+import {
+  changeStatus,
+  correct,
+  getDetail,
+  list,
+  register,
+  statusCounts,
+} from './api'
+import type { ApiOutcome, ApplicationDetail, StatusCount } from './types'
 
 vi.mock('./api', () => ({
   register: vi.fn(),
@@ -12,6 +19,7 @@ vi.mock('./api', () => ({
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
   correct: vi.fn(),
+  statusCounts: vi.fn(),
 }))
 // 004：申込管理はログインが要る。今までのテストは、ログインしている状態（getMe が success）で動かす
 vi.mock('../auth/api', () => ({
@@ -56,7 +64,28 @@ beforeEach(() => {
     kind: 'success',
     result: registered,
   })
+  // 005：一覧は件数も読む（tasks T007）。今までのテストでは、4つとも0件を返す
+  vi.mocked(statusCounts).mockReset()
+  vi.mocked(statusCounts).mockResolvedValue(countsOf(0, 0, 0, 0))
 })
+
+/** 状態ごとの件数の API の成功（005 contracts 1） */
+function countsOf(
+  applied: number,
+  underReview: number,
+  approved: number,
+  rejected: number,
+): ApiOutcome<StatusCount[], never> {
+  return {
+    kind: 'success',
+    result: [
+      { status: 'APPLIED', count: applied },
+      { status: 'UNDER_REVIEW', count: underReview },
+      { status: 'APPROVED', count: approved },
+      { status: 'REJECTED', count: rejected },
+    ],
+  }
+}
 
 // 004 のログイン（spec US1-1・US1-2・US1-7・FR-006、tasks T024）
 
@@ -684,4 +713,214 @@ test('差し戻しが unauthorized を返すと期限切れを知らせ、ログ
   expect(
     screen.queryByRole('heading', { name: '申込番号 A00000001' }),
   ).not.toBeInTheDocument()
+})
+
+// 005 US2：「担当分のみ」を、ほかの条件と同じに保つ（spec FR-013・US2-7、research.md R8、tasks T018）
+
+function staffFilter() {
+  return screen.getByRole('combobox', { name: '担当' })
+}
+
+test('「担当分のみ」で2ページ目から詳細を開き「一覧に戻る」と、mine と2ページ目を保って読み直す', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await user.click(await screen.findByRole('button', { name: '次へ' }))
+  await screen.findByText('2 / 2 ページ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByText('2 / 2 ページ')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 2,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」で新規登録し、登録の直後の「一覧に戻る」で mine を保つ', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await screen.findByRole('table')
+  await registerFromList(user)
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 1,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」で詳細を開き、選んでいる「申込管理」タブを押すと、mine を保って1ページ目を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  const { rerender } = render(<ApplicationPage backToListSignal={0} />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  await user.click(await screen.findByRole('button', { name: '次へ' }))
+  await screen.findByText('2 / 2 ページ')
+  await user.click(screen.getByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  rerender(<ApplicationPage backToListSignal={1} />)
+
+  await screen.findByText('1 / 2 ページ')
+  expect(list).toHaveBeenLastCalledWith('', {
+    keyword: '',
+    page: 1,
+    mine: true,
+  })
+  expect(staffFilter()).toHaveDisplayValue('担当分のみ')
+})
+
+test('「担当分のみ」のまま期限が切れてログインし直すと、「すべての担当」の最初の一覧を読む', async () => {
+  const user = userEvent.setup()
+  listWithTwoPages()
+  render(<ApplicationPage />)
+  await screen.findByRole('table')
+
+  vi.mocked(list).mockResolvedValueOnce({ kind: 'unauthorized' })
+  await user.selectOptions(staffFilter(), '担当分のみ')
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  await loginAgain(user)
+
+  await screen.findByRole('table')
+  expect(list).toHaveBeenLastCalledWith('', { keyword: '', page: 1 })
+  expect(staffFilter()).toHaveDisplayValue('すべての担当')
+})
+
+// 005：一覧に戻ったとき、件数も取り直す（research.md R2 の決定の追加の指示、spec US1-2、tasks T007）
+
+/** 件数のリストの各項目の文 */
+function countItems() {
+  const countList = screen.getByRole('list', { name: 'すべての申込の状態' })
+  return within(countList)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+}
+
+/** 1回目は「申込 1件」、2回目からは「申込 0件・審査中 1件」などを返すようにする */
+function countsBeforeAndAfter(after: ApiOutcome<StatusCount[], never>) {
+  vi.mocked(statusCounts)
+    .mockResolvedValueOnce(countsOf(1, 0, 0, 0))
+    .mockResolvedValue(after)
+}
+
+async function openDetailFromList(
+  user: ReturnType<typeof userEvent.setup>,
+  detail: ApplicationDetail,
+) {
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  vi.mocked(getDetail).mockResolvedValue({ kind: 'success', result: detail })
+  await user.click(await screen.findByRole('button', { name: 'A00000001' }))
+  await screen.findByRole('heading', { name: '状態の変更' })
+}
+
+test('詳細で状態を変更してから一覧に戻ると、件数を取り直して新しい件数を出す', async () => {
+  const user = userEvent.setup()
+  countsBeforeAndAfter(countsOf(0, 0, 1, 0))
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  render(<ApplicationPage />)
+  await waitFor(() => expect(countItems()).toContain('申込 1件'))
+
+  const underReview = {
+    ...registered,
+    status: 'UNDER_REVIEW' as const,
+    version: 1,
+  }
+  await openDetailFromList(user, underReview)
+  vi.mocked(changeStatus).mockResolvedValue({
+    kind: 'success',
+    result: { ...underReview, status: 'APPROVED', version: 2 },
+  })
+  await user.click(screen.getByRole('radio', { name: '承認' }))
+  await user.click(screen.getByRole('button', { name: '決定する' }))
+  await waitFor(() => expect(changeStatus).toHaveBeenCalled())
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await waitFor(() => expect(countItems()).toContain('承認 1件'))
+  expect(statusCounts).toHaveBeenCalledTimes(2)
+})
+
+test('詳細で差し戻してから一覧に戻ると、件数を取り直して新しい件数を出す', async () => {
+  const user = userEvent.setup()
+  countsBeforeAndAfter(countsOf(0, 1, 0, 0))
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  render(<ApplicationPage />)
+  await waitFor(() => expect(countItems()).toContain('申込 1件'))
+
+  const approved = { ...registered, status: 'APPROVED' as const, version: 2 }
+  await openDetailFromList(user, approved)
+  vi.mocked(correct).mockResolvedValue({
+    kind: 'success',
+    result: { ...approved, status: 'UNDER_REVIEW', version: 3 },
+  })
+  await user.type(
+    screen.getByLabelText('差し戻しの理由'),
+    'テスト用の差し戻し理由',
+  )
+  await user.click(screen.getByRole('button', { name: '差し戻す' }))
+  await user.click(screen.getByRole('button', { name: '差し戻しを確定する' }))
+  await waitFor(() => expect(correct).toHaveBeenCalled())
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await waitFor(() => expect(countItems()).toContain('審査中 1件'))
+  expect(statusCounts).toHaveBeenCalledTimes(2)
+})
+
+test('新規登録のあと、登録の直後の画面から一覧に戻ると、件数を取り直して新しい件数を出す', async () => {
+  const user = userEvent.setup()
+  countsBeforeAndAfter(countsOf(2, 0, 0, 0))
+  render(<ApplicationPage />)
+  await waitFor(() => expect(countItems()).toContain('申込 1件'))
+
+  vi.mocked(register).mockResolvedValue({
+    kind: 'success',
+    result: { ...registered, applicationNumber: 'A00000002' },
+  })
+  await user.click(screen.getByRole('button', { name: '新規登録' }))
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+  await screen.findByRole('status')
+  await user.click(screen.getByRole('button', { name: '一覧に戻る' }))
+
+  await waitFor(() => expect(countItems()).toContain('申込 2件'))
+  expect(statusCounts).toHaveBeenCalledTimes(2)
+})
+
+test('詳細を開いた状態で選んでいる「申込管理」タブを押すと、件数を取り直して新しい件数を出す', async () => {
+  const user = userEvent.setup()
+  countsBeforeAndAfter(countsOf(0, 1, 0, 0))
+  vi.mocked(list).mockResolvedValue({
+    kind: 'success',
+    result: { items: [summary] },
+  })
+  const { rerender } = render(<ApplicationPage backToListSignal={0} />)
+  await waitFor(() => expect(countItems()).toContain('申込 1件'))
+
+  await openDetailFromList(user, registered)
+  rerender(<ApplicationPage backToListSignal={1} />)
+
+  await waitFor(() => expect(countItems()).toContain('審査中 1件'))
+  expect(statusCounts).toHaveBeenCalledTimes(2)
 })

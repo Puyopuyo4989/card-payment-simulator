@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { changeStatus, correct, getDetail, list, register } from './api'
+import {
+  changeStatus,
+  correct,
+  getDetail,
+  list,
+  register,
+  statusCounts,
+} from './api'
 import type { ApplicationDetail } from './types'
 
 // 値はすべて架空のもの
@@ -105,6 +112,19 @@ describe('呼び出し方（contracts の URL・メソッド・本文）', () =>
     await list('', { keyword: '', page: 1 })
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/card-applications?page=1')
+  })
+
+  // 005 US2：「担当分のみ」（contracts 2、tasks T016）
+  test('list は mine が true なら mine=true を付け、false なら付けずに今と同じ URL にする', async () => {
+    const fetchMock = stubFetch(Response.json({ items: [] }))
+
+    await list('APPLIED', { keyword: 'タロウ', page: 2, mine: true })
+    await list('', { keyword: '', page: 1, mine: false })
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/card-applications?status=APPLIED&keyword=%E3%82%BF%E3%83%AD%E3%82%A6&page=2&mine=true',
+      '/api/card-applications?page=1',
+    ])
   })
 
   test('getDetail は申込番号の詳細を GET する', async () => {
@@ -345,5 +365,43 @@ describe('401 は unauthorized', () => {
     )
 
     await expect(call()).resolves.toEqual({ kind: 'unauthorized' })
+  })
+})
+
+describe('statusCounts（状態ごとの件数。005 contracts 1）', () => {
+  const counts = [
+    { status: 'APPLIED', count: 3 },
+    { status: 'UNDER_REVIEW', count: 5 },
+    { status: 'APPROVED', count: 2 },
+    { status: 'REJECTED', count: 0 },
+  ]
+
+  test('GET /api/card-applications/status-counts を呼び、4つの件数を受け取った順で返す', async () => {
+    const fetchMock = stubFetch(Response.json({ counts }))
+
+    const outcome = await statusCounts()
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/card-applications/status-counts')
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(outcome).toEqual({ kind: 'success', result: counts })
+  })
+
+  test('401 は unauthorized', async () => {
+    stubFetch(problem(401))
+
+    await expect(statusCounts()).resolves.toEqual({ kind: 'unauthorized' })
+  })
+
+  test('500 は unexpectedError', async () => {
+    stubFetch(problem(500))
+
+    await expect(statusCounts()).resolves.toEqual({ kind: 'unexpectedError' })
+  })
+
+  test('通信に失敗したときは unexpectedError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed')))
+
+    await expect(statusCounts()).resolves.toEqual({ kind: 'unexpectedError' })
   })
 })

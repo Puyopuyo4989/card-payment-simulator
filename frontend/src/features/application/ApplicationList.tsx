@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { formatDateTime } from '../../shared/formatDateTime'
-import { list } from './api'
+import { list, statusCounts } from './api'
 import { useSessionExpired } from './sessionExpired'
+import StatusCounts, { type CountsState } from './StatusCounts'
 import { STATUS_LABELS, STATUSES } from './statusLabels'
 import type {
   ApplicationList as ListResult,
@@ -49,8 +50,11 @@ export default function ApplicationList({
   const [query, setQuery] = useState<ListQuery>(initialQuery)
   const [keywordInput, setKeywordInput] = useState(initialQuery.keyword)
   const [shown, setShown] = useState<Shown | null>(null)
+  const [counts, setCounts] = useState<CountsState>({ kind: 'loading' })
   const onSessionExpired = useSessionExpired()
   const { status, keyword, page } = query
+  // 005「担当分のみ」。ないときは、すべての担当
+  const mine = query.mine === true
 
   function changeQuery(next: ListQuery) {
     setQuery(next)
@@ -59,12 +63,33 @@ export default function ApplicationList({
   // effect の中から呼ぶ。いつも最新の onQueryChange を使い、effect の依存には入れない
   // （入れると、描くたびに作り直されて読み直しが止まらなくなる。003 tasks.md Minor 10）
   const changeQueryFromEffect = useEffectEvent(changeQuery)
+  // effect の中から、今の条件（mine を含む）を読む。依存に query を入れずに済む
+  const queryFromEffect = useEffectEvent(() => query)
 
   useEffect(() => {
     // 絞り込みを続けて変えたとき、古い応答で新しい一覧を上書きしない
     let current = true
-    // 待たない（list は失敗も結果として返し、例外を投げない）
-    void list(status, { keyword, page }).then((outcome) => {
+    // 005：一覧を読むたびに、すべての申込の件数も並べて読む（spec FR-001、research.md R2）。
+    // 絞り込みの条件は渡さない（FR-002）。失敗しても一覧とは分けて、件数のところにだけ出す（FR-006）。
+    // 読み直しているあいだは、前の件数をそのまま出す
+    void statusCounts().then((outcome) => {
+      if (!current) {
+        return
+      }
+      if (outcome.kind === 'unauthorized') {
+        onSessionExpired()
+        return
+      }
+      setCounts(
+        outcome.kind === 'success'
+          ? { kind: 'success', counts: outcome.result }
+          : { kind: 'failed' },
+      )
+    })
+    // 待たない（list は失敗も結果として返し、例外を投げない）。
+    // 「担当分のみ」のときだけ mine を付け、すべての担当のときは今と同じ呼び方にする（005 data-model.md 3）
+    const search = mine ? { keyword, page, mine } : { keyword, page }
+    void list(status, search).then((outcome) => {
       if (!current) {
         return
       }
@@ -80,7 +105,7 @@ export default function ApplicationList({
           page > lastPage
         ) {
           // 最後のページを読み直す。そのあいだは「該当なし」を出さず、今の表示のままにする
-          changeQueryFromEffect({ status, keyword, page: lastPage })
+          changeQueryFromEffect({ ...queryFromEffect(), page: lastPage })
           return
         }
         setShown({ result: outcome.result, errors: [], failed: false })
@@ -98,7 +123,7 @@ export default function ApplicationList({
     return () => {
       current = false
     }
-  }, [status, keyword, page, onSessionExpired])
+  }, [status, keyword, page, mine, onSessionExpired])
 
   const { attributes: errorAttributes, message: errorMessage } = fieldErrors(
     shown?.errors ?? [],
@@ -106,13 +131,14 @@ export default function ApplicationList({
 
   return (
     <>
+      <StatusCounts state={counts} />
       <div className="form">
         <form
           className="form-field search-field"
           role="search"
           onSubmit={(event) => {
             event.preventDefault()
-            changeQuery({ status, keyword: keywordInput, page: 1 })
+            changeQuery({ ...query, keyword: keywordInput, page: 1 })
           }}
         >
           <label htmlFor="keywordFilter">キーワード</label>
@@ -135,8 +161,8 @@ export default function ApplicationList({
             value={status}
             onChange={(event) =>
               changeQuery({
+                ...query,
                 status: event.target.value as ApplicationStatus | '',
-                keyword,
                 page: 1,
               })
             }
@@ -151,6 +177,26 @@ export default function ApplicationList({
           </select>
           {errorMessage('status')}
         </div>
+        {/* 005「担当分のみ」（spec FR-007・FR-011、research.md R7）。「状態」の欄と同じ形にする */}
+        <div className="form-field">
+          <label htmlFor="staffFilter">担当</label>
+          <select
+            id="staffFilter"
+            value={mine ? 'mine' : ''}
+            onChange={(event) =>
+              changeQuery({
+                ...query,
+                mine: event.target.value === 'mine',
+                page: 1,
+              })
+            }
+            {...errorAttributes('mine')}
+          >
+            <option value="">すべての担当</option>
+            <option value="mine">担当分のみ</option>
+          </select>
+          {errorMessage('mine')}
+        </div>
       </div>
       {shown === null && <p role="status">読み込み中です</p>}
       {shown?.failed && (
@@ -163,7 +209,7 @@ export default function ApplicationList({
           result={shown.result}
           pagerAttributes={errorAttributes('page')}
           onSelect={onSelect}
-          onPage={(next) => changeQuery({ status, keyword, page: next })}
+          onPage={(next) => changeQuery({ ...query, page: next })}
         />
       )}
       {errorMessage('page')}

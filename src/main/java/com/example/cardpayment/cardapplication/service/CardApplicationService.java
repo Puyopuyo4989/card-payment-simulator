@@ -5,6 +5,7 @@ import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.domain.Operator;
 import com.example.cardpayment.cardapplication.domain.StatusChange;
+import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
 import com.example.cardpayment.cardapplication.repository.CardApplicationSearchResult;
 import com.example.cardpayment.common.time.BusinessTime;
@@ -41,11 +42,23 @@ public class CardApplicationService {
         return repository.findAll(status);
     }
 
-    /** 【Should】キーワードと状態で絞り込んだ一覧の page ページ目（spec FR-012・FR-013、research.md R13）。 */
+    /**
+     * 【Should】キーワードと状態で絞り込んだ一覧の page ページ目（spec FR-012・FR-013、research.md R13）。 staffId
+     * があるときは、その担当者が操作した申込だけ（005「担当分のみ」、spec FR-007）。
+     */
     @Transactional(readOnly = true)
     public CardApplicationSearchResult search(
-            Optional<ApplicationStatus> status, Optional<String> keyword, int page) {
-        return repository.search(status, keyword, page);
+            Optional<ApplicationStatus> status,
+            Optional<String> keyword,
+            Optional<Long> staffId,
+            int page) {
+        return repository.search(status, keyword, staffId, page);
+    }
+
+    /** すべての申込の、状態ごとの件数（005 spec FR-001・FR-002・FR-004）。状態が進む順で4つ。 */
+    @Transactional(readOnly = true)
+    public List<StatusCount> statusCounts() {
+        return repository.countByStatus();
     }
 
     /** 詳細と変更履歴（spec FR-010）。ないときは ApplicationNotFoundException。 */
