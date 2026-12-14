@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationPage from './ApplicationPage'
@@ -636,6 +636,40 @@ test('ログアウトの失敗の知らせのあと期限切れになり、ロ�
   expect(
     await screen.findByText('ログイン中：テスト 担当A'),
   ).toBeInTheDocument()
+  expect(screen.queryByText(LOGOUT_FAILED)).not.toBeInTheDocument()
+})
+
+// PR #62 の2回目のコードレビューの Minor 1：ログアウトの返事を待つあいだに期限切れになり、ログインし直したとき、
+// 古い返事で画面の状態を上書きせず、ボタンも押せないまま残さない
+test('ログアウトの返事を待つあいだに期限切れになりログインし直すと、ボタンを押せ、古い返事で画面が変わらない', async () => {
+  const user = userEvent.setup()
+  let finishLogout: (outcome: { kind: 'unexpectedError' }) => void = () => {}
+  vi.mocked(logout).mockReturnValue(
+    new Promise((resolve) => {
+      finishLogout = resolve
+    }),
+  )
+  render(<ApplicationPage />)
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  vi.mocked(list).mockResolvedValue({ kind: 'unauthorized' })
+  await user.selectOptions(screen.getByLabelText('状態'), 'APPLIED')
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+  vi.mocked(list).mockResolvedValue({ kind: 'success', result: { items: [] } })
+  await loginAgain(user)
+
+  expect(
+    await screen.findByRole('button', { name: 'ログアウト' }),
+  ).toBeEnabled()
+  // 古いログアウトの返事のあとの確かめ直しが「ログインしていない」でも、今のログインの画面を変えない
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  await act(async () => {
+    finishLogout({ kind: 'unexpectedError' })
+    // 古い返事のあとの処理（確かめ直しと画面の状態の更新）が終わるまで待つ
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
   expect(screen.queryByText(LOGOUT_FAILED)).not.toBeInTheDocument()
 })
 

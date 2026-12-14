@@ -102,7 +102,10 @@ class ErrorPageTest {
 
     @Test
     void 画面で404以外の4xxになるとアプリの4xxの画面が出る() throws Exception {
-        // PR #62 のコードレビューの Minor 2。計算の API は POST だけを受けるので、画面で開く（GET）と 405 になる
+        // PR #62 のコードレビューの Minor 2。計算の API は POST だけを受けるので、画面で開く（GET）と 405 になる。
+        // ログインなしで使えるのは POST だけで（SecurityConfig の SIMULATIONS）、GET はログインが要る。
+        // ログインしていないと 401 の JSON になり 405 まで届かないので、ログインしてから開く
+        // （PR #62 の2回目のコードレビューの Minor 2）
         HttpResponse<String> response = send(browser("/api/installment-simulations"), loggedIn());
 
         assertThat(response.statusCode()).isEqualTo(405);

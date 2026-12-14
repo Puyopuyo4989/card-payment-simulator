@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import LoginForm from '../auth/LoginForm'
 import { getMe, logout } from '../auth/api'
 import type { MeOutcome, Staff } from '../auth/types'
@@ -52,10 +52,13 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   // ログアウトを送っているあいだは、ボタンを押せなくする（spec FR-021）
   const [loggingOut, setLoggingOut] = useState(false)
-  const onSessionExpired = useCallback(
-    () => setAuth({ kind: 'loggedOut', expired: true }),
-    [],
-  )
+  // ログアウトの処理ごとの番号。期限切れで番号を進め、待っていた古い返事を捨てる（PR #62 の2回目のコードレビューの Minor 1）
+  const logoutRun = useRef(0)
+  const onSessionExpired = useCallback(() => {
+    logoutRun.current += 1
+    setLoggingOut(false)
+    setAuth({ kind: 'loggedOut', expired: true })
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -72,6 +75,8 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
 
   /** ログアウトのボタンはログイン中にだけ出るので、そのときの担当者を受け取る */
   async function handleLogout(staff: Staff) {
+    logoutRun.current += 1
+    const run = logoutRun.current
     setLoggingOut(true)
     // 前の失敗の知らせは、押し直したら消す
     setAuth({ kind: 'loggedIn', staff })
@@ -80,6 +85,10 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
     // getMe を呼んで新しいトークンを受け取ってから、ログインの画面を出す（tasks T048 の注記）。
     // ログアウトに失敗したときも、getMe の結果（ログインしたまま、など）に従う
     const next = toAuth(await getMe())
+    if (run !== logoutRun.current) {
+      // 待っているあいだ（logout・getMe）に期限切れになった。今の画面（ログインし直したあとなど）を古い返事で変えない
+      return
+    }
     setLoggingOut(false)
     // 失敗して、ログインしたままのときだけ知らせる（spec FR-021）。ログインしていなければ、ログインの画面に進む。
     // 知らせはログイン中の状態の中に持つので、期限切れなどでログインし直すと残らない（PR #62 のコードレビューの Minor 1）
