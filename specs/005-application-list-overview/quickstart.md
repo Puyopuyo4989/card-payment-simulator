@@ -49,8 +49,9 @@
 - 測った結果は research.md R4-3 に書く。
 - 1秒を超えたとき、または本番の変更履歴が1万行を超えたときは、research.md R4-2 の索引を足す（バックログにも書いてある）。
 
-本番の変更履歴の行の数は、EC2 で次のように数えられる（人が行う。004 quickstart.md 6 と同じく、シングルクォートでコンテナの中の環境変数を使う）。
+本番の変更履歴の行の数は、EC2 で次のように数えられる（人が行う。004 quickstart.md 6 と同じく、シングルクォートでコンテナの中の環境変数を使う。
+EC2 では `docker compose` の後ろに `-f compose.prod.yaml` を付ける）。
 
 ```bash
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM card_application_status_history"'
+docker compose -f compose.prod.yaml exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM card_application_status_history"'
 ```

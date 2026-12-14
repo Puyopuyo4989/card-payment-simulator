@@ -90,6 +90,15 @@ test('読み込みに失敗したときは「件数を表示できませんで�
   expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
 })
 
+test('読み込みに失敗したことは、aria-live="polite" で読み上げソフトに伝える（一覧の表示を妨げない、控えめな知らせ）', () => {
+  render(<StatusCounts state={{ kind: 'failed' }} />)
+
+  expect(screen.getByText('件数を表示できませんでした')).toHaveAttribute(
+    'aria-live',
+    'polite',
+  )
+})
+
 test('押せる部品やフォーカスが止まる要素を持たない（Tab キーで止まらない）', () => {
   const { container } = render(
     <StatusCounts state={{ kind: 'success', counts }} />,

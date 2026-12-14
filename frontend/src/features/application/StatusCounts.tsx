@@ -20,7 +20,11 @@ export default function StatusCounts({ state }: { state: CountsState }) {
     <section className="status-counts" aria-labelledby={HEADING_ID}>
       <h2 id={HEADING_ID}>すべての申込の状態</h2>
       {state.kind === 'loading' && <p>件数を読み込んでいます</p>}
-      {state.kind === 'failed' && <p>件数を表示できませんでした</p>}
+      {/* 失敗は読み上げで知らせる。一覧の表示を妨げないよう、alert ではなく polite にする（005 spec FR-006）。
+          role="status" にしないのは、一覧の「読み込み中です」（role="status"）とテストで見分けられなくなるため */}
+      {state.kind === 'failed' && (
+        <p aria-live="polite">件数を表示できませんでした</p>
+      )}
       {state.kind === 'success' && (
         <ul aria-labelledby={HEADING_ID}>
           {state.counts.map(({ status, count }) => (
