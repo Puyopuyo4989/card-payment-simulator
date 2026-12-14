@@ -618,6 +618,27 @@ test('ログアウトの失敗の知らせは、もう一度ログアウトを�
   expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
 })
 
+// PR #62 のコードレビューの Minor 1：期限切れのあとにログインし直したとき、前の失敗の知らせを残さない
+test('ログアウトの失敗の知らせのあと期限切れになり、ログインし直すと、知らせは出ない', async () => {
+  const user = userEvent.setup()
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+  expect(await screen.findByText(LOGOUT_FAILED)).toBeInTheDocument()
+
+  vi.mocked(list).mockResolvedValue({ kind: 'unauthorized' })
+  await user.selectOptions(screen.getByLabelText('状態'), 'APPLIED')
+  expect(await screen.findByText(EXPIRED)).toBeInTheDocument()
+
+  vi.mocked(list).mockResolvedValue({ kind: 'success', result: { items: [] } })
+  await loginAgain(user)
+
+  expect(
+    await screen.findByText('ログイン中：テスト 担当A'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(LOGOUT_FAILED)).not.toBeInTheDocument()
+})
+
 test('ログアウトを送っているあいだはボタンを押せず、2回押しても送るのは1回', async () => {
   const user = userEvent.setup()
   let finishLogout: (outcome: { kind: 'unexpectedError' }) => void = () => {}

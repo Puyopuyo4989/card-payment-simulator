@@ -1,12 +1,13 @@
 <!doctype html>
-<!--
-  アプリにない場所を画面（ブラウザ）で開いたときのエラーの画面（004 spec FR-023、tasks T063）。
-  Spring Boot が、Accept が text/html のときだけ使う（API には JSON のまま返す）。
-  画面の CSS（ビルドでファイル名が変わる）は読めないので、色は frontend/src/styles/tokens.css の値を直接書く。5xx.html と同じ形にする
--->
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <!--
+      アプリにない場所を画面（ブラウザ）で開いたときのエラーの画面（004 spec FR-023、tasks T063）。
+      Spring Boot が、Accept が text/html のときだけ使う（API には JSON のまま返す）。
+      応答に charset が付かないので、meta charset は日本語より前に置く（このコメントより上。ErrorPageTest で確かめる）。
+      画面の CSS（ビルドでファイル名が変わる）は読めないので、色は frontend/src/styles/tokens.css の値を直接書く。4xx.html・5xx.html と同じ形にする
+    -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ページが見つかりません | カード支払シミュレーション</title>
     <style>

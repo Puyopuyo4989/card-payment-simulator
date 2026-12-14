@@ -86,7 +86,8 @@ pom.xml                                         # spring-boot-starter-security�
 compose.prod.yaml                               # app に APP_INITIAL_STAFF_* を渡す（${…:-} で、なくてもよい形。担当者がいれば要らないため）
 src/main/resources/
 ├── application.properties                      # server.servlet.session.timeout=30m、Cookie の設定、app.initial-staff.* の読み込み
-└── db/migration/V4__staff.sql                  # 担当者の表、変更履歴の staff_id（data-model.md 1）
+├── db/migration/V4__staff.sql                  # 担当者の表、変更履歴の staff_id（data-model.md 1）
+└── static/error/404.html・4xx.html・5xx.html   # 画面で開いたときのアプリのエラーの画面（Whitelabel を出さない。FR-023、T063・T064）
 src/main/java/com/example/cardpayment/
 ├── staff/                                      # 新しく作る
 │   ├── domain/        Staff、LoggedInStaff、InitialStaffSettings（値と確かめ。data-model.md 3）
@@ -105,13 +106,15 @@ src/test/java/com/example/cardpayment/
 ├── TestcontainersConfiguration.java            # 最初の担当者の値を渡す（R5）
 ├── staff/…                                     # 値の確かめ、リポジトリ、最初の担当者、ログイン・ログアウト・me の API
 ├── common/config/SecurityConfigTest.java       # ログインが要る・要らないの一覧（contracts の表）、401・403、セッション ID の付け替え
+├── common/web/ErrorPageTest.java               # 画面で開いたときのエラーの画面（404・4xx・5xx）、API の JSON と 401 は変わらない（T063・T064）
 └── cardapplication/…                           # 既存の API のテストに、ログインと CSRF を足す。担当者名の期待値を変える
 frontend/src/
 ├── App.tsx                                     # 狭い幅でアプリの見出しを <wbr> の位置でだけ折り返す（T060）
-├── index.css                                   # 申込管理の上の行（新規登録は左、ログイン中・ログアウトは右端。T059）、狭い幅で見出し・タブ・ボタンを言葉の途中で折り返さない・一覧の表は横スクロール（T060）
+├── index.css                                   # 申込管理の上の行（新規登録は左、ログイン中・ログアウトは右端。T059）、狭い幅で見出し・タブ・ボタンを言葉の途中で折り返さない・一覧の表は横スクロール（T060）。
+│                                               # 担当者名だけは、収まらないとき言葉の途中でも折り返す（FR-022、T062）。ログアウトの失敗の知らせの位置（T061）
 ├── features/auth/                              # 新しく作る：LoginForm、useAuth（me・ログイン・ログアウト）、csrf（Cookie を読む）、api
 └── features/application/
-    ├── ApplicationPage.tsx                     # ログインしていなければ LoginForm。ログイン中の表示とログアウト（並びは T059）
+    ├── ApplicationPage.tsx                     # ログインしていなければ LoginForm。ログイン中の表示とログアウト（並びは T059）。送信中のボタンと失敗の知らせ（FR-021、T061・T064）
     ├── ApplicationList.tsx                     # 一覧の表に list-table を付け、セルを折り返さず横スクロールにする（T060）
     ├── api.ts・types.ts                        # 401 を unauthorized に。POST に X-XSRF-TOKEN
     ├── StatusChangeForm.tsx・CorrectionForm.tsx # 担当者名の入力欄を消す
@@ -121,6 +124,8 @@ specs/001-installment-simulation/spec.md         # FR-023（狭い幅で言葉�
 ```
 
 T059・T060 は、T054 の画面の確認のあとに足した直し（2026-12-04・12-07。tasks.md に記録）。
+T061〜T064 は、PR #47 と PR #62 のコードレビューの Minor の直し（2026-12-14。spec FR-021〜FR-023、tasks.md の Phase 7）。
+E2E は `e2e/tests/error-page.spec.ts`（`/login` でアプリのエラーの画面が出る）を足した。
 
 **Structure Decision**: 今のパッケージの分け方（機能ごとに `domain`・`repository`・`service`・`web`）に合わせ、担当者を `staff` という新しい機能のパッケージにする。
 セキュリティの設定は、シミュレーションと申込管理の両方にかかるので `common/config` に置く。画面も `features/auth` を足す。

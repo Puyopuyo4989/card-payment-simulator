@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.example.cardpayment.CardPaymentSimulatorApplication;
 import com.example.cardpayment.TestcontainersConfiguration;
 import com.example.cardpayment.staff.TestStaff;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -12,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,6 +44,8 @@ class ErrorPageTest {
     private static final String NOT_FOUND = "ページが見つかりません";
 
     private static final String SERVER_ERROR = "エラーが発生しました";
+
+    private static final String CLIENT_ERROR = "このページは表示できません";
 
     private static final String WHITELABEL = "Whitelabel";
 
@@ -93,6 +98,37 @@ class ErrorPageTest {
                 .contains(SERVER_ERROR)
                 .doesNotContain(WHITELABEL)
                 .doesNotContain("テストのためにわざと起こす誤り");
+    }
+
+    @Test
+    void 画面で404以外の4xxになるとアプリの4xxの画面が出る() throws Exception {
+        // PR #62 のコードレビューの Minor 2。計算の API は POST だけを受けるので、画面で開く（GET）と 405 になる
+        HttpResponse<String> response = send(browser("/api/installment-simulations"), loggedIn());
+
+        assertThat(response.statusCode()).isEqualTo(405);
+        assertThat(response.body()).contains(CLIENT_ERROR).doesNotContain(WHITELABEL);
+    }
+
+    /**
+     * PR #62 のコードレビューの Minor 3。エラーの画面の応答には charset が付かないので、ブラウザは先頭（1024 バイトまで）の meta charset
+     * で文字コードを決める。日本語（ASCII でない文字）より前、1024 バイトより前に置く。
+     */
+    @Test
+    void エラーの画面は日本語より前の先頭に文字コードを宣言している() throws Exception {
+        for (String page : List.of("404.html", "4xx.html", "5xx.html")) {
+            byte[] bytes;
+            try (InputStream in = new ClassPathResource("static/error/" + page).getInputStream()) {
+                bytes = in.readAllBytes();
+            }
+            String head =
+                    new String(bytes, 0, Math.min(bytes.length, 1024), StandardCharsets.US_ASCII);
+            int meta = head.indexOf("<meta charset=\"utf-8\"");
+            int firstNonAscii = 0;
+            while (firstNonAscii < bytes.length && bytes[firstNonAscii] >= 0) {
+                firstNonAscii++;
+            }
+            assertThat(meta).as(page).isNotNegative().isLessThan(firstNonAscii);
+        }
     }
 
     @Test
