@@ -151,6 +151,9 @@
   - `e2e/tests/simulation-without-login.spec.ts` だけ、CSS のクラス（`dl.summary`）で画面の部品を探している。見た目の直しで壊れやすいので、役割や名前で探す形にする
   - `e2e/` の整形（Prettier）を、lefthook と CI のどちらも確かめていない。CI の e2e のジョブに `npm run format:check` を足す（約1秒）
 - ESLint の2回目（ADR 0017）のあとの verify の時間を、手元で別の作業をしていない落ち着いた状態で、main と交互に測り直す（2026-12-10 は 54.3〜60.0 秒 → 66〜73 秒。ESLint 単体の増え約 4 秒は確かめた。残り約 8 秒は、測っている間の手元の作業の影響の可能性が高いが、確かめていない）
+- `e2e` を Ruleset の必須のチェックに足す（ADR 0016。2026-12-14 にユーザーが決定）：`ubuntu-24.04` の上で、main と PR を合わせて5回続けて、やり直しなしで `e2e` が通ったら、
+  人が Ruleset（`protect-main`）の必須のチェックに `e2e` を足す。出どころは GitHub Actions を選ぶ。数え始めは、`e2e` を 24.04 に固定した PR の CI。
+  数え方（同じ PR の push ごとに別々に数える、落ちたら数え直す）は ADR 0016。足すまでは、`deploy` は `e2e` を待つが、PR は `e2e` が落ちてもマージできる
 - 作業環境（devcontainer の `base:…-noble`）・CI の `verify`・`e2e` の OS を、いずれまとめて Ubuntu 26.04 に上げる（ADR 0016・0018。2026-12-14 にユーザーが決定）。
   今は3つとも 24.04 にそろえている。GitHub の `ubuntu-latest` はすでに 26.04 で、`e2e` は 2026-12-14 まで 26.04 で29回通っていた。
   `verify` は Semgrep を入れる Python の版（3.12）のために 24.04 に固定している（ADR 0018）ので、上げるときは Python の版と Semgrep の入れ方も確かめる
