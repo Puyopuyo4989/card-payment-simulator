@@ -49,6 +49,9 @@ function toAuth(outcome: MeOutcome): Auth {
  */
 export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
+  // ログアウトを送っているあいだ（ボタンを押せなくする）と、失敗してログインしたままのとき（spec FR-021）
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutFailed, setLogoutFailed] = useState(false)
   const onSessionExpired = useCallback(
     () => setAuth({ kind: 'loggedOut', expired: true }),
     [],
@@ -68,11 +71,17 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
   }, [])
 
   async function handleLogout() {
-    await logout()
+    setLoggingOut(true)
+    setLogoutFailed(false)
+    const outcome = await logout()
     // ログアウトの応答は Cookie XSRF-TOKEN を消すだけで、新しい値を入れない。続けてログインできるよう、
     // getMe を呼んで新しいトークンを受け取ってから、ログインの画面を出す（tasks T048 の注記）。
     // ログアウトに失敗したときも、getMe の結果（ログインしたまま、など）に従う
-    setAuth(toAuth(await getMe()))
+    const next = toAuth(await getMe())
+    setLoggingOut(false)
+    // 失敗して、ログインしたままのときだけ知らせる（spec FR-021）。ログインしていなければ、ログインの画面に進む
+    setLogoutFailed(outcome.kind !== 'success' && next.kind === 'loggedIn')
+    setAuth(next)
   }
 
   if (auth.kind === 'checking') {
@@ -103,11 +112,17 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
             <button
               type="button"
               className="button-secondary"
+              disabled={loggingOut}
               // 待たない（logout・getMe は失敗も結果として返し、例外を投げない）
               onClick={() => void handleLogout()}
             >
               ログアウト
             </button>
+            {logoutFailed && (
+              <p className="field-error toolbar-message" role="alert">
+                ログアウトできませんでした。もう一度お試しください
+              </p>
+            )}
           </div>
         }
       />

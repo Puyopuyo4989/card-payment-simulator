@@ -583,6 +583,76 @@ test('ログアウトに失敗し、確かめ直せなければ、確かめら�
   expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
 })
 
+// spec FR-021（tasks T061）：ログアウトの失敗を知らせ、送っているあいだはボタンを押せなくする
+const LOGOUT_FAILED = 'ログアウトできませんでした。もう一度お試しください'
+
+test('ログアウトに失敗し、確かめ直すとログインしたままなら、ログアウトできなかったことを知らせる', async () => {
+  const user = userEvent.setup()
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(LOGOUT_FAILED)
+  expect(screen.getByText('ログイン中：テスト 担当A')).toBeInTheDocument()
+})
+
+test('ログアウトの失敗の知らせは、もう一度ログアウトを押すと消える', async () => {
+  const user = userEvent.setup()
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+  expect(await screen.findByText(LOGOUT_FAILED)).toBeInTheDocument()
+
+  let finishLogout: (outcome: { kind: 'success' }) => void = () => {}
+  vi.mocked(logout).mockReturnValue(
+    new Promise((resolve) => {
+      finishLogout = resolve
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: 'ログアウト' }))
+
+  expect(screen.queryByText(LOGOUT_FAILED)).not.toBeInTheDocument()
+  vi.mocked(getMe).mockResolvedValue({ kind: 'unauthorized' })
+  finishLogout({ kind: 'success' })
+  expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
+})
+
+test('ログアウトを送っているあいだはボタンを押せず、2回押しても送るのは1回', async () => {
+  const user = userEvent.setup()
+  let finishLogout: (outcome: { kind: 'unexpectedError' }) => void = () => {}
+  vi.mocked(logout).mockReturnValue(
+    new Promise((resolve) => {
+      finishLogout = resolve
+    }),
+  )
+  render(<ApplicationPage />)
+  const button = await screen.findByRole('button', { name: 'ログアウト' })
+
+  await user.click(button)
+
+  expect(button).toBeDisabled()
+  await user.click(button)
+  expect(logout).toHaveBeenCalledTimes(1)
+  finishLogout({ kind: 'unexpectedError' })
+  expect(await screen.findByText(LOGOUT_FAILED)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'ログアウト' })).toBeEnabled()
+})
+
+test('ログアウトに失敗しても、確かめ直すとログインしていなければ、知らせは出さずにログインの画面を出す', async () => {
+  const user = userEvent.setup()
+  vi.mocked(getMe)
+    .mockResolvedValueOnce({ kind: 'success', staff: loggedInStaff })
+    .mockResolvedValueOnce({ kind: 'unauthorized' })
+  vi.mocked(logout).mockResolvedValue({ kind: 'unexpectedError' })
+  render(<ApplicationPage />)
+
+  await user.click(await screen.findByRole('button', { name: 'ログアウト' }))
+
+  expect(await screen.findByLabelText('ログインID')).toBeInTheDocument()
+  expect(screen.queryByText(LOGOUT_FAILED)).not.toBeInTheDocument()
+})
+
 test('状態の変更が 409 のあと、詳細の読み直しが unauthorized を返すと、期限切れを知らせてログインの画面を出す', async () => {
   const user = userEvent.setup()
   vi.mocked(list).mockResolvedValue({
