@@ -58,11 +58,12 @@ jobs:
           retention-days: 1
 
   # E2E（ADR 0016）。verify で作った jar を動かし、本物のブラウザ（Chromium）で確かめる。
-  # 最初は、落ちてもマージを止めない：Ruleset の必須のチェックに入れず、deploy も e2e を待たない。
-  # 安定したら、Ruleset の必須のチェックに足す（ADR 0016）。
+  # 必須のチェック：Ruleset で必須にし、deploy も e2e の通過を待つ（2026-12-14 に決定。ADR 0016）。
+  # このジョブの名前（e2e）は、Ruleset の必須のチェックの名前と同じにしておく。変えるときは Ruleset も変える。
   e2e:
     needs: verify
-    runs-on: ubuntu-latest
+    # OS の版を固定する。ubuntu-latest が新しくなると、ブラウザの OS の部品（--with-deps）が入らなくなるおそれがある（verify と同じ）
+    runs-on: ubuntu-24.04
     # 手元では 12 秒。ブラウザと OS の部品のインストール（毎回）と、DB のイメージの取得の分を見て、余裕を持たせる
     timeout-minutes: 15
     steps:
@@ -115,9 +116,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # main への push で、verify が成功したときだけ EC2 に反映する（ADR 0009）
+  # main への push で、verify と e2e の両方が成功したときだけ EC2 に反映する（ADR 0009・0016）
   deploy:
-    needs: verify
+    needs: [verify, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # SSM の待ち（最大で約10分）に、イメージの build・push の分を足した長さ
