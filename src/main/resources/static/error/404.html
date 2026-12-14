@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      アプリにない場所を画面（ブラウザ）で開いたときのエラーの画面（004 spec FR-023、tasks T063）。
+      Spring Boot が、Accept が text/html のときだけ使う（API には JSON のまま返す）。
+      応答に charset が付かないので、meta charset は日本語より前に置く（このコメントより上。ErrorPageTest で確かめる）。
+      画面の CSS（ビルドでファイル名が変わる）は読めないので、色は frontend/src/styles/tokens.css の値を直接書く。4xx.html・5xx.html と同じ形にする
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ページが見つかりません | カード支払シミュレーション</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 2rem 1rem;
+        background: #f2faf4;
+        color: #1b2e24;
+        font-family:
+          system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI',
+          Meiryo, sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background: #ffffff;
+        border: 1px solid #cfe3d6;
+        border-radius: 0.5rem;
+      }
+      h1 {
+        margin: 0 0 1rem;
+        color: #146236;
+        font-size: 1.5rem;
+      }
+      a {
+        color: #146236;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ページが見つかりません</h1>
+      <p>アドレスが正しいか確かめてください。</p>
+      <p><a href="/">トップに戻る</a></p>
+    </main>
+  </body>
+</html>
