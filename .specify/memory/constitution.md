@@ -1,5 +1,26 @@
 <!--
 Sync Impact Report
+[1.2.0 — 2026-12-14]
+- Version change: 1.1.0 → 1.2.0（MINOR：番号の付いた原則は変えていないが、「開発ワークフローと人とAIの分担」の
+  記録の決まりの意味が変わる（記録先がなくなり、別の場所に移る）ため、言い回しだけの PATCH にはしない）
+- Modified sections:
+  - 開発ワークフローと人とAIの分担：「検証は人が行い、記録に残す」→「検証は人が行う」
+    - 削除：AIの出力の確認結果を`docs/ai-review-log.md`に残す（2026-12-10で記録をやめた。2026-12-14に人が決定）
+    - 追加：確かめた結果は、PRの説明文（スキル②の結果の一覧）と各機能の`tasks.md`に残す
+    - 追加：それまでのレビューログの記録は消さず、ADRなどからの参照もそのまま使う
+- Modified principles: none
+- Added sections: none
+- Removed sections: none
+- Templates: not modified（`.specify/templates/` にレビューログを前提にした記述はない）
+- 合わせて直した文書：
+  - CLAUDE.md：レビューログと実績の表に書き足さない決まり（同じ PR の前のコミット）
+  - docs/sprint-plan.md：「人とAIの分担」の検証の行、「毎日の決まりごと」の一行メモと実績の行
+  - specs/002-revolving-simulation/tasks.md：T059（未完了）に、記録の部分は行わないことを書き足した
+- 直さなかったもの（過去の記録・参照で、これからの作業の決まりではないため）：
+  - docs/adr/0004・0008・0015・0016・0017、.claude/hooks/README.md・other_builds.py の `docs/ai-review-log.md` の #番号への参照
+  - specs/003・004 の tasks.md の、完了したタスクの記録
+- Follow-up TODOs: none
+
 [1.1.0 — 2026-11-18]
 - Version change: 1.0.0 → 1.1.0（MINOR：原則IVの対象を個人情報まで広げたため）
 - Modified principles:
@@ -135,7 +156,9 @@ Sync Impact Report
   完了前の検証）。
 - **判断は人、生成はAI**：要件・基準・選定理由は人が決める。文書やコードの下書きはAIに任せる。
 - **権限が要る操作・元に戻せない操作は人が行う**：GitHubの設定、ログイン、AWSの設定など。
-- **検証は人が行い、記録に残す**：AIの出力の確認結果は`docs/ai-review-log.md`に残す。
+- **検証は人が行う**：AIの出力は人が確かめる。確かめた結果は、PRの説明文（スキル②の結果の一覧）と
+  各機能の`tasks.md`に残す。`docs/ai-review-log.md`への記録は2026-12-10でやめた
+  （2026-12-14に人が決定。それまでの記録は消さずに残し、ADRなどからの参照もそのまま使う）。
 
 ## Governance
 
@@ -150,4 +173,4 @@ Sync Impact Report
 - **遵守の確認**：`/speckit-plan`のConstitution Checkと`/speckit-analyze`で、各機能が本書に
   従っているかを確かめる。PRのレビューでも確認する。
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-11-18
+**Version**: 1.2.0 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-12-14
