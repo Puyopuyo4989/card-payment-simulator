@@ -58,11 +58,12 @@ jobs:
           retention-days: 1
 
   # E2E（ADR 0016）。verify で作った jar を動かし、本物のブラウザ（Chromium）で確かめる。
-  # 必須のチェック：Ruleset で必須にし、deploy も e2e の通過を待つ（2026-12-14 に決定。ADR 0016）。
+  # 必須のチェック：deploy は e2e の通過を待つ。Ruleset の必須のチェックには、24.04 で5回続けて通ったら人が足す（2026-12-14 に決定。ADR 0016）。
   # このジョブの名前（e2e）は、Ruleset の必須のチェックの名前と同じにしておく。変えるときは Ruleset も変える。
   e2e:
     needs: verify
-    # OS の版を固定する。ubuntu-latest が新しくなると、ブラウザの OS の部品（--with-deps）が入らなくなるおそれがある（verify と同じ）
+    # OS の版を、作業環境（devcontainer。Ubuntu 24.04）と verify にそろえて固定する（2026-12-14 に決定。ADR 0016）。
+    # 2026-12-14 までは ubuntu-latest（すでに 26.04）で流していた。いずれ、作業環境・verify・e2e をまとめて 26.04 に上げる（バックログ）
     runs-on: ubuntu-24.04
     # 手元では 12 秒。ブラウザと OS の部品のインストール（毎回）と、DB のイメージの取得の分を見て、余裕を持たせる
     timeout-minutes: 15
