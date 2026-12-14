@@ -70,14 +70,11 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
     }
   }, [])
 
-  async function handleLogout() {
+  /** ログアウトのボタンはログイン中にだけ出るので、そのときの担当者を受け取る */
+  async function handleLogout(staff: Staff) {
     setLoggingOut(true)
     // 前の失敗の知らせは、押し直したら消す
-    setAuth((current) =>
-      current.kind === 'loggedIn'
-        ? { kind: 'loggedIn', staff: current.staff }
-        : current,
-    )
+    setAuth({ kind: 'loggedIn', staff })
     const outcome = await logout()
     // ログアウトの応答は Cookie XSRF-TOKEN を消すだけで、新しい値を入れない。続けてログインできるよう、
     // getMe を呼んで新しいトークンを受け取ってから、ログインの画面を出す（tasks T048 の注記）。
@@ -123,7 +120,7 @@ export default function ApplicationPage({ backToListSignal = 0 }: Props) {
               className="button-secondary"
               disabled={loggingOut}
               // 待たない（logout・getMe は失敗も結果として返し、例外を投げない）
-              onClick={() => void handleLogout()}
+              onClick={() => void handleLogout(auth.staff)}
             >
               ログアウト
             </button>
