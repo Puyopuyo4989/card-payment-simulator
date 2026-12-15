@@ -31,7 +31,7 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 | 対象 | 見張るか | 理由 |
 |---|---|---|
 | Maven（`pom.xml`） | 見張る | 公式で対応している |
-| npm（`frontend/`・`e2e/`） | 見張る | `directories` で2つまとめて書ける。TypeScript の2つと、`@types/node` の major は外す（下） |
+| npm（`frontend/`・`e2e/`） | 見張る | `directories` で2つまとめて書ける。TypeScript の2つと、`@types/node`・ESLint の major は外す（下） |
 | GitHub Actions（`.github/workflows/`） | 見張る | 版をハッシュで固定しているので、手で上げる手間がいちばん大きい |
 | Docker（`Dockerfile`） | 見張る | アプリのイメージの土台。Java の major は外す（下） |
 | Docker Compose（`compose.yaml`・`compose.prod.yaml`） | 見張る | DB（PostgreSQL）。major は外す（下） |
@@ -65,10 +65,11 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 
 ### ほかの部品と一緒に手で上げる major は外す
 
-どちらも `ignore` の `version-update:semver-major` で外す。minor・patch は Dependabot が上げる。
+どれも `ignore` の `version-update:semver-major` で外す。minor・patch は Dependabot が上げる。
 
 - `@types/node`：Node の型は、Node の版（`pom.xml` の `nodeVersion`、CI の `node-version`、作業環境の Node）と同じ major にそろえる（[0017](0017-画面のコードのlinter.md)）。Dependabot は `@types/node` だけを上げるので、新しい major の PR はそろえる決まりに反し、毎回断ることになる。断る PR が、対象ごとに3つまでの枠をふさぐ。Node の major を上げるときに、一緒に手で上げる。
 - `eclipse-temurin`（アプリのイメージの土台の Java）：Java の版は、`pom.xml` の `java.version`、CI の `java-version`、作業環境の Java と同じにする。Dependabot は `Dockerfile` だけを上げるので、新しい major（LTS でない版を含む）の PR は、ビルドした Java と動かす Java がずれる。Java の major を上げるときに、一緒に手で上げる。
+- `eslint`・`@eslint/js`（【2026-12-15 に足した】）：`eslint-plugin-react`・`eslint-plugin-jsx-a11y` が ESLint 10 に対応していない（[0017](0017-画面のコードのlinter.md)）。Dependabot は本体と `@eslint/js` を別々の PR で上げ（2026-12-15 の PR #73 は `@eslint/js` 10 だけ）、本体とずれる。2つの部品が ESLint 10 に対応したら、本体と `@eslint/js` を一緒に手で上げ、外すのをやめる。
 
 ### PostgreSQL
 
@@ -89,6 +90,8 @@ Dependabot の version updates と security updates を使う。設定は `.gith
    - 修正の説明：PR が指す GitHub Advisory（GHSA）・CVE を読み、直した穴がこの版で直っていると書いてあること。
    - 出した人：いつもの公開元（npm の公開した人、GitHub のリリースを作った人、Docker Hub の公式イメージ）から出ていること。急に変わっていたら、マージせずに人に報告する。
    - pip（見張らない対象）の知らせが来たら、`lock.py` で作り直す。修正の版が7日たっていないときは、`--before` を修正の版の公開日の翌日にし、ほかに上がった部品の公開日を確かめる。
+     - 【2026-12-15 に足した】Semgrep が持ちこむ部品の修正の版を、Semgrep の条件が許さないときは、作り直せない。2026-12-15 の mcp（GHSA-qx49-fqc8-xw99 ほか4件。1.30.0 で修正）と wcmatch（GHSA-53pm-wgxf-c6qf。11.2 で修正）がそうだった（Semgrep 1.188.0・1.189.0 は `mcp==1.29.0`・`wcmatch~=8.3` を必要とする）。Semgrep はこのリポジトリのコードを調べるだけで、穴のある機能（MCP の HTTP の通信・OAuth、外から渡された名前の照合）は使っていないため、セキュリティの PR（#65・#66）を閉じ、知らせを「使っていない」の理由で閉じた（人が決定）。
+     - 見直すとき：Semgrep の新しい版が、mcp 1.30.0 以上と wcmatch 11.2 以上を許したら、`lock.py` で Semgrep ごと作り直す。閉じた知らせの穴が直っていることを、作り直した `requirements.txt` で確かめる。
 4. major の PR：変更点の説明（リリースノート）を読み、壊れる変更がないかを確かめる。ADR に版を選ぶときの注意があれば、それに従う（例：0017 の ESLint 10）。
 5. 問題があれば、マージせずに PR のコメントに書き、人に判断を仰ぐ。Dependabot の PR に手でコミットを足すと、そのあと Dependabot がその PR を自動で直さなくなるおそれがある（公式の説明では確かめていない）。
 
@@ -128,5 +131,5 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 - 週に数本の PR を受け取る手間がかかる。
 - cooldown だけでは、間接の部品の7日を守れない（公式の説明に書いていない）。受け取るときに確かめる。
 - pip・作業環境の箱・TypeScript の2つは、今までどおり手で上げる。
-- PostgreSQL・`@types/node`・Java の major を外したので、新しい major が出ても PR が来ず、気づく仕組みがない。
+- PostgreSQL・`@types/node`・Java・ESLint の major を外したので、新しい major が出ても PR が来ず、気づく仕組みがない。
 - テストと E2E が `compose.yaml` を読むので、`compose.yaml` の書き方（`image: postgres:…` の行が1つだけ）を変えると、テストと E2E が止まる。
