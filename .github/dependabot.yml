@@ -1,0 +1,111 @@
+# Dependabot の設定（ADR 0019）。
+# - 週1回（月曜 9:00 日本時間）。同時に開く PR は対象ごとに3まで。
+# - 公開から7日たった版だけを使う（ADR 0008。cooldown）。セキュリティの修正は7日を待たない（cooldown は効かない）。
+# - minor と patch は1つの PR にまとめる。major は1つずつ。
+# - 自動ではマージしない。受け取り方は ADR 0019。
+# 見張らないもの：pip（tools/semgrep。lock.py で作り直す）、作業環境の箱（.devcontainer）。理由は ADR 0019。
+# YAML のアンカー（&・*）は使わない（Dependabot が読めるか、公式の説明に書いていないため）。
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      maven-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directories:
+      - /frontend
+      - /e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 6 と 7 を npm の別名で並べて入れている（ADR 0017）。Dependabot に上げさせず、手で上げる
+      - dependency-name: typescript
+      - dependency-name: "@typescript/native"
+      - dependency-name: "@typescript/typescript6"
+      # Node の型は、Node の版（pom.xml の nodeVersion）と同じ major にそろえる（ADR 0017）。major は Node と一緒に手で上げる
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # アプリのイメージの土台（Dockerfile。タグとダイジェストで固定）
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # Java の major は、pom.xml の Java の版・作業環境・CI と一緒に手で上げる（ADR 0019）
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+
+  # DB（compose.yaml・compose.prod.yaml）。テストと E2E は compose.yaml から版を読む
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # 開発用と本番用を同じ PR で上げる（版をそろえる。PostgresImageTests で確かめる）
+      postgres:
+        patterns: [postgres]
+    ignore:
+      # major は保存の形が変わり、本番の DB の移し替えが要る。Dependabot には出させず、計画を立てて手で上げる
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
