@@ -50,6 +50,11 @@ updates:
       # Node の型は、Node の版（pom.xml の nodeVersion）と同じ major にそろえる（ADR 0017）。major は Node と一緒に手で上げる
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # ESLint の major は、eslint-plugin-react・eslint-plugin-jsx-a11y が ESLint 10 に対応するまで外す（ADR 0017・0019）。本体と一緒に手で上げる
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
