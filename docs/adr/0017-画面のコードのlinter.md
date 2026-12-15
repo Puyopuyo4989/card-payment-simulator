@@ -67,18 +67,21 @@ Accepted（2026-12-09）。2回目（型を見る版・hook）を 2026-12-10 に
 公開から7日以上たった版に固定する。間接の部品も含め、`npm install --before=2026-12-02` で入れた（[0008](0008-品質の多層防御.md)）。
 2回目に足した `@types/node`・`@types/eslint-plugin-jsx-a11y` は `npm install --before=2026-12-03`（UTC）で入れた。間接の部品は `undici-types` 7.24.6（2026-03-25 公開）だけ。
 
-| 部品 | 版 | メモ |
-|---|---|---|
-| eslint・@eslint/js | 9.39.5 | 10 系もあるが、`eslint-plugin-react`・`eslint-plugin-jsx-a11y` が 10 に対応すると書いていない |
-| typescript-eslint | 8.74.0 | |
-| eslint-plugin-react | 7.37.5 | |
-| eslint-plugin-react-hooks | 7.1.1 | |
-| eslint-plugin-jsx-a11y | 6.10.2 | |
-| eslint-config-prettier | 10.1.9 | |
-| globals | 17.15.0 | |
-| @typescript/typescript6 | 6.0.2 | 中の TypeScript は 6.0.3 |
-| @types/node | 24.19.4 | 2回目。2026-11-25 公開。Node 24（`pom.xml` の `nodeVersion`）に合わせる |
-| @types/eslint-plugin-jsx-a11y | 6.10.1 | 2回目。2025-10-04 公開 |
+【2026-12-15 に変えた】下の表には版の数字を書かない。今の版は `frontend/package.json` で見る（理由は [0008](0008-品質の多層防御.md)「使うツールの版」）。
+どれも `frontend/package.json` で固定し、Dependabot（npm）が見る。ただし `typescript`（6.0 の互換パッケージ）と `@typescript/native` は手で上げる（上の「TypeScript 6 と 7 を並べて入れる」、[0019](0019-Dependabot.md)）。
+
+| 部品 | メモ（版を選ぶときに気をつけること） |
+|---|---|
+| eslint・@eslint/js | 入れたときは 9 系にした。10 系もあったが、`eslint-plugin-react`・`eslint-plugin-jsx-a11y` が 10 に対応すると書いていなかった。10 に上げる PR が来たら、この2つが対応しているかを確かめる |
+| typescript-eslint | TypeScript 7 に対応したら、TypeScript を並べて入れるのをやめる（上の「やめる条件」） |
+| eslint-plugin-react | |
+| eslint-plugin-react-hooks | |
+| eslint-plugin-jsx-a11y | |
+| eslint-config-prettier | |
+| globals | |
+| @typescript/typescript6（`typescript` の別名） | 中の TypeScript は 6.0 系。Dependabot に上げさせない |
+| @types/node | 2回目に足した。Node の版（`pom.xml` の `nodeVersion`）と同じ major に合わせる |
+| @types/eslint-plugin-jsx-a11y | 2回目に足した |
 
 ## 検討した他の案
 
