@@ -23,6 +23,8 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 
 - `.github/dependabot.yml` で有効になるのは version updates だけ。Dependabot alerts と security updates は、人が GitHub の画面（リポジトリの Settings → Advanced Security）で有効にする。
   有効にするまで、下の「見張らない対象も知らせは届く」と、セキュリティの PR の受け取り方は働かない。有効にした日を、この ADR に書き足す。
+  - 【2026-12-15 に足した】2026-12-15 に、人が画面の設定で Dependabot alerts と Dependabot security updates を有効にした。
+    `gh api repos/:owner/:repo/vulnerability-alerts -i` が `204 No Content`（有効）、`gh api repos/:owner/:repo/automated-security-fixes` が `{"enabled":true,"paused":false}` を返すことで確かめた。
 
 ### 見張る対象
 
