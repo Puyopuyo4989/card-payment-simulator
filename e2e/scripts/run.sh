@@ -12,6 +12,7 @@ ROOT_DIR="$(cd .. && pwd)"
 
 DB_CONTAINER="card-payment-e2e-db"
 # 版は compose.yaml から読み、ここには書かない（Dependabot が compose.yaml を上げれば E2E も同じ版になる。ADR 0019）
+# テストの PostgresImage.java にも同じ読み方がある。書き方の決まりを変えるときは、両方を直す
 DB_IMAGE="$(sed -n -E "s/^[[:space:]]*image:[[:space:]]*[\"']?(postgres:[^[:space:]\"']+)[\"']?[[:space:]]*$/\1/p" "$ROOT_DIR/compose.yaml")"
 if [ "$(printf '%s\n' "$DB_IMAGE" | grep -c .)" != "1" ]; then
   echo "!! compose.yaml から postgres のイメージを1つに決められない：${DB_IMAGE:-（なし）}" >&2

@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
  */
 final class PostgresImage {
 
+    // e2e/scripts/run.sh にも同じ読み方（sed）がある。書き方の決まりを変えるときは、両方を直す
     private static final Pattern IMAGE_LINE =
             Pattern.compile(
                     "^\\s*image:\\s*[\"']?(postgres:[^\\s\"']+)[\"']?\\s*$", Pattern.MULTILINE);
@@ -30,7 +31,7 @@ final class PostgresImage {
         try {
             return parse(Files.readString(composeFile));
         } catch (IOException e) {
-            throw new UncheckedIOException(composeFile + " を読めない", e);
+            throw new UncheckedIOException(composeFile.toAbsolutePath() + " を読めない", e);
         }
     }
 

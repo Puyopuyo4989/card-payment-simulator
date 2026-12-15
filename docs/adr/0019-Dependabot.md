@@ -21,6 +21,9 @@ Accepted（2026-12-15）
 
 Dependabot の version updates と security updates を使う。設定は `.github/dependabot.yml`。**自動ではマージしない。**
 
+- `.github/dependabot.yml` で有効になるのは version updates だけ。Dependabot alerts と security updates は、人が GitHub の画面（リポジトリの Settings → Advanced Security）で有効にする。
+  有効にするまで、下の「見張らない対象も知らせは届く」と、セキュリティの PR の受け取り方は働かない。有効にした日を、この ADR に書き足す。
+
 ### 見張る対象
 
 | 対象 | 見張るか | 理由 |
@@ -39,7 +42,7 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 
 - 間隔：週1回（月曜 9:00、日本時間）。
 - 同時に開く PR：対象ごとに3まで（`open-pull-requests-limit`。セキュリティの PR は別に数えられる）。
-- まとめ方：minor と patch は、対象ごとに1つの PR にまとめる（`groups`）。major は1つずつ PR にする。
+- まとめ方：minor と patch は、対象ごとにまとめる（`groups`。npm がフォルダごとに分かれるかは、最初の PR で確かめる）。major は1つずつ PR にする。
   2つの compose の PostgreSQL は、同じ PR で上げる。
 - コミットメッセージ：Conventional Commits の形にする（[0008](0008-品質の多層防御.md) の commit-msg と同じ形）。Actions は `ci(deps): …`、ほかは `build(deps): …`（`commit-message` の `prefix` と `include: scope`）。
 - YAML のアンカー（`&`・`*`）は使わない。Dependabot が読めるかが、公式の説明に書いていない。
@@ -86,6 +89,8 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 
 - `Dockerfile` の「タグ＋ダイジェスト」を、ダイジェストごと直すか。
 - `compose.prod.yaml` も `compose.yaml` と一緒に上げるか（上げなければ `PostgresImageTests` が落ちて気づく）。
+- `compose.prod.yaml` のアプリのイメージ（タグが変数 `${IMAGE_TAG}`）で、Dependabot がエラーにならないか。
+- npm の minor・patch のまとめが、`frontend/` と `e2e/` で1つの PR になるか、フォルダごとに分かれるか。
 - Maven の wrapper（`.mvn/wrapper/maven-wrapper.properties`）の Maven の版を上げるか。
 - TypeScript の2つが、本当に PR に出てこないか。
 - cooldown の7日が、UTC で7日たった版だけを選んでいるか。
@@ -114,4 +119,5 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 - 週に数本の PR を受け取る手間がかかる。
 - cooldown だけでは、間接の部品の7日を守れない（公式の説明に書いていない）。受け取るときに確かめる。
 - pip・作業環境の箱・TypeScript の2つは、今までどおり手で上げる。
+- PostgreSQL の major を外したので、新しい major が出ても PR が来ず、気づく仕組みがない。
 - テストと E2E が `compose.yaml` を読むので、`compose.yaml` の書き方（`image: postgres:…` の行が1つだけ）を変えると、テストと E2E が止まる。
