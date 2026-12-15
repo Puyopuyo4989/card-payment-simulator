@@ -9,7 +9,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "prettier": "3.9.10"
+    "@playwright/test": "1.65.2",
+    "prettier": "3.10.2"
   }
 }
