@@ -177,3 +177,8 @@
 - ESLint 9 はサポートが終わった（今は 9.39.5。ADR 0017）。React とアクセシビリティの部品（`eslint-plugin-react`・`eslint-plugin-react-hooks`・`eslint-plugin-jsx-a11y`）が ESLint 10 に対応したら上げる
 - 申込管理の「自分の担当だけ」（005）の索引：変更履歴（`card_application_status_history`）が1万行を超えたとき、または 005 の速さを測る手順（`./mvnw test -Dtest=StaffFilterPerformanceTest -Dperf=true`）で件数か一覧が1秒を超えたときに、担当者の番号と申込番号を組にした索引を足す。SQL の下書きと条件は `specs/005-application-list-overview/research.md` の R4-2（2026-12-11 にユーザーが決定）
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する
+- エラーの返事に `instance` がないことを、テストで確かめる（ADR 0020。2026-12-15 にユーザーが決定）。
+  `instance` を外す PR と、Spring Boot 4.2 に上げる PR（Dependabot の #70）の両方をマージしたあとに行う。
+  4.1 の間は、コントローラーのエラー（400・404・409）に Spring が `instance` を付けるため、今はテストで「ない」ことを確かめられない。
+  `RevolvingSimulationControllerTest`・`CardApplicationApiTest`（400・404・`assertConflict` の 409）に `doesNotHavePath("$.instance")` を足す。
+  分割払い（`InstallmentSimulationControllerTest`）の 400 にも足す。401・403 とログインのエラー（`ProblemWriter`）は、この PR で確かめる形にした

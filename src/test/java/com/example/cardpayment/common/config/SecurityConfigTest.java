@@ -87,7 +87,7 @@ class SecurityConfigTest {
     void ログインせずに申込管理とログイン中の担当者を読むと401でリダイレクトしない(String path) {
         var result = mvc.get().uri(path).exchange();
 
-        assertLoginRequired(result, path);
+        assertLoginRequired(result);
     }
 
     // (2) ログインせずに、CSRF のトークン付きで POST
@@ -102,7 +102,7 @@ class SecurityConfigTest {
                         .content(VALID_APPLICATION)
                         .exchange();
 
-        assertLoginRequired(result, "/api/card-applications");
+        assertLoginRequired(result);
         assertThat(count("card_application")).isEqualTo(1);
     }
 
@@ -117,7 +117,7 @@ class SecurityConfigTest {
                         .content(STATUS_CHANGE)
                         .exchange();
 
-        assertLoginRequired(result, path);
+        assertLoginRequired(result);
         assertThat(status()).isEqualTo("APPLIED");
         assertThat(count("card_application_status_history")).isZero();
     }
@@ -133,7 +133,7 @@ class SecurityConfigTest {
                         .content(CORRECTION)
                         .exchange();
 
-        assertLoginRequired(result, path);
+        assertLoginRequired(result);
         assertThat(count("card_application_status_history")).isZero();
     }
 
@@ -156,7 +156,7 @@ class SecurityConfigTest {
         json.extractingPath("$.type").isEqualTo("about:blank");
         json.extractingPath("$.title").isEqualTo(CSRF_TITLE);
         json.extractingPath("$.status").isEqualTo(403);
-        json.extractingPath("$.instance").isEqualTo(path);
+        json.doesNotHavePath("$.instance"); // ADR 0020
         assertThat(status()).isEqualTo("APPLIED");
     }
 
@@ -208,10 +208,10 @@ class SecurityConfigTest {
     void 表にないパスはログインしていなければ401になる() {
         var result = mvc.get().uri("/api/unknown").exchange();
 
-        assertLoginRequired(result, "/api/unknown");
+        assertLoginRequired(result);
     }
 
-    private void assertLoginRequired(MvcTestResult result, String path) {
+    private void assertLoginRequired(MvcTestResult result) {
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(result).doesNotContainHeader("Location");
         assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
@@ -220,7 +220,7 @@ class SecurityConfigTest {
         json.extractingPath("$.title").isEqualTo(LOGIN_REQUIRED);
         json.extractingPath("$.status").isEqualTo(401);
         json.extractingPath("$.detail").isEqualTo(LOGIN_REQUIRED_DETAIL);
-        json.extractingPath("$.instance").isEqualTo(path);
+        json.doesNotHavePath("$.instance"); // ADR 0020
     }
 
     private String status() {

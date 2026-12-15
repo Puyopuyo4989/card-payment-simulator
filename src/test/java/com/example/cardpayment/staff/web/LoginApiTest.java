@@ -100,7 +100,7 @@ class LoginApiTest {
             json.extractingPath("$.type").isEqualTo("about:blank");
             json.extractingPath("$.title").isEqualTo(LOGIN_FAILED);
             json.extractingPath("$.status").isEqualTo(401);
-            json.extractingPath("$.instance").isEqualTo("/api/auth/login");
+            json.doesNotHavePath("$.instance"); // ADR 0020
         }
         assertThat(body(noSuchStaff)).isEqualTo(body(wrongPassword));
         assertThat(body(tooLong)).isEqualTo(body(wrongPassword));
@@ -116,7 +116,7 @@ class LoginApiTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.title").isEqualTo("入力に誤りがあります");
-        json.extractingPath("$.instance").isEqualTo("/api/auth/login");
+        json.doesNotHavePath("$.instance"); // ADR 0020
         json.extractingPath("$.errors.length()").isEqualTo(1);
         json.extractingPath("$.errors[0].field").isEqualTo("loginId");
         json.extractingPath("$.errors[0].message").isEqualTo("ログインIDを入力してください");

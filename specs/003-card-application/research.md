@@ -124,10 +124,11 @@ spec の Key Entities は「申込」と「状態の変更履歴（1件の申込
     "type": "about:blank",
     "title": "ほかの担当者が先に状態を変えました",
     "status": 409,
-    "detail": "最新の状態を確かめてから、もう一度操作してください",
-    "instance": "/api/card-applications/A00000001/status-changes"
+    "detail": "最新の状態を確かめてから、もう一度操作してください"
   }
   ```
+
+  【2026-12-15 に変更】`instance`（呼ばれたパス）はなくなった（[ADR 0020](../../docs/adr/0020-エラーの返事にinstanceを付けない.md)。RFC 9457 と合わず、Spring Framework 7.1 も付けなくなったため）。
 
 - `errors` は付けない（入力の誤りではないため）。画面は `detail` を表示し、詳細を読み直して最新の状態と履歴を見せる（R12）。
 - **許されない遷移（例：申込 → 承認）は 409 にしない**。`version` が合っている（＝画面は今の状態を知っている）のに

@@ -54,7 +54,7 @@ public final class LoginHandlers {
 
     /** 失敗：ログインIDがない・パスワードが違う、のどちらも同じ 401（spec FR-005）。 */
     public AuthenticationFailureHandler failure() {
-        return (request, response, exception) -> writeLoginFailed(request, response);
+        return (request, response, exception) -> writeLoginFailed(response);
     }
 
     /** 照合の前に確かめる（data-model.md 4）。未入力なら 400、長すぎるパスワードなら照合せずに 401。 CSRF の確かめのあと、ログインの処理の前に置く。 */
@@ -81,11 +81,11 @@ public final class LoginHandlers {
                     errors.add(new FieldError(PASSWORD, "パスワードを入力してください"));
                 }
                 if (!errors.isEmpty()) {
-                    problemWriter.writeInputErrors(request, response, errors);
+                    problemWriter.writeInputErrors(response, errors);
                     return;
                 }
                 if (password.length() > MAX_PASSWORD_LENGTH) {
-                    writeLoginFailed(request, response);
+                    writeLoginFailed(response);
                     return;
                 }
                 chain.doFilter(request, response);
@@ -93,9 +93,7 @@ public final class LoginHandlers {
         };
     }
 
-    private void writeLoginFailed(HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
-        problemWriter.write(
-                request, response, HttpServletResponse.SC_UNAUTHORIZED, LOGIN_FAILED, null);
+    private void writeLoginFailed(HttpServletResponse response) throws IOException {
+        problemWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED, LOGIN_FAILED, null);
     }
 }
