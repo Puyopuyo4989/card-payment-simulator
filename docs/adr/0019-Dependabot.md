@@ -29,9 +29,9 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 | 対象 | 見張るか | 理由 |
 |---|---|---|
 | Maven（`pom.xml`） | 見張る | 公式で対応している |
-| npm（`frontend/`・`e2e/`） | 見張る | `directories` で2つまとめて書ける。TypeScript の2つは外す（下） |
+| npm（`frontend/`・`e2e/`） | 見張る | `directories` で2つまとめて書ける。TypeScript の2つと、`@types/node` の major は外す（下） |
 | GitHub Actions（`.github/workflows/`） | 見張る | 版をハッシュで固定しているので、手で上げる手間がいちばん大きい |
-| Docker（`Dockerfile`） | 見張る | アプリのイメージの土台 |
+| Docker（`Dockerfile`） | 見張る | アプリのイメージの土台。Java の major は外す（下） |
 | Docker Compose（`compose.yaml`・`compose.prod.yaml`） | 見張る | DB（PostgreSQL）。major は外す（下） |
 | pip（`tools/semgrep/requirements*.txt`） | 見張らない | `tools/semgrep/lock.py` が、日付で区切って間接の部品まで決め、全部の配布ファイルのハッシュを書くファイルで、手で書きかえない（[0018](0018-バックエンドの静的解析.md)）。Dependabot は部品を1つずつ上げ、`lock.py` を通らないので、ファイルの先頭の「どの日より前の版か」と中身がずれる。ハッシュの行を直せるかも、公式の説明に書いていない |
 | 作業環境の箱（`.devcontainer/`） | 見張らない | 公式の説明で直すと書いてあるのは追加の部品（features）だけ。土台のイメージと、`post-create.sh` で入れる lefthook・gitleaks は対象外で、半分しか見張れない |
@@ -60,6 +60,13 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 - `typescript`（中身は `@typescript/typescript6`）と `@typescript/native`（中身は `typescript` 7 系）を npm の別名で並べて入れている（[0017](0017-画面のコードのlinter.md)）。
 - 別名を Dependabot がどう扱うかは、公式の説明に書いていない。名前と中身が入れ違っているので、まちがった版に上げるおそれがある。
 - `ignore` で、`typescript`・`@typescript/native`・`@typescript/typescript6` を外し、手で上げる。0017 のやめる条件（`typescript-eslint` が TypeScript 7 に対応）を満たしたら、外すのをやめる。
+
+### ほかの部品と一緒に手で上げる major は外す
+
+どちらも `ignore` の `version-update:semver-major` で外す。minor・patch は Dependabot が上げる。
+
+- `@types/node`：Node の型は、Node の版（`pom.xml` の `nodeVersion`、CI の `node-version`、作業環境の Node）と同じ major にそろえる（[0017](0017-画面のコードのlinter.md)）。Dependabot は `@types/node` だけを上げるので、新しい major の PR はそろえる決まりに反し、毎回断ることになる。断る PR が、対象ごとに3つまでの枠をふさぐ。Node の major を上げるときに、一緒に手で上げる。
+- `eclipse-temurin`（アプリのイメージの土台の Java）：Java の版は、`pom.xml` の `java.version`、CI の `java-version`、作業環境の Java と同じにする。Dependabot は `Dockerfile` だけを上げるので、新しい major（LTS でない版を含む）の PR は、ビルドした Java と動かす Java がずれる。Java の major を上げるときに、一緒に手で上げる。
 
 ### PostgreSQL
 
@@ -119,5 +126,5 @@ Dependabot の version updates と security updates を使う。設定は `.gith
 - 週に数本の PR を受け取る手間がかかる。
 - cooldown だけでは、間接の部品の7日を守れない（公式の説明に書いていない）。受け取るときに確かめる。
 - pip・作業環境の箱・TypeScript の2つは、今までどおり手で上げる。
-- PostgreSQL の major を外したので、新しい major が出ても PR が来ず、気づく仕組みがない。
+- PostgreSQL・`@types/node`・Java の major を外したので、新しい major が出ても PR が来ず、気づく仕組みがない。
 - テストと E2E が `compose.yaml` を読むので、`compose.yaml` の書き方（`image: postgres:…` の行が1つだけ）を変えると、テストと E2E が止まる。

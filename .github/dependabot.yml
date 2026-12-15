@@ -47,6 +47,9 @@ updates:
       - dependency-name: typescript
       - dependency-name: "@typescript/native"
       - dependency-name: "@typescript/typescript6"
+      # Node の型は、Node の版（pom.xml の nodeVersion）と同じ major にそろえる（ADR 0017）。major は Node と一緒に手で上げる
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -79,6 +82,10 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # Java の major は、pom.xml の Java の版・作業環境・CI と一緒に手で上げる（ADR 0019）
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
 
   # DB（compose.yaml・compose.prod.yaml）。テストと E2E は compose.yaml から版を読む
   - package-ecosystem: docker-compose
