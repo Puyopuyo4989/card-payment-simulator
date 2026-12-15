@@ -37,6 +37,7 @@
 | [0017](0017-画面のコードのlinter.md) | 画面のコードの linter：ESLint | Accepted |
 | [0018](0018-バックエンドの静的解析.md) | バックエンドの静的解析：Error Prone と Semgrep | Accepted |
 | [0019](0019-Dependabot.md) | Dependabot：版の更新とセキュリティの修正の PR | Accepted |
+| [0020](0020-エラーの返事にinstanceを付けない.md) | エラーの返事（Problem Details）に instance を付けない | Accepted |
 
 ## TODO が残っているもの
 

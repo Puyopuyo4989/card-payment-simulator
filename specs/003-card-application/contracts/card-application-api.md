@@ -38,7 +38,10 @@
 
 ### エラーの形（Problem Details）
 
-`Content-Type: application/problem+json`。`type` は `about:blank`、`instance` は呼ばれたパス（Spring が付ける）。
+`Content-Type: application/problem+json`。`type` は `about:blank`。
+
+【2026-12-15 に変更】`instance`（呼ばれたパス。Spring が付けていた）はなくなった。RFC 9457 の `instance` は「その1回のエラーを見分ける URI」で、
+呼ばれたパスを入れるのは RFC と合わず、Spring Framework 7.1 も付けなくなったため（[ADR 0020](../../../docs/adr/0020-エラーの返事にinstanceを付けない.md)）。
 
 | 状況 | status | title | ほかの項目 |
 |---|---|---|---|
@@ -90,7 +93,6 @@ Content-Type: application/json
   "type": "about:blank",
   "title": "入力に誤りがあります",
   "status": 400,
-  "instance": "/api/card-applications",
   "errors": [
     { "field": "nameKana", "message": "氏名（カナ）は全角カタカナで入力してください（姓と名の間は全角スペース）" },
     { "field": "annualIncome", "message": "年収は0万円以上9,999万円以下で入力してください" }
@@ -196,8 +198,7 @@ GET /api/card-applications/{applicationNumber}
   "type": "about:blank",
   "title": "申込が見つかりません",
   "status": 404,
-  "detail": "申込番号を確かめてください",
-  "instance": "/api/card-applications/A99999999"
+  "detail": "申込番号を確かめてください"
 }
 ```
 
@@ -250,7 +251,6 @@ data-model.md 4 のとおり：ログイン（401）→ CSRF（403）→ JSON �
   "type": "about:blank",
   "title": "入力に誤りがあります",
   "status": 400,
-  "instance": "/api/card-applications/A00000001/status-changes",
   "errors": [
     { "field": "rejectionReason", "message": "否決の理由を入力してください" }
   ]
@@ -285,8 +285,7 @@ data-model.md 4 のとおり：ログイン（401）→ CSRF（403）→ JSON �
   "type": "about:blank",
   "title": "ほかの担当者が先に状態を変えました",
   "status": 409,
-  "detail": "最新の状態を確かめてから、もう一度操作してください",
-  "instance": "/api/card-applications/A00000001/status-changes"
+  "detail": "最新の状態を確かめてから、もう一度操作してください"
 }
 ```
 

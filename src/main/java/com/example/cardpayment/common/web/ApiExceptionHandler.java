@@ -25,7 +25,7 @@ public class ApiExceptionHandler {
         return badRequest("リクエストの形式が正しくありません");
     }
 
-    /** 申込が見つからない（申込管理の contracts 3）。申込番号は本文の instance に入る。 */
+    /** 申込が見つからない（申込管理の contracts 3）。 */
     @ExceptionHandler(ApplicationNotFoundException.class)
     public ProblemDetail handleApplicationNotFound() {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "申込番号を確かめてください");

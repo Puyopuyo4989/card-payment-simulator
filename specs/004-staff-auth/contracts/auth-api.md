@@ -4,6 +4,9 @@
 **項目の意味とチェックのルール**: [data-model.md](../data-model.md) を参照。
 **これまでの機能とそろえたこと**: エラーの形（RFC 9457 ＋ `errors[]`、`type` は `about:blank`）は 003 の contracts と同じ。
 
+【2026-12-15 に変更】`instance`（呼ばれたパス）はなくなった。RFC 9457 の `instance` は「その1回のエラーを見分ける URI」で、
+呼ばれたパスを入れるのは RFC と合わず、Spring Framework 7.1 も付けなくなったため。003 とそろえて、401・403 とログインのエラーからも外した（[ADR 0020](../../../docs/adr/0020-エラーの返事にinstanceを付けない.md)）。
+
 - 例の値は、すべて架空のもの（spec の Assumptions、constitution 原則IV）。パスワードの例は書かない。
 - 申込管理の API（`/api/card-applications/**`）の変わるところは、[card-application-api-changes.md](card-application-api-changes.md) に書く。
 
@@ -39,8 +42,7 @@
   "type": "about:blank",
   "title": "ログインが必要です",
   "status": 401,
-  "detail": "ログインしてから、もう一度操作してください",
-  "instance": "/api/card-applications"
+  "detail": "ログインしてから、もう一度操作してください"
 }
 ```
 
@@ -53,8 +55,7 @@
 {
   "type": "about:blank",
   "title": "画面を開き直してから、もう一度操作してください",
-  "status": 403,
-  "instance": "/api/card-applications/A00000001/status-changes"
+  "status": 403
 }
 ```
 
@@ -94,7 +95,6 @@ X-XSRF-TOKEN: <Cookie XSRF-TOKEN の値>
   "type": "about:blank",
   "title": "入力に誤りがあります",
   "status": 400,
-  "instance": "/api/auth/login",
   "errors": [
     { "field": "loginId", "message": "ログインIDを入力してください" },
     { "field": "password", "message": "パスワードを入力してください" }
@@ -110,8 +110,7 @@ X-XSRF-TOKEN: <Cookie XSRF-TOKEN の値>
 {
   "type": "about:blank",
   "title": "ログインIDまたはパスワードが正しくありません",
-  "status": 401,
-  "instance": "/api/auth/login"
+  "status": 401
 }
 ```
 

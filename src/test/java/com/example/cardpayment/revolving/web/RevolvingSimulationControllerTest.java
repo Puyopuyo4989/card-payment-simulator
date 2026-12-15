@@ -87,10 +87,6 @@ class RevolvingSimulationControllerTest {
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(400);
         assertThat(result)
                 .bodyJson()
-                .extractingPath("$.instance")
-                .isEqualTo("/api/revolving-simulations");
-        assertThat(result)
-                .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly("balance", "monthlyPayment", "annualRate");

@@ -1,7 +1,6 @@
 package com.example.cardpayment.common.web;
 
 import com.example.cardpayment.common.web.InputValidationException.FieldError;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -12,7 +11,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * コントローラーの外（Spring Security のフィルターやハンドラー）で、Problem Details を書く（004 contracts/auth-api.md）。 形は
- * {@link ApiExceptionHandler} と同じ（type は about:blank、instance はリクエストのパス）。
+ * {@link ApiExceptionHandler} と同じ（type は about:blank）。instance は付けない（ADR 0020）。ただし Spring Boot 4.1
+ * の間は、{@link ApiExceptionHandler} の返すエラーには Spring が instance（呼ばれたパス）を付ける。Spring Boot 4.2 からは付かない。
  */
 public final class ProblemWriter {
 
@@ -23,25 +23,18 @@ public final class ProblemWriter {
     }
 
     /** detail が null なら、detail を書かない。 */
-    public void write(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            int status,
-            String title,
-            String detail)
+    public void write(HttpServletResponse response, int status, String title, String detail)
             throws IOException {
-        write(request, response, status, title, detail, null);
+        write(response, status, title, detail, null);
     }
 
     /** 入力の誤り（400）。errors[] を付ける。 */
-    public void writeInputErrors(
-            HttpServletRequest request, HttpServletResponse response, List<FieldError> errors)
+    public void writeInputErrors(HttpServletResponse response, List<FieldError> errors)
             throws IOException {
-        write(request, response, HttpServletResponse.SC_BAD_REQUEST, "入力に誤りがあります", null, errors);
+        write(response, HttpServletResponse.SC_BAD_REQUEST, "入力に誤りがあります", null, errors);
     }
 
     private void write(
-            HttpServletRequest request,
             HttpServletResponse response,
             int status,
             String title,
@@ -55,7 +48,6 @@ public final class ProblemWriter {
         if (detail != null) {
             body.put("detail", detail);
         }
-        body.put("instance", request.getRequestURI());
         if (errors != null) {
             body.put("errors", errors);
         }

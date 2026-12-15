@@ -92,7 +92,7 @@ class ConcurrentStatusChangeTest {
             assertThat(List.of(approveStatus, rejectStatus))
                     .containsExactlyInAnyOrder(HttpStatus.OK.value(), HttpStatus.CONFLICT.value());
             MvcTestResult loser = approveStatus == 409 ? approve.get() : reject.get();
-            CardApplicationApiTest.assertConflict(loser, URI);
+            CardApplicationApiTest.assertConflict(loser);
 
             ApplicationStatus winner =
                     approveStatus == 200 ? ApplicationStatus.APPROVED : ApplicationStatus.REJECTED;
@@ -136,7 +136,7 @@ class ConcurrentStatusChangeTest {
             assertThat(List.of(firstStatus, secondStatus))
                     .containsExactlyInAnyOrder(HttpStatus.OK.value(), HttpStatus.CONFLICT.value());
             MvcTestResult loser = firstStatus == 409 ? first.get() : second.get();
-            CardApplicationApiTest.assertConflict(loser, CORRECTIONS_URI);
+            CardApplicationApiTest.assertConflict(loser);
 
             CardApplication saved = repository.findByNumber(NUMBER).orElseThrow();
             assertThat(saved.status()).isEqualTo(ApplicationStatus.UNDER_REVIEW);

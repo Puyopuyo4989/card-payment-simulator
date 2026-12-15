@@ -150,7 +150,6 @@ class CardApplicationApiTest {
         json.extractingPath("$.type").isEqualTo("about:blank");
         json.extractingPath("$.title").isEqualTo("入力に誤りがあります");
         json.extractingPath("$.status").isEqualTo(400);
-        json.extractingPath("$.instance").isEqualTo("/api/card-applications");
         json.extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly(
@@ -338,7 +337,6 @@ class CardApplicationApiTest {
             json.extractingPath("$.title").isEqualTo("申込が見つかりません");
             json.extractingPath("$.status").isEqualTo(404);
             json.extractingPath("$.detail").isEqualTo("申込番号を確かめてください");
-            json.extractingPath("$.instance").isEqualTo("/api/card-applications/" + number);
         }
     }
 
@@ -564,7 +562,7 @@ class CardApplicationApiTest {
                         {"toStatus":"APPROVED","version":"0"}
                         """);
 
-        assertConflict(result, "/api/card-applications/A00000001/status-changes");
+        assertConflict(result);
         assertUnchanged("UNDER_REVIEW", 1, 1);
     }
 
@@ -596,7 +594,7 @@ class CardApplicationApiTest {
         // 審査中→審査中は許されないが、版が古いことを先に返す（data-model.md 4 の順番）
         var result = changeStatus("A00000001", review(0));
 
-        assertConflict(result, "/api/card-applications/A00000001/status-changes");
+        assertConflict(result);
         assertUnchanged("UNDER_REVIEW", 1, 1);
     }
 
@@ -740,7 +738,7 @@ class CardApplicationApiTest {
 
         var result = correct("A00000001", correction("1"));
 
-        assertConflict(result, "/api/card-applications/A00000001/corrections");
+        assertConflict(result);
         assertUnchanged("REJECTED", 2, 2);
     }
 
@@ -753,7 +751,7 @@ class CardApplicationApiTest {
 
         var result = correct("A00000001", correction("2"));
 
-        assertConflict(result, "/api/card-applications/A00000001/corrections");
+        assertConflict(result);
         assertUnchanged("REJECTED", 4, 4);
     }
 
@@ -992,7 +990,7 @@ class CardApplicationApiTest {
         json.extractingPath("$.errors[0].message").isEqualTo(message);
     }
 
-    static void assertConflict(MvcTestResult result, String instance) {
+    static void assertConflict(MvcTestResult result) {
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
         assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
         var json = assertThat(result).bodyJson();
@@ -1000,7 +998,6 @@ class CardApplicationApiTest {
         json.extractingPath("$.title").isEqualTo("ほかの担当者が先に状態を変えました");
         json.extractingPath("$.status").isEqualTo(409);
         json.extractingPath("$.detail").isEqualTo("最新の状態を確かめてから、もう一度操作してください");
-        json.extractingPath("$.instance").isEqualTo(instance);
         json.doesNotHavePath("$.errors");
     }
 

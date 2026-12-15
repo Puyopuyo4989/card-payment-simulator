@@ -86,12 +86,14 @@ RFC 9457（Problem Details）の形。分割払いと同じ形で、誤ってい
 1つの項目につき、エラーは1つ（[data-model.md](../data-model.md) のチェックの順で、最初に当てはまったもの）。
 `errors` の並びは `balance` → `monthlyPayment` → `annualRate` の順。
 
+【2026-12-15 に変更】`instance`（呼ばれたパス）はなくなった。RFC 9457 の `instance` は「その1回のエラーを見分ける URI」で、
+呼ばれたパスを入れるのは RFC と合わず、Spring Framework 7.1 も付けなくなったため（[ADR 0020](../../../docs/adr/0020-エラーの返事にinstanceを付けない.md)）。
+
 | 項目 | 型 | 内容 |
 |---|---|---|
 | `type` | string | `about:blank` |
 | `title` | string | `入力に誤りがあります` |
 | `status` | integer | `400` |
-| `instance` | string | 呼ばれたパス（`/api/revolving-simulations`）。Spring が付ける |
 | `errors` | array | 項目ごとのエラー |
 | `errors[].field` | string | `balance`・`monthlyPayment`・`annualRate` のいずれか |
 | `errors[].message` | string | 画面にそのまま表示する、直し方が分かるメッセージ |
@@ -103,7 +105,6 @@ RFC 9457（Problem Details）の形。分割払いと同じ形で、誤ってい
   "type": "about:blank",
   "title": "入力に誤りがあります",
   "status": 400,
-  "instance": "/api/revolving-simulations",
   "errors": [
     { "field": "balance", "message": "利用残高を入力してください" },
     { "field": "monthlyPayment", "message": "毎月の支払額は1,000円以上10,000,000円以下の、1,000円単位の額で入力してください" }
@@ -118,7 +119,6 @@ RFC 9457（Problem Details）の形。分割払いと同じ形で、誤ってい
   "type": "about:blank",
   "title": "入力に誤りがあります",
   "status": 400,
-  "instance": "/api/revolving-simulations",
   "errors": [
     { "field": "monthlyPayment", "message": "完済までの回数が360回を超えます。毎月の支払額を増やしてください" }
   ]
@@ -154,8 +154,7 @@ RFC 9457（Problem Details）の形。分割払いと同じ形で、誤ってい
 {
   "type": "about:blank",
   "title": "リクエストの形式が正しくありません",
-  "status": 400,
-  "instance": "/api/revolving-simulations"
+  "status": 400
 }
 ```
 

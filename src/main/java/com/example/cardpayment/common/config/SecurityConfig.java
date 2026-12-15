@@ -77,14 +77,12 @@ public class SecurityConfig {
                 .exceptionHandling(ex ->
                         ex.authenticationEntryPoint((request, response, e) ->
                                         problemWriter.write(
-                                                request,
                                                 response,
                                                 HttpServletResponse.SC_UNAUTHORIZED,
                                                 "ログインが必要です",
                                                 "ログインしてから、もう一度操作してください"))
                                 .accessDeniedHandler((request, response, e) ->
                                         problemWriter.write(
-                                                request,
                                                 response,
                                                 HttpServletResponse.SC_FORBIDDEN,
                                                 "画面を開き直してから、もう一度操作してください",
