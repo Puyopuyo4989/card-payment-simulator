@@ -92,6 +92,28 @@ class CardApplicationSearchRepositoryTest {
         assertThat(result.totalItems()).isEqualTo(1);
     }
 
+    // 並び順（research.md R10）。申込番号の順と申込日時の順が違うデータで確かめる
+
+    @Test
+    void 申込日時の新しい順に返す() {
+        String oldest = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW);
+        String newest = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW.plusSeconds(120));
+        String middle = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW.plusSeconds(60));
+
+        var result = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
+
+        assertThat(numbers(result)).containsExactly(newest, middle, oldest);
+    }
+
+    @Test
+    void 申込日時が同じときは申込番号の大きい順に返す() {
+        insertThree();
+
+        var result = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
+
+        assertThat(numbers(result)).containsExactly("A00000003", "A00000002", "A00000001");
+    }
+
     @Test
     void 二十件ずつ新しい順にページを分ける() {
         for (int i = 0; i < 25; i++) {

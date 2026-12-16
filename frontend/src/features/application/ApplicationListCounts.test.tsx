@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationList from './ApplicationList'
@@ -147,9 +147,11 @@ test('絞り込みを続けて変えたとき、古い件数の応答で新し�
   await user.selectOptions(screen.getByLabelText('状態'), 'APPLIED')
   await waitFor(() => expect(countItems()).toContain('申込 4件'))
 
-  resolveSlow(counts(9, 9, 9, 9))
   // 古い応答を受け取る処理（then）が終わるまで待ってから確かめる
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await act(async () => {
+    resolveSlow(counts(9, 9, 9, 9))
+    await Promise.resolve()
+  })
   expect(countItems()).toEqual([
     '申込 4件',
     '審査中 5件',

@@ -135,6 +135,24 @@ class LoginApiTest {
     }
 
     @Test
+    void ログインIDの項目を送らなければ400で入力を求める() {
+        var result =
+                mvc.post()
+                        .uri("/api/auth/login")
+                        .with(csrf())
+                        .session(new MockHttpSession())
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("password", TestStaff.PASSWORD)
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.errors.length()").isEqualTo(1);
+        json.extractingPath("$.errors[0].field").isEqualTo("loginId");
+        json.extractingPath("$.errors[0].message").isEqualTo("ログインIDを入力してください");
+    }
+
+    @Test
     void パスワードの項目を送らなければ400で入力を求める() {
         var result =
                 mvc.post()
