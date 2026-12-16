@@ -84,6 +84,7 @@ class InstallmentSimulationControllerTest {
         assertThat(result).bodyJson().extractingPath("$.type").isEqualTo("about:blank");
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("入力に誤りがあります");
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(400);
+        assertThat(result).bodyJson().doesNotHavePath("$.instance"); // ADR 0020
         assertThat(result).bodyJson().extractingPath("$.errors").asArray().hasSize(3);
         assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("amount");
         assertThat(result)
@@ -109,6 +110,7 @@ class InstallmentSimulationControllerTest {
         assertThat(result).hasContentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("リクエストの形式が正しくありません");
         assertThat(result).bodyJson().doesNotHavePath("$.errors");
+        assertThat(result).bodyJson().doesNotHavePath("$.instance"); // ADR 0020
     }
 
     @Test

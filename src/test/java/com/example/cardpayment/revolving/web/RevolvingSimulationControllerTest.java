@@ -85,6 +85,7 @@ class RevolvingSimulationControllerTest {
         assertThat(result).bodyJson().extractingPath("$.type").isEqualTo("about:blank");
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("入力に誤りがあります");
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(400);
+        assertThat(result).bodyJson().doesNotHavePath("$.instance"); // ADR 0020
         assertThat(result)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
@@ -204,6 +205,7 @@ class RevolvingSimulationControllerTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("リクエストの形式が正しくありません");
         assertThat(result).bodyJson().doesNotHavePath("$.errors");
+        assertThat(result).bodyJson().doesNotHavePath("$.instance"); // ADR 0020
     }
 
     @Test

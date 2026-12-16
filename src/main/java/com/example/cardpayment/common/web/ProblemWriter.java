@@ -11,8 +11,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * コントローラーの外（Spring Security のフィルターやハンドラー）で、Problem Details を書く（004 contracts/auth-api.md）。 形は
- * {@link ApiExceptionHandler} と同じ（type は about:blank）。instance は付けない（ADR 0020）。ただし Spring Boot 4.1
- * の間は、{@link ApiExceptionHandler} の返すエラーには Spring が instance（呼ばれたパス）を付ける。Spring Boot 4.2 からは付かない。
+ * {@link ApiExceptionHandler} と同じ（type は about:blank）。instance は付けない（ADR 0020）。{@link
+ * ApiExceptionHandler} の返すエラーにも、Spring Boot 4.2 からは Spring が instance を付けないので、どちらも同じ形になる。
  */
 public final class ProblemWriter {
 

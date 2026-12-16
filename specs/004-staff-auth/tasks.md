@@ -186,6 +186,7 @@ description: "申込管理の担当者のログインのタスク一覧"
   シミュレーションの2つの API を対象から外す。未ログインは 401 の Problem Details を書く `AuthenticationEntryPoint`、CSRF の誤りは 403 の Problem Details を書く `AccessDeniedHandler`）を作る。
   `SecurityConfig` は DB の Bean（リポジトリ）に直接依存しない（`@WebMvcTest` のシミュレーションのテストが読み込むため。plan の「既存のテストで変わるもの」）。
   401・403 の本文は、`ApiExceptionHandler` と同じ形（`type` `about:blank`、`instance` はリクエストのパス）にする。
+  【2026-12-16 に変更】`instance` は外した（[ADR 0020](../../docs/adr/0020-エラーの返事にinstanceを付けない.md)）。今は `LoginApiTest`・`SecurityConfigTest` で `instance` がないことを確かめている
   **完了の条件**：T014 のテストがすべて通る。`PersonalDataToStringTest` に `LoggedInStaff` を足した。シミュレーションの `@WebMvcTest`（`InstallmentSimulationControllerTest`・`RevolvingSimulationControllerTest`）が**変えずに**通る（spec SC-004）。
 - [X] T016 `{test}/{staff}/web/StaffAuthentication.java`（テストの補助）を作る：MockMvc のリクエストに、ログイン中の担当者（`TestStaff` の担当者を DB から読んだ `LoggedInStaff`）を
   `SecurityMockMvcRequestPostProcessors.authentication(…)` で付ける `asTestStaff(…)` と、`csrf()` もまとめて付ける `asTestStaffWithCsrf(…)`。
