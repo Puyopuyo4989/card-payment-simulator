@@ -36,12 +36,6 @@ public class CardApplicationService {
         return repository.findByNumber(applicationNumber).orElseThrow();
     }
 
-    /** 一覧（spec FR-007・FR-008）。状態を指定しないときは、すべての申込。 */
-    @Transactional(readOnly = true)
-    public List<CardApplication> list(Optional<ApplicationStatus> status) {
-        return repository.findAll(status);
-    }
-
     /**
      * 【Should】キーワードと状態で絞り込んだ一覧の page ページ目（spec FR-012・FR-013、research.md R13）。 staffId
      * があるときは、その担当者が操作した申込だけ（005「担当分のみ」、spec FR-007）。

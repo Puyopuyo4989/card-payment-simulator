@@ -405,6 +405,10 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
   一覧の API が `search` を呼ぶようになり、本番のコードから呼ばれなくなったため）。Should を外すときの戻り先として、この1行は残す。
   次のスプリントで、JavaDoc に意図を書くか、`list` を消すかを決める
+  - 2026-12-16 に変えた（ユーザーが決定）：11/25 の「残す」をやめ、`CardApplicationService.list` を消した。
+    どこからも呼ばれておらず、バックエンドの行のカバレッジが 100% にならない理由の1つだったため。
+    Should を外すことになったら、`search` を呼ぶ形のまま戻すか、そのときに `list` を作り直す。
+    `list` が呼んでいた `CardApplicationRepository.findAll` は、リポジトリのテストがあるので残した
 
 **カバレッジと画面の確認の記録（2026-11-25）**
 

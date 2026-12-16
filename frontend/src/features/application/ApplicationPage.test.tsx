@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationPage from './ApplicationPage'
 import { getMe, login, logout } from '../auth/api'
@@ -144,6 +145,36 @@ test('一覧では「新規登録」「ログイン中」「ログアウト」�
     staffName.compareDocumentPosition(logoutButton) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
+})
+
+// ログインの状態の返事が来る前に画面が消えたら、その返事は捨てる。StrictMode（main.tsx）は、画面を出したあと
+// 一度消して出し直すので、1回目の getMe の返事が遅れて届く。それで出し直した画面を上書きしない
+test('ログインの状態の返事が来る前に画面を消して出し直すと、消す前の返事で画面を変えない', async () => {
+  let resolveFirst: (
+    value: Awaited<ReturnType<typeof getMe>>,
+  ) => void = () => {}
+  vi.mocked(getMe).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveFirst = resolve
+    }),
+  )
+  render(
+    <StrictMode>
+      <ApplicationPage />
+    </StrictMode>,
+  )
+  expect(
+    await screen.findByRole('button', { name: '新規登録' }),
+  ).toBeInTheDocument()
+  expect(getMe).toHaveBeenCalledTimes(2)
+
+  await act(async () => {
+    resolveFirst({ kind: 'unauthorized' })
+    await Promise.resolve()
+  })
+
+  expect(screen.getByRole('button', { name: '新規登録' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('ログインID')).not.toBeInTheDocument()
 })
 
 test('ログインの状態を確かめられないときは、もう一度試すよう出す', async () => {
