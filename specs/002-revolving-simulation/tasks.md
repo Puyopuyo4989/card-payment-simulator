@@ -142,6 +142,7 @@ A が終われば、API だけで受け入れシナリオを確かめられる�
   - 3項目とも誤り → 3件。並びは `balance` → `monthlyPayment` → `annualRate`（US3-7）
 - [x] T025 [P] [US3] 払い終わらない理由をメッセージに変えるテストを `{test}/revolving/web/RevolvingInputValidatorTest.java` に足す：`FEE_NOT_COVERED` → `InputValidationException` の `errors` が1件で `monthlyPayment`・「毎月の支払額が1回目の手数料以下のため、残高が減りません。毎月の支払額を増やしてください」、`TOO_MANY_PAYMENTS` → `monthlyPayment`・「完済までの回数が360回を超えます。毎月の支払額を増やしてください」
 - [x] T026 [P] [US3] API のテストを `{test}/revolving/web/RevolvingSimulationControllerTest.java` に足す：(1) `{"balance":"","monthlyPayment":"1500","annualRate":"12.25"}` → 400・`Content-Type: application/problem+json`・`type` `about:blank`・`title` 「入力に誤りがあります」・`status` 400・`instance` `/api/revolving-simulations`・`errors` が3件。結果の項目（`paymentCount`・`totalFee` など）を含まない（SC-004）。(2) 10,000,000円・125,000円・15.0% → 400・`errors` が `monthlyPayment` の1件で「1回目の手数料以下」のメッセージ（US3-4）。(3) 10,000,000円・126,000円・15.0% → 400・「360回を超えます」のメッセージ（US3-5）。(4) 10,000,000円・127,000円・15.0% → 200・`paymentCount` 335（US3-6）。(5) 本文が JSON として読めないとき → 400・`title` 「リクエストの形式が正しくありません」・`errors` を含まない。(6) 項目が JSON の数値のとき（`{"balance":100000,"monthlyPayment":10000,"annualRate":"15.0"}`）→ 文字列のときと同じ 200 の結果
+  【2026-12-16 に変更】`instance` は外した（[ADR 0020](../../docs/adr/0020-エラーの返事にinstanceを付けない.md)）。今は (1)・(5) で `instance` がないことを確かめている
 - [x] T027 [US3] 360回の境界のテストを `{test}/revolving/web/RevolvingSimulationControllerTest.java` に足す：949,000円・12,000円・15.0% → 200・`paymentCount` 360、950,000円・12,000円・15.0% → 400・「360回を超えます」（contracts「この契約で確かめるテスト」）。**T001 の記録があるまで書かない**
 
 ### Implementation for User Story 3
