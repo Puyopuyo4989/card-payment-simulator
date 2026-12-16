@@ -117,22 +117,6 @@ public class CardApplicationRepository {
                 .update();
     }
 
-    /** 一覧。申込日時の新しい順で、同じ日時なら申込番号の大きい順（research.md R10）。 状態を指定したときは、その状態の申込だけを返す（spec FR-008）。 */
-    public List<CardApplication> findAll(Optional<ApplicationStatus> status) {
-        String order = " ORDER BY applied_at DESC, application_number DESC";
-        if (status.isEmpty()) {
-            return jdbcClient
-                    .sql(SELECT_COLUMNS + order)
-                    .query(CardApplicationRepository::toApplication)
-                    .list();
-        }
-        return jdbcClient
-                .sql(SELECT_COLUMNS + " WHERE status = :status" + order)
-                .param("status", status.get().name())
-                .query(CardApplicationRepository::toApplication)
-                .list();
-    }
-
     /** 【Should】キーワードと状態で絞り込み、page ページ目（1から）を返す（research.md R13）。 */
     public CardApplicationSearchResult search(
             Optional<ApplicationStatus> status,

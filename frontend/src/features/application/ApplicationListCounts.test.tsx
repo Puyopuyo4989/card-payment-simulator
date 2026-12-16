@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationList from './ApplicationList'
@@ -130,6 +130,34 @@ test('件数の API が unauthorized なら、期限切れとして知らせる'
   )
 
   await waitFor(() => expect(onSessionExpired).toHaveBeenCalled())
+})
+
+test('絞り込みを続けて変えたとき、古い件数の応答で新しい件数を上書きしない', async () => {
+  const user = userEvent.setup()
+  let resolveSlow: (value: ApiOutcome<StatusCount[], never>) => void = () => {}
+  countsMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveSlow = resolve
+    }),
+  )
+  countsMock.mockResolvedValueOnce(counts(4, 5, 2, 1))
+  render(<ApplicationList onSelect={vi.fn()} />)
+  await screen.findByRole('table')
+
+  await user.selectOptions(screen.getByLabelText('状態'), 'APPLIED')
+  await waitFor(() => expect(countItems()).toContain('申込 4件'))
+
+  // 古い応答を受け取る処理（then）が終わるまで待ってから確かめる
+  await act(async () => {
+    resolveSlow(counts(9, 9, 9, 9))
+    await Promise.resolve()
+  })
+  expect(countItems()).toEqual([
+    '申込 4件',
+    '審査中 5件',
+    '承認 2件',
+    '否決 1件',
+  ])
 })
 
 test('申込が0件なら、4つとも0件と、申込がないメッセージの両方を出す', async () => {

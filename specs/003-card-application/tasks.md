@@ -405,6 +405,16 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 7 と一緒に扱う（2026-11-25 にユーザーが決定）：Should の変更で、バックエンドの行のカバレッジが1行だけ落ちた（`CardApplicationService.java` の `list` の `return repository.findAll(status);`。
   一覧の API が `search` を呼ぶようになり、本番のコードから呼ばれなくなったため）。Should を外すときの戻り先として、この1行は残す。
   次のスプリントで、JavaDoc に意図を書くか、`list` を消すかを決める
+  - 2026-12-16 に変えた（ユーザーが決定）：11/25 の「残す」をやめ、`CardApplicationService.list` を消した。
+    どこからも呼ばれておらず、バックエンドの行のカバレッジが 100% にならない理由の1つだったため。
+    Should を外すことになったら、`search` を呼ぶ形のまま戻すか、そのときに `list` を作り直す。
+    `list` が呼んでいた `CardApplicationRepository.findAll` は、リポジトリのテストがあるので残した
+  - 2026-12-16 に変えた（ユーザーが決定）：`CardApplicationRepository.findAll`（自分で書いたもの。Spring Data のものではない）も、どこからも呼ばれていないので消し、
+    `CardApplicationRepositoryTest` の一覧のテスト4つと、そこでだけ使っていた `setStatus` も消した。
+    消したテストのうち、並び順の2つ（申込日時の新しい順、同じ日時なら申込番号の大きい順。research.md R10）は、ほかのテストでは確かめていなかった
+    （`search` の並び順から申込日時を一時的に外しても、どのテストも失敗しなかった）。
+    そのため、`search` を呼ぶ形に書き直して `CardApplicationSearchRepositoryTest` に足し、並び順を一時的に崩すと失敗することを確かめてから元に戻した。
+    状態での絞り込みは `CardApplicationApiTest`（一覧を状態で絞り込める）、0件の一覧は `CardApplicationSearchRepositoryTest`（該当なしのときは0ページ）で確かめている
 
 **カバレッジと画面の確認の記録（2026-11-25）**
 

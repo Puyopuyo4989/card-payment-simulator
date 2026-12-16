@@ -17,7 +17,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -292,52 +291,6 @@ class CardApplicationRepositoryTest {
                 correctionReason);
     }
 
-    // 一覧（US2）
-
-    @Test
-    void 一覧は申込日時の新しい順() {
-        String oldest = repository.insert(taro(), NOW);
-        String newest = repository.insert(taro(), NOW.plusSeconds(120));
-        String middle = repository.insert(taro(), NOW.plusSeconds(60));
-
-        assertThat(repository.findAll(Optional.empty()))
-                .extracting(CardApplication::applicationNumber)
-                .containsExactly(newest, middle, oldest);
-    }
-
-    @Test
-    void 申込日時が同じときは申込番号の大きい順() {
-        repository.insert(taro(), NOW);
-        repository.insert(taro(), NOW);
-
-        assertThat(repository.findAll(Optional.empty()))
-                .extracting(CardApplication::applicationNumber)
-                .containsExactly("A00000002", "A00000001");
-    }
-
-    @Test
-    void 状態で絞り込むとその状態の申込だけを新しい順に返す() {
-        String applied1 = repository.insert(taro(), NOW);
-        String underReview = repository.insert(taro(), NOW.plusSeconds(60));
-        String applied2 = repository.insert(taro(), NOW.plusSeconds(120));
-        String approved = repository.insert(taro(), NOW.plusSeconds(180));
-        setStatus(underReview, "UNDER_REVIEW");
-        setStatus(approved, "APPROVED");
-
-        assertThat(repository.findAll(Optional.of(ApplicationStatus.APPLIED)))
-                .extracting(CardApplication::applicationNumber)
-                .containsExactly(applied2, applied1);
-        assertThat(repository.findAll(Optional.of(ApplicationStatus.UNDER_REVIEW)))
-                .extracting(CardApplication::applicationNumber)
-                .containsExactly(underReview);
-        assertThat(repository.findAll(Optional.of(ApplicationStatus.REJECTED))).isEmpty();
-    }
-
-    @Test
-    void 申込がないときの一覧は空() {
-        assertThat(repository.findAll(Optional.empty())).isEmpty();
-    }
-
     // 変更履歴（US2）
 
     @Test
@@ -388,16 +341,6 @@ class CardApplicationRepositoryTest {
         assertThat(first).isNotEqualTo(second);
         assertThat(repository.findByNumber(first)).isPresent();
         assertThat(repository.findByNumber(second)).isPresent();
-    }
-
-    /** 状態の更新の処理は US3 で作るので、ここでは SQL で直接変える。 */
-    private void setStatus(String number, String status) {
-        jdbcClient
-                .sql(
-                        "UPDATE card_application SET status = :status WHERE application_number = :number")
-                .param("status", status)
-                .param("number", number)
-                .update();
     }
 
     /** 履歴を足す処理は US3 で作るので、ここでは SQL で直接入れる。 */
