@@ -150,6 +150,7 @@ class CardApplicationApiTest {
         json.extractingPath("$.type").isEqualTo("about:blank");
         json.extractingPath("$.title").isEqualTo("入力に誤りがあります");
         json.extractingPath("$.status").isEqualTo(400);
+        json.doesNotHavePath("$.instance"); // ADR 0020
         json.extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactly(
@@ -167,6 +168,7 @@ class CardApplicationApiTest {
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.title").isEqualTo("リクエストの形式が正しくありません");
         json.doesNotHavePath("$.errors");
+        json.doesNotHavePath("$.instance"); // ADR 0020
         assertThat(countApplications()).isZero();
     }
 
@@ -337,6 +339,7 @@ class CardApplicationApiTest {
             json.extractingPath("$.title").isEqualTo("申込が見つかりません");
             json.extractingPath("$.status").isEqualTo(404);
             json.extractingPath("$.detail").isEqualTo("申込番号を確かめてください");
+            json.doesNotHavePath("$.instance"); // ADR 0020
         }
     }
 
@@ -999,6 +1002,7 @@ class CardApplicationApiTest {
         json.extractingPath("$.status").isEqualTo(409);
         json.extractingPath("$.detail").isEqualTo("最新の状態を確かめてから、もう一度操作してください");
         json.doesNotHavePath("$.errors");
+        json.doesNotHavePath("$.instance"); // ADR 0020
     }
 
     /** A00000001 の状態・版・履歴の件数が、期待どおりのまま変わっていない。 */

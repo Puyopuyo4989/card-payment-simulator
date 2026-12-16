@@ -96,9 +96,10 @@ class CardApplicationSearchRepositoryTest {
 
     @Test
     void 申込日時の新しい順に返す() {
-        String oldest = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW);
-        String newest = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW.plusSeconds(120));
-        String middle = repository.insert(application("テスト 太郎", "テスト　タロウ"), NOW.plusSeconds(60));
+        NewCardApplication taro = application("テスト 太郎", "テスト　タロウ");
+        String oldest = repository.insert(taro, NOW);
+        String newest = repository.insert(taro, NOW.plusSeconds(120));
+        String middle = repository.insert(taro, NOW.plusSeconds(60));
 
         var result = repository.search(Optional.empty(), Optional.empty(), Optional.empty(), 1);
 

@@ -118,6 +118,7 @@ A が終われば、API だけで受け入れシナリオを確かめられる�
 ### Tests for User Story 2（先に書き、red を確かめる）
 
 - [x] T022 [US2] 一覧と履歴のリポジトリのテストを `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に足す：(1) 申込日時の違う3件を入れると `findAll(Optional.empty())` が新しい順、(2) 同じ申込日時の2件は申込番号の大きい順（R10）、(3) 状態を SQL で直接 `UPDATE` して「申込」2件・「審査中」1件・「承認」1件にし、`findAll(Optional.of(APPLIED))` が「申込」の2件だけを新しい順で返す（US2-2）、(4) 0件のとき空のリスト、(5) 履歴を SQL で直接2行入れ（`changed_at` の古い行をあとに入れる）、`findHistory("A00000001")` が `changed_at` の古い順、同じ `changed_at` なら `id` の小さい順に返し、否決でない行の `rejectionReason` は null
+  【2026-12-16 に変更】`findAll` を消したので、(1)〜(4) のテストは `CardApplicationRepositoryTest` から消した。(1)・(2) の並び順は `search` を呼ぶ形で `CardApplicationSearchRepositoryTest` に移した（「Minor 7 と一緒に扱う」の項目）
 - [x] T023 [US2] 一覧と詳細の API のテストを `{test}/{ca}/web/CardApplicationApiTest.java` に足す（contracts 2・3）：(1) 時計を1分ずつ進めて3件登録 → `GET /api/card-applications` が 200・`items` が新しい順の3件で、各行が `applicationNumber`・`nameKanji`・`status`・`appliedAt` だけ（**本文の文字列**に `birthDate`・`phoneNumber`・`annualIncome` が含まれない）（US2-1）、(2) `?status=UNDER_REVIEW` で絞り込める、`?status=`（空）は「すべて」（US2-2・US2-3）、(3) 0件・該当なしのとき `{"items":[]}`（US2-4・US2-6）、(4) `?status=applied` → 400・`errors[0].field` `status`・contracts のメッセージ、(5) `GET /api/card-applications/A00000001` → 200・contracts 3 の全項目・`history`（SQL で入れた2行が古い順。`rejectionReason` は null または理由）（US2-5）、(6) `A99999999`・`abc` → 404・`application/problem+json`・`title` `申込が見つかりません`・`detail` `申込番号を確かめてください`（US2-7）
 
 - [x] T075 [US2] 申込の内容を変えられない・削除できないことのテストを `{test}/{ca}/web/CardApplicationApiTest.java` に足す（spec FR-006、contracts 5。2026-11-25、analyze の G1 から足した。番号は最後の続き）：1件登録してから、`PUT`・`PATCH`・`DELETE` を `/api/card-applications/A00000001` に送ると、どれも 405。そのあと `GET /api/card-applications/A00000001` の本文が送る前と同じで、`SELECT count(*) FROM card_application` が 1 のまま。作らないことを確かめるテストなので、書いた時点で通る。002 の T061 と同じく、一時的に `PUT` を受ける処理を足してこのテストが失敗することを確かめてから、その処理を消す
@@ -125,6 +126,7 @@ A が終われば、API だけで受け入れシナリオを確かめられる�
 ### Implementation for User Story 2
 
 - [x] T024 [US2] `CardApplicationRepository` に `List<CardApplication> findAll(Optional<ApplicationStatus> status)`（`ORDER BY applied_at DESC, application_number DESC`）と `List<StatusHistoryEntry> findHistory(String applicationNumber)`（`ORDER BY changed_at, id`）を足す。T022 が green になる
+  【2026-12-16 に変更】`findAll` はどこからも呼ばれなくなったので消した（「Minor 7 と一緒に扱う」の項目）。`findHistory` は残っている
 - [x] T025 [US2] `{main}/{ca}/service/ApplicationNotFoundException.java`（メッセージは決まった文と申込番号だけ）を作り、`CardApplicationService` に `list(Optional<ApplicationStatus>)` と `detail(String applicationNumber)`（申込と履歴を返す。ないときは `ApplicationNotFoundException`）を足す（`@Transactional(readOnly = true)`）
 - [x] T026 [US2] `{main}/common/web/ApiExceptionHandler.java` に `ApplicationNotFoundException` → 404 の Problem Details（`type` `about:blank`・`title` `申込が見つかりません`・`detail` `申込番号を確かめてください`）を足す。既存の 400 の扱いは変えない
 - [x] T027 [US2] `{main}/{ca}/web/CardApplicationSummaryResponse.java`（record。4項目）と `{main}/{ca}/web/CardApplicationListResponse.java`（record。`List<CardApplicationSummaryResponse> items`。Should のための項目はまだ足さない）を作り、`CardApplicationController` に `GET /api/card-applications`（`status` を `ApplicationStatus.parse`。空・省略は「すべて」、それ以外の誤りは `InputValidationException`（`status`、contracts 2 のメッセージ））と `GET /api/card-applications/{applicationNumber}` を足す。T023 が green になる
@@ -267,6 +269,7 @@ A が終われば、API だけで受け入れシナリオを確かめられる�
 ### Implementation for User Story 4
 
 - [x] T064 [US4] `CardApplicationRepository` に `search(Optional<ApplicationStatus>, Optional<String> keyword, int page)`（`ILIKE '%…%' ESCAPE '\'`、`%`・`_`・`\` をエスケープ、`LIMIT 20 OFFSET (page - 1) * 20`、件数は `count(*)`）を足す。Must の `findAll` は変えない。T061 が green になる
+  【2026-12-16 に変更】`findAll` は消した（「Minor 7 と一緒に扱う」の項目）
 - [x] T065 [US4] `CardApplicationService` に `search` を、`CardApplicationListResponse` に `page`・`totalPages`・`totalItems` を、`CardApplicationController` の一覧に `keyword`・`page` のパラメーターとそのチェック（contracts 6 のメッセージ）を足す。T062 が green になり、Must の一覧のテスト（T023）も green のまま
 - [x] T066 [US4] `{fe}/api.ts` の `list` に `keyword`・`page` を、`{fe}/types.ts` に3つの項目を、`{fe}/ApplicationList.tsx` にキーワードの入力欄とページの切り替えを足す。T063 が green になり、T053 も green のまま
 
@@ -362,6 +365,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
 - Minor 5：審査の結果のラジオボタン自身に `aria-invalid` がない（`aria-describedby` は fieldset にだけ付けている）。スクリーンリーダーによっては、ラジオボタンに移ったときに誤りが読まれない
 - Minor 6：送信中もラジオボタンと担当者名を変えられる（ボタンだけ押せなくしている）。fieldset などに `disabled={submitting}` を付ける
 - Minor 7：`CardApplicationService.list`・`CardApplicationRepository.findAll` が本番のコードから呼ばれなくなった。Should を外すときに戻す先として残しているので、その意図を JavaDoc に書く
+  【2026-12-16 に変更】JavaDoc は書かず、2つとも消した（「Minor 7 と一緒に扱う」の項目）
 - Minor 8：件数（`count(*)`）と一覧を別の `SELECT` で読んでいるので、間に登録が入ると `totalItems` と `items` が1件ずれることがある（100件規模では実害はほぼない）。必要なら `count(*) OVER()` で1回にまとめる
 - Minor 9【2026-11-30 に足した。T100 の画面の確認で気づいた】：一覧の読み込みに失敗したとき、キーワードの欄・「検索」のボタン・「状態」の選択が残ることを確かめるテストがない。
   今のテスト（`ApplicationList.test.tsx` の「一覧を読み込めなかったときはメッセージを出す」）は、メッセージが出ることだけを確かめている。
@@ -408,7 +412,7 @@ PR 前の確認（pre-pr-check）のコードレビューと `/speckit-analyze` 
   - 2026-12-16 に変えた（ユーザーが決定）：11/25 の「残す」をやめ、`CardApplicationService.list` を消した。
     どこからも呼ばれておらず、バックエンドの行のカバレッジが 100% にならない理由の1つだったため。
     Should を外すことになったら、`search` を呼ぶ形のまま戻すか、そのときに `list` を作り直す。
-    `list` が呼んでいた `CardApplicationRepository.findAll` は、リポジトリのテストがあるので残した
+    `list` が呼んでいた `CardApplicationRepository.findAll` は、リポジトリのテストがあるので残した（同じ日に消した。次の項目）
   - 2026-12-16 に変えた（ユーザーが決定）：`CardApplicationRepository.findAll`（自分で書いたもの。Spring Data のものではない）も、どこからも呼ばれていないので消し、
     `CardApplicationRepositoryTest` の一覧のテスト4つと、そこでだけ使っていた `setStatus` も消した。
     消したテストのうち、並び順の2つ（申込日時の新しい順、同じ日時なら申込番号の大きい順。research.md R10）は、ほかのテストでは確かめていなかった
