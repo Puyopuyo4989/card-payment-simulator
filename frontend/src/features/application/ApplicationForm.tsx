@@ -43,6 +43,8 @@ const FIELDS: Field[] = [
     name: 'otherMonthlyRepayment',
     label: 'ほかの借入の毎月の返済額（円）',
     inputMode: 'numeric',
+    // 空のまま送ってエラーで初めて知ることがないよう、入力の前に手がかりを見せる
+    placeholder: '借入がないときは 0 と入力',
   },
   { name: 'yearsOfService', label: '勤続年数（年）', inputMode: 'numeric' },
   { name: 'employerName', label: '勤務先名' },

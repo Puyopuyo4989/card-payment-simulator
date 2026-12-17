@@ -14,4 +14,13 @@ public record ScreeningGuideResponse(ScreeningLevel level, String reason) {
     static ScreeningGuideResponse from(ScreeningGuide guide) {
         return new ScreeningGuideResponse(guide.level(), guide.reason());
     }
+
+    /**
+     * 段階だけを出す。理由の文は、年収が分かる額を含みうるので出さない（003 research.md R11-1 の4。Spring MVC が DEBUG のとき本文の toString
+     * をログに書くため、二重に守る）。
+     */
+    @Override
+    public String toString() {
+        return "ScreeningGuideResponse[level=" + level + "]";
+    }
 }

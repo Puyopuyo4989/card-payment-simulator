@@ -326,7 +326,7 @@ body {
 }
 
 /* 詳細の画面の、審査の目安（006 research.md R7）。段階で色を変えない（006 spec FR-009）。今の変数だけを使う */
-.screening-guide h2 {
+.screening-guide h3 {
   margin: 0 0 var(--space-2);
   color: var(--color-heading);
   font-size: var(--font-size-base);
@@ -373,8 +373,17 @@ body {
   justify-content: flex-start;
 }
 
+/*
+ * 項目名は言葉の途中で折り返さない（001 FR-023）。いちばん長い「ほかの借入の毎月の返済額」（12文字。006 で追加）が
+ * 1行に入る幅を取る。狭い画面（36rem 以下）では、項目名を値の上に置く（下の @media）
+ */
+.detail-summary {
+  max-width: none;
+}
+
 .detail-summary dt {
-  flex: 0 0 var(--form-label-width);
+  flex: 0 0 var(--detail-label-width);
+  white-space: nowrap;
 }
 
 /*
@@ -583,5 +592,15 @@ body {
 
   .form-actions {
     margin-left: 0;
+  }
+
+  /* 詳細の項目は、項目名を値の上に置き、どちらも1行に入るようにする（001 FR-023、006） */
+  .detail-summary > div {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .detail-summary dt {
+    flex-basis: auto;
   }
 }

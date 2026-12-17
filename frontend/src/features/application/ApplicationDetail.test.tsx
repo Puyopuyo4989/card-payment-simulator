@@ -550,23 +550,20 @@ test('3項目がない申込（この機能より前）は、3つとも「未登
   expect(summary['勤続年数']).toBe('未登録')
 })
 
-test('目安の区切りを、申込の項目のあと、状態の変更のフォームの前に出し、申込番号で目安を読む', async () => {
+test('目安の区切りを、申込の項目のすぐあと（変更履歴の前）に出し、申込番号で目安を読む', async () => {
   const { container } = render(
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
   const guide = await screen.findByRole('region', { name: '審査の目安' })
-  expect(
-    await within(guide).findByText('審査の目安：要注意'),
-  ).toBeInTheDocument()
+  expect(await within(guide).findByText('要注意')).toBeInTheDocument()
   expect(screeningGuideMock).toHaveBeenCalledWith('A00000001')
   const summary = container.querySelector('dl.summary') as HTMLElement
-  const form = screen.getByRole('region', { name: '状態の変更' })
+  // 変更履歴が長い申込でも、目安が下に押し出されないよう、申込の項目のすぐ下に置く（2026-12-17 にユーザーが決定）
+  expect(summary.nextElementSibling).toBe(guide)
+  const history = screen.getByRole('heading', { name: '変更履歴' })
   expect(
-    summary.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  expect(
-    guide.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING,
+    guide.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 })
 

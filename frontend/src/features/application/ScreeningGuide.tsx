@@ -21,7 +21,8 @@ const LEVEL_LABELS: Record<Exclude<ScreeningLevel, 'NOT_AVAILABLE'>, string> = {
 export default function ScreeningGuide({ state }: { state: GuideState }) {
   return (
     <section className="screening-guide" aria-labelledby={HEADING_ID}>
-      <h2 id={HEADING_ID}>審査の目安</h2>
+      {/* 詳細の画面のほかの区切り（変更履歴・状態の変更）と同じ高さの見出しにする */}
+      <h3 id={HEADING_ID}>審査の目安</h3>
       {state.kind === 'loading' && <p>審査の目安を読み込み中です</p>}
       {/* 失敗は読み上げで知らせる。詳細とフォームの表示を妨げないよう、alert ではなく polite にする（005 の件数と同じ） */}
       {state.kind === 'failed' && (
@@ -30,9 +31,9 @@ export default function ScreeningGuide({ state }: { state: GuideState }) {
       {state.kind === 'success' && (
         <>
           {state.guide.level !== 'NOT_AVAILABLE' && (
-            // 1つの文字列にして出す。分けて書くと、読み上げで「審査の目安：」と「要注意」が区切られることがある
+            // 見出しが「審査の目安」なので、段階は名前だけにし、見出しのすぐあとに置く（読み上げで見出しの次に読まれる）
             <p className="screening-guide-level">
-              {`審査の目安：${LEVEL_LABELS[state.guide.level]}`}
+              {LEVEL_LABELS[state.guide.level]}
             </p>
           )}
           <p>{state.guide.reason}</p>

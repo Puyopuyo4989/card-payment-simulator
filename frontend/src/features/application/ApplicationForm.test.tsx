@@ -163,6 +163,15 @@ test('年収のあと、勤務先名の前に、目安に使う3項目の欄が�
   }
 })
 
+test('ほかの借入の毎月の返済額の欄に、借入がないときは 0 と入力する手がかりを出す', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  // 空のまま送ってエラーで初めて知ることがないよう、入力の前に見せる（2026-12-17 にユーザーが決定）
+  expect(
+    screen.getByRole('textbox', { name: 'ほかの借入の毎月の返済額（円）' }),
+  ).toHaveAttribute('placeholder', '借入がないときは 0 と入力')
+})
+
 test('3項目は、入力したままの文字列で登録に渡す', async () => {
   const user = userEvent.setup()
   registerMock.mockReturnValue(new Promise(() => {}))

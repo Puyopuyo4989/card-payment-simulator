@@ -29,16 +29,16 @@ function region() {
   return screen.getByRole('region', { name: '審査の目安' })
 }
 
-test('見出し「審査の目安」があり、区切りにその名前が付いている', () => {
+test('見出し「審査の目安」があり（詳細の画面のほかの区切りと同じ h3）、区切りにその名前が付いている', () => {
   render(<ScreeningGuide state={success('CAUTION')} />)
 
   expect(
-    screen.getByRole('heading', { name: '審査の目安' }),
+    screen.getByRole('heading', { name: '審査の目安', level: 3 }),
   ).toBeInTheDocument()
   expect(region()).toBeInTheDocument()
 })
 
-describe('段階を「審査の目安：…」の1つの文として出し、その下に理由の文を出す', () => {
+describe('見出しのすぐあとに段階の名前だけを出し、その下に理由の文を出す', () => {
   test.each([
     ['GOOD', 'よさそう'],
     ['CAUTION', '要注意'],
@@ -46,16 +46,17 @@ describe('段階を「審査の目安：…」の1つの文として出し、そ
   ] as const)('%s → %s', (level, label) => {
     render(<ScreeningGuide state={success(level)} />)
 
-    const levelText = within(region()).getByText(`審査の目安：${label}`)
+    // 見出しが「審査の目安」なので、段階は名前だけにする（2026-12-17 の画面の確かめで決定）
+    const levelText = within(region()).getByText(label)
     // 子が文字のまとまり1つだけなら、読み上げで区切られない（005 tasks T029 と同じ確かめ方）
     expect(levelText.childNodes).toHaveLength(1)
     expect(levelText.firstChild?.nodeType).toBe(Node.TEXT_NODE)
+    // 読み上げで、見出しの次に段階が読まれる（あいだに何も挟まない）
+    const heading = screen.getByRole('heading', { name: '審査の目安' })
+    expect(heading.nextElementSibling).toBe(levelText)
     const reason = within(region()).getByText(CAUTION_REASON)
-    // 理由の文は、段階の文のあとにある
-    expect(
-      levelText.compareDocumentPosition(reason) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    // 理由の文は、段階のすぐあとにある
+    expect(levelText.nextElementSibling).toBe(reason)
   })
 })
 
@@ -65,7 +66,9 @@ test('未登録（NOT_AVAILABLE）は段階の名前を出さず、理由の文�
   )
 
   expect(within(region()).getByText(NOT_AVAILABLE_REASON)).toBeInTheDocument()
-  expect(within(region()).queryByText(/審査の目安：/)).not.toBeInTheDocument()
+  for (const label of ['よさそう', '要注意', 'きびしい']) {
+    expect(within(region()).queryByText(label)).not.toBeInTheDocument()
+  }
 })
 
 describe('どの場合も、研修用の参考であることと、決めるのは担当者であることの2文を出す（spec FR-003）', () => {

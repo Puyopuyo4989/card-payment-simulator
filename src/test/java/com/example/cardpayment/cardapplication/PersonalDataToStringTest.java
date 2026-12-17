@@ -6,11 +6,13 @@ import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.domain.Operator;
+import com.example.cardpayment.cardapplication.domain.ScreeningGuide;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import com.example.cardpayment.cardapplication.web.CardApplicationDetailResponse;
 import com.example.cardpayment.cardapplication.web.CardApplicationRequest;
 import com.example.cardpayment.cardapplication.web.CardApplicationSummaryResponse;
 import com.example.cardpayment.cardapplication.web.CorrectionRequest;
+import com.example.cardpayment.cardapplication.web.ScreeningGuideResponse;
 import com.example.cardpayment.cardapplication.web.StatusHistoryResponse;
 import com.example.cardpayment.cardapplication.web.ValidCorrection;
 import com.example.cardpayment.staff.domain.InitialStaffSettings;
@@ -227,6 +229,32 @@ class PersonalDataToStringTest {
 
         assertThat(staff.toString())
                 .doesNotContain("test-staff-a", STAFF_NAME, "{bcrypt}", "not-a-real-hash");
+    }
+
+    // 006 の審査の目安。理由の文の「返済に回せる額」は、ほかの返済が0円なら年収×10,000 と同じになり、年収が分かる
+
+    @Test
+    void 目安の結果のtoStringに理由の文を出さず段階は出す() {
+        // 年収450万円・利用枠50万円・ほかの返済0円・勤続3年 → 返済に回せる額 4,500,000円
+        var guide =
+                ScreeningGuide.evaluate(
+                        new BigDecimal(ANNUAL_INCOME), new BigDecimal("50"), BigDecimal.ZERO, 3);
+
+        assertThat(guide.toString())
+                .doesNotContain("4,500,000", "500,000", guide.reason())
+                .contains("GOOD");
+    }
+
+    @Test
+    void 目安のレスポンスのtoStringに理由の文を出さず段階は出す() {
+        var guide =
+                ScreeningGuide.evaluate(
+                        new BigDecimal(ANNUAL_INCOME), new BigDecimal("50"), BigDecimal.ZERO, 3);
+        var response = new ScreeningGuideResponse(guide.level(), guide.reason());
+
+        assertThat(response.toString())
+                .doesNotContain("4,500,000", "500,000", guide.reason())
+                .contains("GOOD");
     }
 
     private static StatusHistoryResponse rejectedHistory() {

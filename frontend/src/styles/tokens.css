@@ -50,6 +50,8 @@
   /* フォーム：ラベルの列と入力欄の列の幅 */
   --form-label-width: 10em;
   --form-input-width: 16em;
+  /* 申込の詳細の項目名の列。いちばん長い項目名（12文字）が1行に入る幅（006） */
+  --detail-label-width: 12em;
 
   /* 影 */
   --shadow-card:

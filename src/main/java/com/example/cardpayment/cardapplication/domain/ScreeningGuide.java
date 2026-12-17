@@ -72,4 +72,13 @@ public record ScreeningGuide(ScreeningLevel level, String reason) {
         }
         return (amount.signum() < 0 ? "−" : "") + grouped + "円";
     }
+
+    /**
+     * 段階だけを出す。理由の文は出さない（003 research.md R11-1 の4）。理由の文の「返済に回せる額」は、ほかの返済が0円なら年収×10,000
+     * と同じになり、年収が分かるため。
+     */
+    @Override
+    public String toString() {
+        return "ScreeningGuide[level=" + level + "]";
+    }
 }

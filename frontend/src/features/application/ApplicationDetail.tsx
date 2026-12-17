@@ -138,6 +138,9 @@ export default function ApplicationDetail({
         <Item term="申込日時">{formatDateTime(detail.appliedAt)}</Item>
         <Item term="更新日時">{formatDateTime(detail.updatedAt)}</Item>
       </dl>
+      {/* 申込の項目のすぐ下（変更履歴の前）に置く（006 research.md R7。2026-12-17 にユーザーが決定）。
+          変更履歴が長くても下に押し出されない。読み込めなくても、ほかの表示は妨げない */}
+      <ScreeningGuide state={guide} />
       <h3 id="history-heading">変更履歴</h3>
       {detail.history.length === 0 ? (
         <p>変更履歴はありません</p>
@@ -171,8 +174,6 @@ export default function ApplicationDetail({
           </table>
         </div>
       )}
-      {/* 申込の項目のあと、状態の変更のフォームの前に置く（006 research.md R7）。読み込めなくても、ほかの表示は妨げない */}
-      <ScreeningGuide state={guide} />
       {reloadFailed && (
         <p className="field-error" role="alert">
           最新の状態を読み込めませんでした。一覧に戻って、開き直してください
