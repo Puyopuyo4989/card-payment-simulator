@@ -261,7 +261,7 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   - 今のテストは、次の3か所を変えた。どれも、今の形では落ちることを確かめた。
     - 「入力欄は6つだけ」を9つに直した。(a)(b) の範囲の外なので、ユーザーに確かめた。2026-12-17 にユーザーが決定した。理由は、spec で3項目を足すと決めたことによる、意図した変更だから。
     - 「入力したままの文字列で登録」と「空のまま登録」の2件で、送る中身に3項目を足した。登録のリクエストのデータなので (a) に当たる。
-- [ ] T020 [US1] `{fe}/ApplicationDetail.test.tsx` に足す（`./api` の `getDetail` と `screeningGuide` をモック）：
+- [x] T020 [US1] `{fe}/ApplicationDetail.test.tsx` に足す（`./api` の `getDetail` と `screeningGuide` をモック）：
   (1) 3項目が「80万円」「20,000円」「3年」と出る、(2) 3項目が `null` → 3つとも「未登録」、
   (3) 目安の区切りが、申込の項目のあと、状態の変更のフォームの前にある、
   (4) `screeningGuide` が失敗しても、詳細の項目・変更履歴・状態の変更のフォームは出る（spec エッジケース）、
@@ -269,6 +269,10 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (6) `screeningGuide` が 401 → 今の詳細と同じく、ログインの期限切れの処理を呼ぶ。
   今のテストには (c) で `screeningGuide` のモックを足す。
   **完了の条件**：(1)〜(6) のテストがあり、今の `ApplicationDetail.tsx` のままで1件ずつ落ちることを確かめた（(5) は、今の形でも通ってよい。通ったことを書く）。今のテストの期待値を変えていない。
+  **結果（2026-12-17）**：
+  - (1)〜(6) の6件が、今の形で1件ずつ落ちた。(5) は、今の形では目安を1回も呼ばないので落ちた。
+  - 今のテスト「全項目・状態・日時を出す」は、詳細の項目の一覧を全部比べている。そのため、期待値に3項目の行を足した。(a)(b)(c) の範囲の外なので、ユーザーに確かめた。2026-12-17 にユーザーが決定し、spec SC-007 に一文を足した。
+  - 足したあと、今の形で落ちることを確かめた。
 - [x] T021 [US1] `{fe}/types.ts`・`{fe}/api.ts`（`screeningGuide` と、登録・詳細の3項目）を実装する。円の表示には、今ある `frontend/src/shared/formatYen.ts` を使う（T017 の取りやめ。案A）。
   **完了の条件**：T016 が通る。（型の確かめ `npm run build` は、モックのデータを直す T025 で確かめる。テストのファイルも型の確かめの対象なので、ここではまだ通らない。）
 - [x] T022 [US1] `{fe}/ScreeningGuide.tsx` を実装する（research.md R7）。色の変数は既存のものだけ。
@@ -278,12 +282,23 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   **結果（2026-12-17）**：
   - 登録のフォームのテストと、登録の画面のテストの62件が通った。
   - T025 のモックのデータを先に直したので、この時点で、画面のテスト465件・`npm run lint`・型の確かめ・`npm run coverage`（行・分岐とも100%）・`./mvnw verify`（1分4秒）が通った。
-- [ ] T024 [US1] `{fe}/ApplicationDetail.tsx` に、3項目の表示（「未登録」を含む）と、`screeningGuide` の読み込み（詳細と並べて呼ぶ）と `ScreeningGuide` の配置を足す。
+- [x] T024 [US1] `{fe}/ApplicationDetail.tsx` に、3項目の表示（「未登録」を含む）と、`screeningGuide` の読み込み（詳細と並べて呼ぶ）と `ScreeningGuide` の配置を足す。
   **完了の条件**：T020 と、今の `ApplicationDetail.test.tsx` が通る。
-- [ ] T025 [US1] 今の画面のテストのモックのデータ（`frontend/src/App.test.tsx`・`{fe}/ApplicationPage.test.tsx`・`{fe}/CorrectionForm.test.tsx`・`{fe}/StatusChangeForm.test.tsx`）に、(a)(c) の範囲で3項目と目安のモックを足す。
+  **結果（2026-12-17）**：
+  - 画面のテスト471件が通った。
+  - 目安は、どの申込のものかと組にして持つ。別の申込に切り替えたら、読み終わるまで「読み込み中」にする。effect の中で state を同期的に戻すと、ESLint（`react-hooks/set-state-in-effect`）が止めるため。
+  - 円の表示は、今ある `shared/formatYen` を使った。
+- [x] T025 [US1] 今の画面のテストのモックのデータ（`frontend/src/App.test.tsx`・`{fe}/ApplicationPage.test.tsx`・`{fe}/CorrectionForm.test.tsx`・`{fe}/StatusChangeForm.test.tsx`）に、(a)(c) の範囲で3項目と目安のモックを足す。
   **完了の条件**：`cd frontend && npm run lint` と `npm run build`（テストのファイルを含む型の確かめ）と `npm run coverage` が通り、カバレッジは行・分岐とも90%以上。今の画面のテストの期待値を変えていない。
-- [ ] T026 [US1] `e2e/tests/api.ts` の登録のデータに、3項目の架空の値を足す（research.md R8。E2E のテストは足さない）。
+  **結果（2026-12-17）**：
+  - 4ファイルと `ApplicationDetail.test.tsx` に、(a) で3項目、(c) で目安のモックを足した。
+  - `npm run lint` と `npm run coverage`（471件。行・分岐とも100%）が通った。型の確かめは `./mvnw verify` の中の `npm run build` で通った。
+  - 期待値を変えたのは、ユーザーに確かめた T019・T020 の2か所だけ。
+- [x] T026 [US1] `e2e/tests/api.ts` の登録のデータに、3項目の架空の値を足す（research.md R8。E2E のテストは足さない）。
   **完了の条件**：アプリを止めて、`cd e2e && npm test`（`e2e/README.md` の手順）で E2E のテストが通る。流せない環境のときは、流せなかったことと理由を報告する。
+  **結果（2026-12-17）**：
+  - 動いているアプリがないことを確かめてから、`cd e2e && npm test` を流した。5件が通った（12秒）。
+  - E2E 用の DB は片づいていた。
 
 **Checkpoint**: US1 が動く。詳細で目安・理由・2文が出て、状態と変更履歴は変わらない。
 
