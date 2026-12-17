@@ -4,6 +4,8 @@ import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.NewCardApplication;
 import com.example.cardpayment.cardapplication.domain.Operator;
+import com.example.cardpayment.cardapplication.domain.ScreeningGuide;
+import com.example.cardpayment.cardapplication.domain.ScreeningLevel;
 import com.example.cardpayment.cardapplication.domain.StatusChange;
 import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.repository.CardApplicationRepository;
@@ -20,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** 申込管理の処理の流れ（data-model.md 4）。トランザクションはここでまとめる。 */
 @Service
 public class CardApplicationService {
+
+    /** 目安に使う3項目が未登録の申込の理由の文（006 research.md R3 の表）。 */
+    private static final String NOT_AVAILABLE_REASON =
+            "目安に使う項目（希望する利用枠・ほかの借入の毎月の返済額・勤続年数）が登録されていないため、目安を出せません。";
 
     private final CardApplicationRepository repository;
     private final Clock clock;
@@ -53,6 +59,30 @@ public class CardApplicationService {
     @Transactional(readOnly = true)
     public List<StatusCount> statusCounts() {
         return repository.countByStatus();
+    }
+
+    /**
+     * 審査の目安（006 spec FR-001・FR-004）。読むだけで、状態・version・変更履歴を変えない（006 spec FR-005）。
+     * 目安に使う3項目がない申込（この機能より前）は、目安を出せない（006 spec エッジケース）。ないときは ApplicationNotFoundException。
+     */
+    @Transactional(readOnly = true)
+    public ScreeningGuide screeningGuide(String applicationNumber) {
+        CardApplication application =
+                repository
+                        .findByNumber(applicationNumber)
+                        .orElseThrow(() -> new ApplicationNotFoundException(applicationNumber));
+        // 3項目は「全部あるか、全部ないか」（V5 の制約）なので、1つで見分けられるが、念のため3つとも確かめる
+        if (application.desiredCreditLimit() == null
+                || application.otherMonthlyRepayment() == null
+                || application.yearsOfService() == null) {
+            return new ScreeningGuide(ScreeningLevel.NOT_AVAILABLE, NOT_AVAILABLE_REASON);
+        }
+        // 4つの値だけを渡す。氏名・生年月日・電話番号・勤務先名は渡さない（006 spec FR-008）
+        return ScreeningGuide.evaluate(
+                application.annualIncome(),
+                application.desiredCreditLimit(),
+                application.otherMonthlyRepayment(),
+                application.yearsOfService());
     }
 
     /** 詳細と変更履歴（spec FR-010）。ないときは ApplicationNotFoundException。 */

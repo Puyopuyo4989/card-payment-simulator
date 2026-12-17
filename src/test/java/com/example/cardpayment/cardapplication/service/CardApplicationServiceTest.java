@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.cardpayment.cardapplication.domain.ApplicationStatus;
 import com.example.cardpayment.cardapplication.domain.CardApplication;
 import com.example.cardpayment.cardapplication.domain.Operator;
+import com.example.cardpayment.cardapplication.domain.ScreeningGuide;
+import com.example.cardpayment.cardapplication.domain.ScreeningLevel;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import com.example.cardpayment.cardapplication.domain.StatusTransitionException;
 import com.example.cardpayment.cardapplication.domain.StatusTransitionException.Reason;
@@ -149,6 +151,93 @@ class CardApplicationServiceTest {
                     assertThat(entry.changedAt()).isEqualTo(CLOCK.instant());
                 });
         assertThat(detail.history()).isEqualTo(repository.insertedHistory);
+    }
+
+    // 006 の審査の目安（006 contracts 3、tasks T013）
+
+    @Test
+    void 目安は申込の4つの値から出す() {
+        // 年収450万円・利用枠50万円・ほかの返済0円・勤続3年
+        repository.stored = Optional.of(underReview(1));
+
+        ScreeningGuide guide = service.screeningGuide("A00000001");
+
+        assertThat(guide.level()).isEqualTo(ScreeningLevel.GOOD);
+        assertThat(guide.reason()).isEqualTo("希望する利用枠（500,000円）は、返済に回せる額（4,500,000円）の5分の1以下です。");
+    }
+
+    @Test
+    void 目安の3項目がない申込は目安を出せない() {
+        repository.stored = Optional.of(withoutGuideFields());
+
+        ScreeningGuide guide = service.screeningGuide("A00000001");
+
+        assertThat(guide.level()).isEqualTo(ScreeningLevel.NOT_AVAILABLE);
+        assertThat(guide.reason())
+                .isEqualTo("目安に使う項目（希望する利用枠・ほかの借入の毎月の返済額・勤続年数）が登録されていないため、目安を出せません。");
+    }
+
+    /** DB の制約（V5）で起きないが、どれか1つでも null なら計算しない（006 data-model.md 3）。 */
+    @ParameterizedTest(name = "{0}番目だけが null")
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2})
+    void 目安の3項目のどれか1つでもnullなら目安を出せない(int nullIndex) {
+        repository.stored =
+                Optional.of(
+                        new CardApplication(
+                                "A00000001",
+                                "テスト 太郎",
+                                "テスト　タロウ",
+                                LocalDate.of(1990, 4, 1),
+                                new BigDecimal("450"),
+                                "テスト株式会社",
+                                "0000000000",
+                                nullIndex == 0 ? null : new BigDecimal("50"),
+                                nullIndex == 1 ? null : BigDecimal.ZERO,
+                                nullIndex == 2 ? null : 3,
+                                ApplicationStatus.APPLIED,
+                                APPLIED_AT,
+                                APPLIED_AT,
+                                0));
+
+        assertThat(service.screeningGuide("A00000001").level())
+                .isEqualTo(ScreeningLevel.NOT_AVAILABLE);
+    }
+
+    @Test
+    void ない申込の目安は見つからない() {
+        repository.stored = Optional.empty();
+
+        assertThatThrownBy(() -> service.screeningGuide("A99999999"))
+                .isInstanceOf(ApplicationNotFoundException.class);
+    }
+
+    @Test
+    void 目安を出しても状態を変えず履歴も足さない() {
+        repository.stored = Optional.of(underReview(1));
+
+        service.screeningGuide("A00000001");
+
+        assertThat(repository.updateCalls).isZero();
+        assertThat(repository.insertedHistory).isEmpty();
+    }
+
+    /** この機能より前に登録された申込（目安の3項目が null）。 */
+    private static CardApplication withoutGuideFields() {
+        return new CardApplication(
+                "A00000001",
+                "テスト 太郎",
+                "テスト　タロウ",
+                LocalDate.of(1990, 4, 1),
+                new BigDecimal("450"),
+                "テスト株式会社",
+                "0000000000",
+                null,
+                null,
+                null,
+                ApplicationStatus.APPLIED,
+                APPLIED_AT,
+                APPLIED_AT,
+                0);
     }
 
     private static CardApplication underReview(int version) {

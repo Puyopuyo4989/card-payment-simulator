@@ -195,11 +195,18 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ### 3-D 目安の API（contracts 3）
 
-- [ ] T013 [US1] `{test}/{ca}/service/CardApplicationServiceTest.java` に足す：(1) `screeningGuide(applicationNumber)` が、申込の4つの値から `ScreeningGuide.evaluate` の結果を返す、
+- [x] T013 [US1] `{test}/{ca}/service/CardApplicationServiceTest.java` に足す：(1) `screeningGuide(applicationNumber)` が、申込の4つの値から `ScreeningGuide.evaluate` の結果を返す、
   (2) 3項目が null の申込 → `NOT_AVAILABLE` と、research.md R3 の未登録の文「目安に使う項目（希望する利用枠・ほかの借入の毎月の返済額・勤続年数）が登録されていないため、目安を出せません。」、
   (3) 申込がない → `ApplicationNotFoundException`（詳細と同じ）、(4) 呼んでも、リポジトリの更新・履歴の追加を呼ばない。
   **完了の条件**：(1)〜(4) のテストがある。例外を投げるだけの `screeningGuide` を置いて、(1)〜(4) が1件ずつ落ちることを確かめた。
-- [ ] T014 [US1] `{test}/{ca}/web/ScreeningGuideApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。ログインは `StaffAuthentication.asTestStaff`。`@BeforeEach` で `CardApplicationTables.clear(jdbcClient)`）：
+  **結果（2026-12-17）**：
+  - 仮の形は、T002 と同じ理由（Error Prone）で、空の結果を返す形にした。(1)〜(3) が1件ずつ落ちた。
+  - (4)「状態を変えず履歴も足さない」は、仮の形が何もしないので通ってしまい、red を見られなかった。そこで T015 のあとに、目安を出すときにわざと履歴を足す誤った形を作り、(4) が落ちることを確かめた（誤った形は元に戻した）。
+  - T015 で、data-model.md 3 の「どれか1つでも null なら計算しない」の分岐のため、(5)「3項目のどれか1つだけが null なら目安を出せない」（3件）を足した。実装のあとに足したテストなので、2つの誤った形で確かめた。
+    - 最初の項目だけを見る形 → 2件が落ちた
+    - 最後の項目だけを見る形 → 2件が落ちた
+    - 3件とも、どちらかで落ちた。誤った形は元に戻した。
+- [x] T014 [US1] `{test}/{ca}/web/ScreeningGuideApiTest.java` を書く（`@SpringBootTest` ＋ MockMvc ＋ Testcontainers。ログインは `StaffAuthentication.asTestStaff`。`@BeforeEach` で `CardApplicationTables.clear(jdbcClient)`）：
   (1) 年収300・返済20000・利用枠80・勤続3 の申込 → `GET /api/card-applications/{n}/screening-guide` が 200、`{"level":"CAUTION","reason":"希望する利用枠（800,000円）は、返済に回せる額（2,760,000円）の5分の1を超え、3分の1以下です。"}`、
   (2) 同じ内容で状態が 申込・審査中・承認・否決 の4件 → 4件とも同じ `level` と `reason`（spec US1 場面9・FR-006）、
   (3) 3列が NULL の行 → `NOT_AVAILABLE` と未登録の文、
@@ -210,9 +217,17 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (8) 本文が `level` と `reason` の2つの項目だけで、氏名・生年月日・電話番号・勤務先名の値が含まれない（spec FR-008）、
   (9) 一覧（`GET /api/card-applications`）の各行に `level`・`reason` がない（spec FR-011）。
   **完了の条件**：(1)〜(9) のテストがあり、API がない状態で (1)〜(4)・(6)〜(8) が1件ずつ落ちることを確かめた。(5)・(9) は、今の作りでもすでに通ってよい（通ったことを書く）。
-- [ ] T015 [US1] `{main}/{ca}/service/CardApplicationService.java` の `screeningGuide` を実装し、`{main}/{ca}/web/ScreeningGuideResponse.java`（`level`・`reason`）を作り、
+  **結果（2026-12-17）**：
+  - 最初に流したとき、落ちたのは6件だった。(7)「個人情報だけが違う2件で同じ目安」が、API がないために2件とも同じ 404 の本文になり、通ってしまった。
+  - (7) に「1件目の目安が CAUTION で出ている」ことの確かめを足して流し直した。(1)〜(4)・(6)〜(8) の7件が1件ずつ落ちた。
+  - (5)（401）と (9)（一覧に出さない）は、今の作りで通った。
+- [x] T015 [US1] `{main}/{ca}/service/CardApplicationService.java` の `screeningGuide` を実装し、`{main}/{ca}/web/ScreeningGuideResponse.java`（`level`・`reason`）を作り、
   `{main}/{ca}/web/CardApplicationController.java` に `GET /{applicationNumber}/screening-guide` を足す。読むだけで、更新・履歴の追加をしない。
   **完了の条件**：T013・T014 が通る。今のコントローラー・サービスのテストが、期待値を変えずに通る。`./mvnw verify` のカバレッジ（行・分岐とも90%以上）が通る。
+  **結果（2026-12-17）**：
+  - 目安の API とサービス・申込の API のテスト108件が通った。
+  - `./mvnw verify` も、カバレッジを含めて通った（1分11秒）。
+  - サービスは、申込の4つの値だけを `ScreeningGuide.evaluate` に渡す。
 
 ### 3-E 画面
 

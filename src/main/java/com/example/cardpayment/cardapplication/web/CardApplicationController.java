@@ -116,6 +116,12 @@ public class CardApplicationController {
         return CardApplicationDetailResponse.from(detail.application(), detail.history());
     }
 
+    /** 審査の目安（006 contracts 3）。読むだけで、状態・変更履歴を変えない（006 spec FR-005）。ないときは 404。 */
+    @GetMapping("/{applicationNumber}/screening-guide")
+    public ScreeningGuideResponse screeningGuide(@PathVariable String applicationNumber) {
+        return ScreeningGuideResponse.from(service.screeningGuide(applicationNumber));
+    }
+
     /**
      * 状態を変える（contracts 4）。入力チェック（DB を読まない）→ サービス（404・409・遷移）の順。 許されない遷移は、理由に応じたメッセージの 400（field
      * toStatus）にする。
