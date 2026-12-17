@@ -120,10 +120,15 @@ body {
   align-items: center;
 }
 
+/*
+ * 項目名は、keep-all で言葉の途中では折り返さない（001 FR-023）。
+ * ただし、文字を大きくしたとき（200% など）に、1つの言葉が列に入りきらないときだけ、横にはみ出さないよう言葉の途中で折り返す（overflow-wrap）
+ */
 .form-field > label {
   grid-column: 1;
   font-weight: bold;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* 申込の登録フォームの、ラベルと必須の印「*」の入れ物（003 の R16-5）。「*」はラベルの外に置く */
@@ -131,6 +136,7 @@ body {
   grid-column: 1;
   font-weight: bold;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -619,11 +625,13 @@ body {
 
   /*
    * 文字を大きくしたとき（200% など）に横にはみ出さないよう、折り返してよいことにする。
-   * keep-all で言葉の途中では折り返さず、<wbr> を置いた言葉の切れ目でだけ折り返す
+   * keep-all で言葉の途中では折り返さず、<wbr> を置いた言葉の切れ目でだけ折り返す。
+   * 1つの言葉が入りきらないときだけ、はみ出さないよう言葉の途中で折り返す（overflow-wrap）
    */
   .detail-summary dt {
     flex-basis: auto;
     white-space: normal;
     word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 }

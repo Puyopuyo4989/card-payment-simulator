@@ -529,17 +529,22 @@ test('目安に使う3項目を、利用枠は万円・返済は円・勤続は�
   expect(summary['勤続年数']).toBe('3年')
 })
 
-test('長い項目名は、言葉の切れ目（ほかの／借入の／毎月の／返済額）でだけ折り返せる', async () => {
+test('長い項目名は、言葉の切れ目（ほかの／借入の／毎月の／返済額、希望する／利用枠）でだけ折り返せる', async () => {
   const { container } = render(
     <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
   )
 
   await screen.findByRole('heading', { name: '申込番号 A00000001' })
-  const term = within(container.querySelector('dl.summary') as HTMLElement)
-    .getAllByRole('term')
-    .find((dt) => dt.textContent === 'ほかの借入の毎月の返済額')
+  const terms = within(
+    container.querySelector('dl.summary') as HTMLElement,
+  ).getAllByRole('term')
+  const term = (text: string) =>
+    terms.find((dt) => dt.textContent === text)?.innerHTML
   // 狭い画面で文字を大きくしたときだけ、<wbr> の位置で折り返す（001 FR-023。index.css の .detail-summary dt）
-  expect(term?.innerHTML).toBe('ほかの<wbr>借入の<wbr>毎月の<wbr>返済額')
+  expect(term('ほかの借入の毎月の返済額')).toBe(
+    'ほかの<wbr>借入の<wbr>毎月の<wbr>返済額',
+  )
+  expect(term('希望する利用枠')).toBe('希望する<wbr>利用枠')
 })
 
 test('3項目がない申込（この機能より前）は、3つとも「未登録」と出す', async () => {

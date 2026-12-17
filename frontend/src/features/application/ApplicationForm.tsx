@@ -17,15 +17,14 @@ type Props = {
 
 type Field = {
   name: RegistrationField
-  label: string
+  /**
+   * 項目名。長い項目名は、言葉の切れ目で分けた配列にする。狭い画面では、この切れ目（<wbr>）でだけ折り返す（001 FR-023）。
+   * 項目名の文字は、ここ1か所だけに持つ（つなげたものが、画面と読み上げの名前になる）
+   */
+  label: string | readonly string[]
   type?: 'text' | 'date'
   inputMode?: 'numeric'
   placeholder?: string
-  /**
-   * 長い項目名を、言葉の切れ目で分けたもの。狭い画面では、この切れ目（<wbr>）でだけ折り返す（001 FR-023）。
-   * つなげると label と同じ文字になるようにする
-   */
-  labelParts?: string[]
 }
 
 /** 9項目（contracts 1 の6項目と、006 contracts 1 の3項目）。例はすべて実在しない値にする。カード番号の欄は作らない（FR-021） */
@@ -41,14 +40,12 @@ const FIELDS: Field[] = [
   // 006：審査の目安に使う3項目（006 spec FR-006、research.md R7）
   {
     name: 'desiredCreditLimit',
-    label: '希望する利用枠（万円）',
-    labelParts: ['希望する', '利用枠', '（万円）'],
+    label: ['希望する', '利用枠', '（万円）'],
     inputMode: 'numeric',
   },
   {
     name: 'otherMonthlyRepayment',
-    label: 'ほかの借入の毎月の返済額（円）',
-    labelParts: ['ほかの', '借入の', '毎月の', '返済額', '（円）'],
+    label: ['ほかの', '借入の', '毎月の', '返済額', '（円）'],
     inputMode: 'numeric',
     // 空のまま送ってエラーで初めて知ることがないよう、入力の前に手がかりを見せる
     placeholder: '借入がないときは 0 と入力',
@@ -123,10 +120,11 @@ export default function ApplicationForm({ onRegistered }: Props) {
           {/* 「*」は読み上げず、ラベルの外に置く。「必須」は aria-required だけで伝える（名前に入れると2回読まれる。research.md R16-5） */}
           <span className="field-label">
             <label htmlFor={field.name}>
-              {field.labelParts === undefined
+              {typeof field.label === 'string'
                 ? field.label
-                : field.labelParts.map((part, index) => (
-                    <Fragment key={part}>
+                : field.label.map((part, index) => (
+                    // 同じ文字の部品があっても重ならないよう、位置を key に含める
+                    <Fragment key={`${index}-${part}`}>
                       {index > 0 && <wbr />}
                       {part}
                     </Fragment>

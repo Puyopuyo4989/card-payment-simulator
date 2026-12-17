@@ -123,7 +123,16 @@ export default function ApplicationDetail({
         <Item term="勤務先名">{detail.employerName}</Item>
         <Item term="電話番号">{detail.phoneNumber}</Item>
         {/* 006：目安に使う3項目。この機能より前の申込は null なので「未登録」（006 research.md R5・R7） */}
-        <Item term="希望する利用枠">
+        <Item
+          term={
+            // 狭い画面で文字を大きくしたときだけ、言葉の切れ目で折り返す（001 FR-023。index.css の .detail-summary dt）
+            <>
+              希望する
+              <wbr />
+              利用枠
+            </>
+          }
+        >
           {orUnregistered(detail.desiredCreditLimit, formatManYen)}
         </Item>
         <Item
