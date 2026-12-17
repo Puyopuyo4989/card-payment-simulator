@@ -95,8 +95,8 @@ frontend/src/features/application/
 ├── ScreeningGuide.tsx（新しく作る）  目安の区切り（読み込み中・失敗・未登録・2文の表示）
 ├── ApplicationDetail.tsx        3項目の表示（「未登録」を含む）と、目安の区切りを置く
 ├── ApplicationForm.tsx          3項目の入力欄
-├── formatYen.ts（新しく作る）     円の3桁区切り（表示だけ）
 └── *.test.tsx                   上のそれぞれ
+frontend/src/shared/formatYen.ts  今あるものを使う（円の3桁区切り。変えない。2026-12-17 に案A で決定）
 e2e/tests/api.ts                 登録のデータに3項目を足す（R8）
 specs/003-card-application/      spec の Updated の行と、contracts 1・3 の注記（R9）
 ```

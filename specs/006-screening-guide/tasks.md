@@ -197,8 +197,8 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   200 → `{ kind: 'success', result: { level, reason } }`、404 → `{ kind: 'notFound' }`、401 → `{ kind: 'unauthorized' }`、500・ネットワークの誤り → `{ kind: 'unexpectedError' }`（今の `getDetail` と同じ形）、
   (2) `register` が3項目を送る。今のテストの登録のデータには (a) で3項目を足す。
   **完了の条件**：テストがあり、`screeningGuide` を例外を投げるだけの形で置いて、1件ずつ落ちることを確かめた。
-- [ ] T017 [P] [US1] `{fe}/formatYen.test.ts` を書く：`formatYen(20000)` →「20,000円」、`formatYen(0)` →「0円」、`formatYen(9999999)` →「9,999,999円」。
-  **完了の条件**：テストがあり、空の文字列を返すだけの `formatYen` を置いて、1件ずつ落ちることを確かめた。
+- [x] T017 [P] [US1] **取りやめ（2026-12-17 にユーザーが決定、案A）**。円の3桁区切りは、今ある `frontend/src/shared/formatYen.ts`（「20,000円」の形。テストは `frontend/src/shared/formatYen.test.ts`）を使い、申込管理のフォルダに新しく作らない。
+  もとは「`{fe}/formatYen.test.ts` を書く」だった。実装の途中で、同じ働きの部品がすでにあると分かったため（同じものを2つ作ると、直すときにずれるおそれがある）。
 - [ ] T018 [P] [US1] `{fe}/ScreeningGuide.test.tsx` を書く（新しい部品 `ScreeningGuide`。表示だけを受け持ち、読み込みは親が行う。props は「読み込み中」「成功（`level`・`reason`）」「失敗」のどれか。research.md R7）：
   (1) 見出し「審査の目安」がある、
   (2) `CAUTION` → 「審査の目安：要注意」が1つの文として読める要素にあり、その下に `reason` の文がそのまま出る。`GOOD` →「よさそう」、`DIFFICULT` →「きびしい」、
@@ -219,8 +219,8 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (6) `screeningGuide` が 401 → 今の詳細と同じく、ログインの期限切れの処理を呼ぶ。
   今のテストには (c) で `screeningGuide` のモックを足す。
   **完了の条件**：(1)〜(6) のテストがあり、今の `ApplicationDetail.tsx` のままで1件ずつ落ちることを確かめた（(5) は、今の形でも通ってよい。通ったことを書く）。今のテストの期待値を変えていない。
-- [ ] T021 [US1] `{fe}/types.ts`・`{fe}/api.ts`（`screeningGuide` と、登録・詳細の3項目）、`{fe}/formatYen.ts`（表示だけ。計算しない）を実装する。
-  **完了の条件**：T016・T017 が通る。（型の確かめ `npm run build` は、モックのデータを直す T025 で確かめる。テストのファイルも型の確かめの対象なので、ここではまだ通らない。）
+- [ ] T021 [US1] `{fe}/types.ts`・`{fe}/api.ts`（`screeningGuide` と、登録・詳細の3項目）を実装する。円の表示には、今ある `frontend/src/shared/formatYen.ts` を使う（T017 の取りやめ。案A）。
+  **完了の条件**：T016 が通る。（型の確かめ `npm run build` は、モックのデータを直す T025 で確かめる。テストのファイルも型の確かめの対象なので、ここではまだ通らない。）
 - [ ] T022 [US1] `{fe}/ScreeningGuide.tsx` を実装する（research.md R7）。色の変数は既存のものだけ。
   **完了の条件**：T018 と `styles/contrast.test.ts` が通る。
 - [ ] T023 [US1] `{fe}/ApplicationForm.tsx` に3項目の欄を足す（placeholder を付けるときは架空の値）。
@@ -264,7 +264,7 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 ### 並行の例
 
 - T002（目安の計算のテスト）と T004（移行のテスト）は、別のファイルなので並べて書ける。
-- T016・T017・T018・T019 は、どれも別のファイルのテストなので並べて書ける。
+- T016・T018・T019 は、どれも別のファイルのテストなので並べて書ける（T017 は取りやめ）。
 - T027（003 の文書）は、ほかのタスクと並べて進められる。
 
 ## Implementation Strategy
