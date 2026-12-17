@@ -306,11 +306,18 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ## Phase 4: 仕上げ（003 の文書・verify・手での確かめ・PR の前の確認）
 
-- [ ] T027 [P] `specs/003-card-application/spec.md` に「Updated」の行（日付、006 で3項目を足して FR-001 の6項目が9項目になったこと、US1 の6項目の受け入れの条件も9項目にそろうこと、[006 spec](../006-screening-guide/spec.md) へのリンク、ブランチ `feature/screening-guide`）を足し、
+- [x] T027 [P] `specs/003-card-application/spec.md` に「Updated」の行（日付、006 で3項目を足して FR-001 の6項目が9項目になったこと、US1 の6項目の受け入れの条件も9項目にそろうこと、[006 spec](../006-screening-guide/spec.md) へのリンク、ブランチ `feature/screening-guide`）を足し、
   `specs/003-card-application/contracts/card-application-api.md` の 1・3 に「006 で足した項目は [006 の contracts](../../006-screening-guide/contracts/card-application-api-changes.md) を見る」の注記を足す（research.md R9 案A）。
   **完了の条件**：2つのファイルから 006 の文書へリンクで辿れる。003 のほかの要件の文は変えていない。
-- [ ] T028 動かしているアプリを止めて、`./mvnw verify` を流す（場所：リポジトリの根）。
+  **結果（2026-12-17）**：
+  - 003 の spec に「Updated」の行を1つ足した。
+  - 003 の contracts の 1・3 の頭に、注記を1つずつ足した。
+  - リンク先（006 の spec と contracts）があることを確かめた。003 の要件の文は変えていない。
+- [x] T028 動かしているアプリを止めて、`./mvnw verify` を流す（場所：リポジトリの根）。
   **完了の条件**：verify が通った（テスト・カバレッジ行と分岐90%以上・フォーマット・ESLint・Error Prone）。テストの JVM が止まったときは、CLAUDE.md の手順で証拠を残して報告する。
+  **結果（2026-12-17）**：
+  - 動いているアプリがないことを確かめてから流した。`./mvnw verify` が通った（1分46秒）。
+  - テストの JVM は止まらなかった。
 - [ ] T029 quickstart.md 3 の手での確かめ（1〜6）を、人が行う。AI は、架空の申込を登録する手順と、確かめる項目の一覧を用意する。
   **完了の条件**：人が 1〜6 を確かめ、結果（SC-006 の1秒以内、SC-001 の10秒以内を含む）をこの tasks.md のこのタスクの下に書いた。
 - [ ] T030 スキル②（pre-pr-check）を流す。金額の計算に関わるファイル（`ScreeningGuide.java` など）が変わっているので、その中でスキル①も使う。

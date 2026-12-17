@@ -59,6 +59,9 @@
 
 ## 1. 申込を登録する（US1）
 
+（2026-12-17）006 で、リクエストに3項目（`desiredCreditLimit`・`otherMonthlyRepayment`・`yearsOfService`）と、そのメッセージを足した。
+006 で足した項目は [006 の契約](../../006-screening-guide/contracts/card-application-api-changes.md) を見る。
+
 ```text
 POST /api/card-applications
 Content-Type: application/json
@@ -159,6 +162,9 @@ GET /api/card-applications?status=UNDER_REVIEW
 ---
 
 ## 3. 申込の詳細（US2）
+
+（2026-12-17）006 で、レスポンスに3項目（`desiredCreditLimit`・`otherMonthlyRepayment`・`yearsOfService`。この機能より前の申込は `null`）と、審査の目安の API を足した。
+006 で足した項目は [006 の契約](../../006-screening-guide/contracts/card-application-api-changes.md) を見る。
 
 ```text
 GET /api/card-applications/{applicationNumber}
