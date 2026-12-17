@@ -126,7 +126,20 @@ export default function ApplicationDetail({
         <Item term="希望する利用枠">
           {orUnregistered(detail.desiredCreditLimit, formatManYen)}
         </Item>
-        <Item term="ほかの借入の毎月の返済額">
+        <Item
+          term={
+            // 狭い画面で文字を大きくしたときだけ、言葉の切れ目で折り返す（001 FR-023。index.css の .detail-summary dt）
+            <>
+              ほかの
+              <wbr />
+              借入の
+              <wbr />
+              毎月の
+              <wbr />
+              返済額
+            </>
+          }
+        >
           {orUnregistered(detail.otherMonthlyRepayment, formatYen)}
         </Item>
         <Item term="勤続年数">
@@ -226,7 +239,13 @@ function orUnregistered(
   return value === null ? '未登録' : format(value)
 }
 
-function Item({ term, children }: { term: string; children: React.ReactNode }) {
+function Item({
+  term,
+  children,
+}: {
+  term: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
     <div>
       <dt>{term}</dt>

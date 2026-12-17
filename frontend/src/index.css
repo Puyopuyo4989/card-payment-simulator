@@ -600,7 +600,13 @@ body {
     gap: 0;
   }
 
+  /*
+   * 文字を大きくしたとき（200% など）に横にはみ出さないよう、折り返してよいことにする。
+   * keep-all で言葉の途中では折り返さず、<wbr> を置いた言葉の切れ目でだけ折り返す
+   */
   .detail-summary dt {
     flex-basis: auto;
+    white-space: normal;
+    word-break: keep-all;
   }
 }
