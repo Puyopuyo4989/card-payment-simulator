@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { fieldErrors } from '../../shared/fieldErrors'
 import { useReturnFocus } from '../../shared/useReturnFocus'
 import { register } from './api'
@@ -21,6 +21,11 @@ type Field = {
   type?: 'text' | 'date'
   inputMode?: 'numeric'
   placeholder?: string
+  /**
+   * 長い項目名を、言葉の切れ目で分けたもの。狭い画面では、この切れ目（<wbr>）でだけ折り返す（001 FR-023）。
+   * つなげると label と同じ文字になるようにする
+   */
+  labelParts?: string[]
 }
 
 /** 9項目（contracts 1 の6項目と、006 contracts 1 の3項目）。例はすべて実在しない値にする。カード番号の欄は作らない（FR-021） */
@@ -37,11 +42,13 @@ const FIELDS: Field[] = [
   {
     name: 'desiredCreditLimit',
     label: '希望する利用枠（万円）',
+    labelParts: ['希望する', '利用枠', '（万円）'],
     inputMode: 'numeric',
   },
   {
     name: 'otherMonthlyRepayment',
     label: 'ほかの借入の毎月の返済額（円）',
+    labelParts: ['ほかの', '借入の', '毎月の', '返済額', '（円）'],
     inputMode: 'numeric',
     // 空のまま送ってエラーで初めて知ることがないよう、入力の前に手がかりを見せる
     placeholder: '借入がないときは 0 と入力',
@@ -103,7 +110,10 @@ export default function ApplicationForm({ onRegistered }: Props) {
 
   return (
     // handleSubmit は待たない（register は失敗も結果として返し、例外を投げない）。標準の送信は handleSubmit の最初に止める
-    <form className="form" onSubmit={(event) => void handleSubmit(event)}>
+    <form
+      className="form application-form"
+      onSubmit={(event) => void handleSubmit(event)}
+    >
       <p className="notice">
         ダミーの情報だけを入力してください。本物の氏名・電話番号などは入力しないでください
       </p>
@@ -112,7 +122,16 @@ export default function ApplicationForm({ onRegistered }: Props) {
         <div className="form-field" key={field.name}>
           {/* 「*」は読み上げず、ラベルの外に置く。「必須」は aria-required だけで伝える（名前に入れると2回読まれる。research.md R16-5） */}
           <span className="field-label">
-            <label htmlFor={field.name}>{field.label}</label>
+            <label htmlFor={field.name}>
+              {field.labelParts === undefined
+                ? field.label
+                : field.labelParts.map((part, index) => (
+                    <Fragment key={part}>
+                      {index > 0 && <wbr />}
+                      {part}
+                    </Fragment>
+                  ))}
+            </label>
             <span className="required-mark" aria-hidden="true">
               *
             </span>

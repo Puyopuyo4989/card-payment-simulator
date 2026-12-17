@@ -105,9 +105,16 @@ body {
   gap: var(--space-4);
 }
 
+/*
+ * 入力欄の列は、入りきらないときだけ縮める（ラベルの列が広い申込の登録フォームで、狭い画面に切り替わる手前の幅のため）。
+ * 項目名は言葉の途中で折り返さない（001 FR-023）。折り返すときは、<wbr> を置いた言葉の切れ目でだけ折り返す
+ */
 .form-field {
   display: grid;
-  grid-template-columns: var(--form-label-width) var(--form-input-width);
+  grid-template-columns: var(--form-label-width) minmax(
+      0,
+      var(--form-input-width)
+    );
   column-gap: var(--space-4);
   row-gap: var(--space-1);
   align-items: center;
@@ -116,12 +123,22 @@ body {
 .form-field > label {
   grid-column: 1;
   font-weight: bold;
+  word-break: keep-all;
 }
 
 /* 申込の登録フォームの、ラベルと必須の印「*」の入れ物（003 の R16-5）。「*」はラベルの外に置く */
 .form-field > .field-label {
   grid-column: 1;
   font-weight: bold;
+  word-break: keep-all;
+}
+
+/*
+ * 申込の登録フォームは、いちばん長い項目名「ほかの借入の毎月の返済額（円）」（15文字）と「*」が1行に入る幅を、
+ * ラベルの列に取る（006）。ボタンの左端（.form-actions）も、この幅にそろう
+ */
+.application-form {
+  --form-label-width: var(--application-label-width);
 }
 
 .required-mark {

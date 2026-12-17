@@ -172,6 +172,19 @@ test('ほかの借入の毎月の返済額の欄に、借入がないときは 0
   ).toHaveAttribute('placeholder', '借入がないときは 0 と入力')
 })
 
+test('長い項目名は、言葉の切れ目でだけ折り返せる（001 FR-023）', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  // 狭い画面では、<wbr> の位置でだけ折り返す（index.css の .form-field の項目名）。名前（読み上げ）は変わらない
+  expect(
+    screen.getByText('希望する利用枠（万円）', { selector: 'label' }).innerHTML,
+  ).toBe('希望する<wbr>利用枠<wbr>（万円）')
+  expect(
+    screen.getByText('ほかの借入の毎月の返済額（円）', { selector: 'label' })
+      .innerHTML,
+  ).toBe('ほかの<wbr>借入の<wbr>毎月の<wbr>返済額<wbr>（円）')
+})
+
 test('3項目は、入力したままの文字列で登録に渡す', async () => {
   const user = userEvent.setup()
   registerMock.mockReturnValue(new Promise(() => {}))
