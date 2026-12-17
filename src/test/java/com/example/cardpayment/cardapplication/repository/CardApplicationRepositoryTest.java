@@ -48,7 +48,10 @@ class CardApplicationRepositoryTest {
                 LocalDate.of(1990, 4, 1),
                 new BigDecimal("450"),
                 "テスト株式会社",
-                "0000000000");
+                "0000000000",
+                new BigDecimal("50"),
+                BigDecimal.ZERO,
+                3);
     }
 
     // 登録（US1）
@@ -331,6 +334,68 @@ class CardApplicationRepositoryTest {
         insertHistory(other, NOW, "APPLIED", "UNDER_REVIEW", null);
 
         assertThat(repository.findHistory(mine)).isEmpty();
+    }
+
+    // 006 の審査の目安に使う3項目（006 data-model.md 1、tasks T006）
+
+    @Test
+    void 目安の3項目を上限の値で登録すると同じ値で読める() {
+        String number = repository.insert(withGuideFields("999", "9999999", 80), NOW);
+
+        CardApplication found = repository.findByNumber(number).orElseThrow();
+
+        assertThat(found.desiredCreditLimit()).isEqualByComparingTo("999");
+        assertThat(found.otherMonthlyRepayment()).isEqualByComparingTo("9999999");
+        assertThat(found.yearsOfService()).isEqualTo(80);
+    }
+
+    @Test
+    void 目安の3項目を下限の値で登録すると同じ値で読める() {
+        String number = repository.insert(withGuideFields("1", "0", 0), NOW);
+
+        CardApplication found = repository.findByNumber(number).orElseThrow();
+
+        assertThat(found.desiredCreditLimit()).isEqualByComparingTo("1");
+        assertThat(found.otherMonthlyRepayment()).isEqualByComparingTo("0");
+        assertThat(found.yearsOfService()).isZero();
+    }
+
+    @Test
+    void この機能より前の申込は目安の3項目がnullで読める() {
+        jdbcClient
+                .sql(
+                        """
+                        INSERT INTO card_application
+                          (name_kanji, name_kana, birth_date, annual_income, employer_name,
+                           phone_number, status, applied_at, updated_at)
+                        VALUES ('テスト 太郎', 'テスト　タロウ', DATE '1990-04-01', 450,
+                                'テスト株式会社', '0000000000', 'APPLIED', :now, :now)
+                        """)
+                .param("now", OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC))
+                .update();
+
+        CardApplication found = repository.findByNumber("A00000001").orElseThrow();
+
+        assertThat(found.desiredCreditLimit()).isNull();
+        assertThat(found.otherMonthlyRepayment()).isNull();
+        assertThat(found.yearsOfService()).isNull();
+        assertThat(found.nameKanji()).isEqualTo("テスト 太郎");
+        assertThat(found.annualIncome()).isEqualByComparingTo("450");
+        assertThat(found.status()).isEqualTo(ApplicationStatus.APPLIED);
+    }
+
+    private static NewCardApplication withGuideFields(
+            String limit, String repayment, int yearsOfService) {
+        return new NewCardApplication(
+                "テスト 太郎",
+                "テスト　タロウ",
+                LocalDate.of(1990, 4, 1),
+                new BigDecimal("450"),
+                "テスト株式会社",
+                "0000000000",
+                new BigDecimal(limit),
+                new BigDecimal(repayment),
+                yearsOfService);
     }
 
     @Test

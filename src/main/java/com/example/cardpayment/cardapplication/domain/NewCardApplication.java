@@ -12,6 +12,9 @@ import java.time.LocalDate;
  * @param annualIncome 年収（万円、小数なし）。金額なので BigDecimal（constitution 原則III）
  * @param employerName 勤務先名
  * @param phoneNumber 電話番号（ハイフンなし）
+ * @param desiredCreditLimit 希望する利用枠（万円、小数なし。006 spec FR-002）
+ * @param otherMonthlyRepayment ほかの借入の毎月の返済額（円、小数なし。006 spec FR-002）
+ * @param yearsOfService 勤続年数（年。1年未満は0。006 spec FR-002）
  */
 public record NewCardApplication(
         String nameKanji,
@@ -19,7 +22,10 @@ public record NewCardApplication(
         LocalDate birthDate,
         BigDecimal annualIncome,
         String employerName,
-        String phoneNumber) {
+        String phoneNumber,
+        BigDecimal desiredCreditLimit,
+        BigDecimal otherMonthlyRepayment,
+        Integer yearsOfService) {
 
     /** 個人情報を出さない（research.md R11-1 の4）。 */
     @Override

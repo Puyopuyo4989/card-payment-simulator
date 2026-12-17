@@ -206,6 +206,34 @@ class CardApplicationTest {
         assertThat(application.updatedAt()).isEqualTo(APPLIED_AT);
     }
 
+    // 006 の審査の目安に使う3項目（006 tasks T006）。状態を変えても、申込の内容は変わらない（003 FR-006）
+
+    @Test
+    void 状態を変えても目安の3項目は同じ値のまま() {
+        CardApplication application = applicationIn(ApplicationStatus.APPLIED, 0);
+
+        CardApplication changed =
+                application
+                        .changeStatus(ApplicationStatus.UNDER_REVIEW, OPERATOR, null, NOW)
+                        .application();
+
+        assertThat(changed.desiredCreditLimit()).isEqualByComparingTo("80");
+        assertThat(changed.otherMonthlyRepayment()).isEqualByComparingTo("20000");
+        assertThat(changed.yearsOfService()).isEqualTo(3);
+    }
+
+    @Test
+    void 差し戻しても目安の3項目は同じ値のまま() {
+        CardApplication application = applicationIn(ApplicationStatus.APPROVED, 2);
+
+        CardApplication corrected =
+                application.correct(CORRECTION_OPERATOR, CORRECTION_REASON, NOW).application();
+
+        assertThat(corrected.desiredCreditLimit()).isEqualByComparingTo("80");
+        assertThat(corrected.otherMonthlyRepayment()).isEqualByComparingTo("20000");
+        assertThat(corrected.yearsOfService()).isEqualTo(3);
+    }
+
     private static CardApplication applicationIn(ApplicationStatus status, int version) {
         return new CardApplication(
                 "A00000001",
@@ -215,6 +243,9 @@ class CardApplicationTest {
                 new BigDecimal("450"),
                 "テスト株式会社",
                 "0000000000",
+                new BigDecimal("80"),
+                new BigDecimal("20000"),
+                3,
                 status,
                 APPLIED_AT,
                 APPLIED_AT,

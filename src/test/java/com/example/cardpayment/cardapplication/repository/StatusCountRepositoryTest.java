@@ -40,7 +40,10 @@ class StatusCountRepositoryTest {
                 LocalDate.of(1990, 4, 1),
                 new BigDecimal("450"),
                 "テスト株式会社",
-                "0000000000");
+                "0000000000",
+                new BigDecimal("50"),
+                BigDecimal.ZERO,
+                3);
     }
 
     /** 状態「申込」で1件登録し、指定した状態まで順に進める。 */

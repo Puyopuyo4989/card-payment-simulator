@@ -119,7 +119,7 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ### 3-B 3項目の保存（移行と、申込の型）
 
-- [ ] T004 [P] [US1] `{test}/{ca}/repository/SchemaMigrationTest.java` に足す（今のテストは変えない）：
+- [x] T004 [P] [US1] `{test}/{ca}/repository/SchemaMigrationTest.java` に足す（今のテストは変えない）：
   (1) Flyway が V5 を当てている、
   (2) 3列の範囲：`desired_credit_limit` は `numeric(3, 0)`・`BETWEEN 1 AND 999`（0 と 1000 は入らない、1 と 999 は入る）、
   `other_monthly_repayment` は `numeric(7, 0)`・`BETWEEN 0 AND 9999999`（-1 と 10000000 は入らない、0 と 9999999 は入る）、
@@ -127,15 +127,18 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (3) 3列とも NULL の行は入る（この機能より前の申込）、
   (4) 1列か2列だけ NULL の行は入らない（「3列とも NULL か、3列とも NULL でない」）。
   **完了の条件**：(1)〜(4) のテストがあり、V5 がない状態で、1件ずつ落ちることを確かめた。
-- [ ] T005 [US1] `src/main/resources/db/migration/V5__screening_guide_fields.sql` を作る（data-model.md 1）。V2〜V4 は書き換えない（ADR 0011）。
+  **結果（2026-12-17）**：新しく足した18件（V5・型・範囲の中3・範囲の外6・すべて NULL・一部だけ NULL 6）が、V5 がない状態で1件ずつ落ちた。今の41件は通った。
+- [x] T005 [US1] `src/main/resources/db/migration/V5__screening_guide_fields.sql` を作る（data-model.md 1）。V2〜V4 は書き換えない（ADR 0011）。
   列のコメントに、単位（万円・円・年）と、NULL はこの機能より前の申込であることを書く。
   **完了の条件**：T004 が通る。今の `SchemaMigrationTest` のテストも、変えずに通る。
-- [ ] T006 [US1] 3項目の保存と読み込みのテストを、本番のコードより先に書く：
+  **結果（2026-12-17）**：`SchemaMigrationTest` の59件が通った。制約には、あとで V6 から名前で変えられるよう、名前を付けた（V3 と同じ考え方）。
+- [x] T006 [US1] 3項目の保存と読み込みのテストを、本番のコードより先に書く：
   `{test}/{ca}/repository/CardApplicationRepositoryTest.java` に (1) 3項目を入れて登録した申込を読むと、3項目が同じ値で返る（上限の 999・9999999・80 と、0 を含む）、
   (2) 3列が NULL の行（SQL で直接入れる。この機能より前の申込）を読むと、3項目が null で返り、ほかの項目は今までどおり返る、
   `{test}/{ca}/domain/CardApplicationTest.java` に (3) 状態の変更・差し戻しのあとも、3項目が同じ値のまま、を足す。
   **完了の条件**：(1)〜(3) のテストがあり、3項目が型にないためコンパイルが通らないことを確かめた（ここではまだ red とみなさない。T007 で1件ずつの red を見る）。
-- [ ] T007 [US1] `{main}/{ca}/domain/NewCardApplication.java` と `{main}/{ca}/domain/CardApplication.java` に3項目を足す（コンパイルを通す最小の形）
+  **結果（2026-12-17）**：(1) は上限と下限の2件、(2) は1件、(3) は状態の変更と差し戻しの2件を足した。`CardApplicationTest` の組み立ての値に、(a) の範囲で3項目（80・20000・3）を足した。コンパイルが通らないことを確かめた。
+- [x] T007 [US1] `{main}/{ca}/domain/NewCardApplication.java` と `{main}/{ca}/domain/CardApplication.java` に3項目を足す（コンパイルを通す最小の形）
   （`desiredCreditLimit`：`BigDecimal`（万円）、`otherMonthlyRepayment`：`BigDecimal`（円）、`yearsOfService`：`Integer`（年）。`CardApplication` では3つとも null になりうる）。
   この時点では、本番のコードで2つの型を組み立てるところ（リポジトリの読み込み、`CardApplication` の状態を変えたときの組み立て）は、3項目に null を渡すだけにする。保存の SQL も変えない。
   `toString` に3項目を出さない（今の決まりのまま）。
@@ -143,8 +146,14 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   `CardApplicationTest`・`CardApplicationServiceTest`・`PersonalDataToStringTest` など）は、上の (a) の範囲で架空の値（例：利用枠 50・返済 0・勤続 3）を足す。
   **完了の条件**：`./mvnw test-compile` が通る。テストを流して、**T006 の (1)・(3) が1件ずつ、期待値の違いで落ちる**ことを確かめた（(2) は null を返すので、この時点で通ってよい。通ったことを書く）。
   今のテストの期待値を1つも変えていない。
-- [ ] T008 [US1] `{main}/{ca}/repository/CardApplicationRepository.java` の登録と読み込みに3列を足し、`CardApplication` の状態を変えたときの組み立て（`withStatus`）で3項目を引き継ぐ。
+  **結果（2026-12-17）**：
+  - 仮の null は、リポジトリの読み込み・状態を変えたときの組み立てに加えて、登録の入力チェック（`CardApplicationInputValidator`）にも渡した（analyze の U1。2026-12-17 にユーザーが「実装のときに直す」と決めた）。
+  - (1) の2件と (3) の2件が、1件ずつ期待値の違いで落ちた。(2) は null を返すので、この時点で通った。
+  - 型を組み立てている今のテスト（tasks に書いたものと、`MineFilterApiTest`・`CardApplicationSearchApiTest`・`StatusCountsApiTest`・`SecurityConfigTest`・`SessionSettingsTest`）に、(a) の範囲で 50・0・3 を足した。期待値は変えていない。
+- [x] T008 [US1] `{main}/{ca}/repository/CardApplicationRepository.java` の登録と読み込みに3列を足し、`CardApplication` の状態を変えたときの組み立て（`withStatus`）で3項目を引き継ぐ。
   **完了の条件**：T006 の (1)〜(3) が通る。今のリポジトリ・ドメインのテストは、期待値を変えずに通る。
+  **結果（2026-12-17）**：リポジトリ・ドメイン・サービス・toString のテスト101件が通った。`./mvnw verify` も通った（1分5秒）。
+  null の3項目でも保存できるよう、保存のパラメーターには型（NUMERIC・SMALLINT）を指定した。
 
 ### 3-C 登録と詳細の API に3項目を足す
 

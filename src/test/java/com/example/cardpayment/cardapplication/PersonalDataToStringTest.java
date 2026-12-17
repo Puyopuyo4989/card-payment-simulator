@@ -48,7 +48,10 @@ class PersonalDataToStringTest {
                         LocalDate.parse(BIRTH_DATE),
                         new BigDecimal(ANNUAL_INCOME),
                         EMPLOYER_NAME,
-                        PHONE_NUMBER);
+                        PHONE_NUMBER,
+                        new BigDecimal("50"),
+                        BigDecimal.ZERO,
+                        3);
 
         assertThat(application.toString()).doesNotContain(PERSONAL_DATA);
     }
@@ -64,6 +67,9 @@ class PersonalDataToStringTest {
                         new BigDecimal(ANNUAL_INCOME),
                         EMPLOYER_NAME,
                         PHONE_NUMBER,
+                        new BigDecimal("50"),
+                        BigDecimal.ZERO,
+                        3,
                         ApplicationStatus.APPLIED,
                         NOW,
                         NOW,

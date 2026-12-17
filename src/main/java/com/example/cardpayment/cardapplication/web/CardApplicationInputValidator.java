@@ -74,7 +74,10 @@ public class CardApplicationInputValidator {
                 birthDate,
                 new BigDecimal(annualIncomeText),
                 employerName,
-                phoneNumber);
+                phoneNumber,
+                null,
+                null,
+                null);
     }
 
     private static void checkNameKanji(String value, List<FieldError> errors) {

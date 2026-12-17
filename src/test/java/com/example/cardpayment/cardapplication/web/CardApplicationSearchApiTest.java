@@ -55,7 +55,10 @@ class CardApplicationSearchApiTest {
                         LocalDate.of(1990, 4, 1),
                         new BigDecimal("450"),
                         "テスト株式会社",
-                        "0000000000"),
+                        "0000000000",
+                        new BigDecimal("50"),
+                        BigDecimal.ZERO,
+                        3),
                 NOW.plus(Duration.ofMinutes(minutes)));
     }
 
