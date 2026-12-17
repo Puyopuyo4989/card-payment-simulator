@@ -64,8 +64,9 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ## Phase 1: 始める前の確かめ
 
-- [ ] T001 ブランチが `feature/screening-guide` であること、`git status` に、コミットしていない変更がないことを確かめ、`./mvnw verify` を流す（場所：リポジトリの根）。
+- [x] T001 ブランチが `feature/screening-guide` であること、`git status` に、コミットしていない変更がないことを確かめ、`./mvnw verify` を流す（場所：リポジトリの根）。
   **完了の条件**：verify が通った（テスト・カバレッジ・フォーマット・ESLint・Error Prone）。通らなければ、何もせずに止めて報告する。
+  **結果（2026-12-17）**：verify が通った（1分44秒）。
 
 ---
 
@@ -84,7 +85,7 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ### 3-A 目安の計算（サーバー。DB なし）— 最初に作る
 
-- [ ] T002 [US1] `{test}/{ca}/domain/ScreeningGuideTest.java` を書く（DB なしの JUnit。data-model.md 3）。
+- [x] T002 [US1] `{test}/{ca}/domain/ScreeningGuideTest.java` を書く（DB なしの JUnit。data-model.md 3）。
   型の形：目安の結果は record `ScreeningGuide(ScreeningLevel level, String reason)`。計算は、**4つの値だけを引数に取る**静的メソッド
   `ScreeningGuide.evaluate(BigDecimal annualIncome（万円）, BigDecimal desiredCreditLimit（万円）, BigDecimal otherMonthlyRepayment（円）, int yearsOfService)` とする。
   3項目が未登録のときの `NOT_AVAILABLE` は、このテストの対象外（T013・T015 のサービスで扱う）。テストの中身：
@@ -97,10 +98,24 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (6) 勤続年数だけを 0 と 1〜80 で変えても、`DIFFICULT` かどうかが変わらない（spec FR-008a・SC-004）：(1)〜(4) の各組で、勤続0 と勤続1 の結果を比べる。
   **完了の条件**：(1)〜(6) のテストがある。期待値は spec と research.md R3 から写し、計算して作っていない。
   コンパイルの失敗のあと、`ScreeningLevel` と、例外を投げるだけの `evaluate` を置いてテストを流し、**(1)〜(6) が1件ずつ落ちる**ことを確かめた（red の決まり）。
-- [ ] T003 [US1] `{main}/{ca}/domain/ScreeningLevel.java`（`GOOD`・`CAUTION`・`DIFFICULT`・`NOT_AVAILABLE`）と `{main}/{ca}/domain/ScreeningGuide.java` の `evaluate` を実装する（data-model.md 3 の計算の決まり）。
+  **結果（2026-12-17）**：
+  - コンパイルが通らないことを確かめた。
+  - 仮の `evaluate` は、例外を投げる形では Error Prone（`DoNotCallSuggester`）がコンパイルを止めた。そのため、`new ScreeningGuide(null, null)` を返す形にした。
+  - テストは37件で、(1)〜(5) の24件が1件ずつ落ちた。
+  - (6) の13件は、仮の形では両方とも「きびしい」でないため通ってしまい、red を見られなかった。そこで T003 のあとにミューテーションで確かめた。
+    - 勤続0年で「よさそう」を「きびしい」にする誤り → 4件が落ちた
+    - 勤続0年なら最初から「きびしい」にする誤り → 7件が落ちた
+    - 勤続0年なら最初から「要注意」にする誤り → 6件が落ちた
+    - 13件とも、どれかの誤りで落ちた。誤りの形は元に戻した。
+- [x] T003 [US1] `{main}/{ca}/domain/ScreeningLevel.java`（`GOOD`・`CAUTION`・`DIFFICULT`・`NOT_AVAILABLE`）と `{main}/{ca}/domain/ScreeningGuide.java` の `evaluate` を実装する（data-model.md 3 の計算の決まり）。
   円にそろえる（× 10,000、× 12）→ 段階（順1〜4。上から最初に当てはまったもの）→ 勤続0年で `GOOD` だけを `CAUTION` に下げる → 理由の文、の順。
   金額の3桁区切りは、理由の文を作るこのクラスの中で行う（`BigDecimal` を整数のまま区切る。マイナスは「−」（U+2212）を前に付ける）。
   **完了の条件**：T002 が通る。`ScreeningGuide.java` に `double`・`float`・`divide`・`setScale`・`RoundingMode` がない（`grep` で確かめる）。`evaluate` の引数は4つだけで、申込ごと受け取らない。
+  **結果（2026-12-17）**：
+  - T002 の37件が通った。
+  - grep で、`double`・`float`・`divide`・`setScale`・`RoundingMode` がないことを確かめた。
+  - 3桁区切りは `DecimalFormat` を使わず（中で丸めの設定を持つため）、`toBigIntegerExact`（整数でなければ例外）で自分で区切った。
+  - スキル①は、6つの確認とも通過だった。
 
 ### 3-B 3項目の保存（移行と、申込の型）
 
