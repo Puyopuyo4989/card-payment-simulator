@@ -136,7 +136,7 @@ specs/003-card-application/      spec の Updated の行と、contracts 1・3 �
 |---|---|---|---|
 | 1 | R2 目安をどの API で返すか | 案B：目安だけの API を足す（目安が失敗しても詳細と操作を出せる。状態の変更の返事を変えずに済む） | contracts 3、research.md R2 |
 | 2 | R3 理由の文をどこで作るか、文の言い回し | 案A：サーバーが文を作る。**文は、数字をかっこに入れる形にユーザーが直した**（例：「希望する利用枠（800,000円）は、返済に回せる額（2,760,000円）の5分の1を超え、3分の1以下です。」） | research.md R3 の表、contracts 3 |
-| 3 | R9 003 の spec に Updated の行を足す時期 | 案A：実装の PR で足す（spec Assumptions の「plan で行う」とは違うが、文書とコードを同じ PR で変える） | research.md R9、tasks |
+| 3 | R9 003 の spec に Updated の行を足す時期 | 案A：実装の PR で足す（文書とコードを同じ PR で変える。spec Assumptions の「plan で行う」も、これに合わせて直した） | research.md R9、tasks |
 
 同じ日に、ユーザーが次も決めた。
 
