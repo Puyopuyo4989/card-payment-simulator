@@ -18,6 +18,9 @@ const registered: ApplicationDetail = {
   annualIncome: 450,
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  desiredCreditLimit: 80,
+  otherMonthlyRepayment: 20000,
+  yearsOfService: 3,
   status: 'APPLIED',
   appliedAt: '2026-11-25T01:30:00Z',
   updatedAt: '2026-11-25T01:30:00Z',
@@ -69,8 +72,8 @@ test('カード番号の入力欄はない', () => {
   render(<ApplicationForm onRegistered={vi.fn()} />)
 
   expect(screen.queryByLabelText(/カード/)).not.toBeInTheDocument()
-  // 入力欄は6つだけ
-  expect(document.querySelectorAll('input, select, textarea')).toHaveLength(6)
+  // 入力欄は9つだけ（006 で、目安に使う3項目を足した。006 spec FR-006）
+  expect(document.querySelectorAll('input, select, textarea')).toHaveLength(9)
 })
 
 test('入力の例には実在しない値だけを使う', () => {
@@ -95,6 +98,12 @@ async function fillAll(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('氏名（カナ）'), 'テスト　タロウ')
   await user.type(screen.getByLabelText('生年月日'), '1990-04-01')
   await user.type(screen.getByLabelText('年収（万円）'), '450')
+  await user.type(screen.getByLabelText('希望する利用枠（万円）'), '80')
+  await user.type(
+    screen.getByLabelText('ほかの借入の毎月の返済額（円）'),
+    '20000',
+  )
+  await user.type(screen.getByLabelText('勤続年数（年）'), '3')
   await user.type(screen.getByLabelText('勤務先名'), 'テスト株式会社')
   await user.type(screen.getByLabelText('電話番号'), '0000000000')
 }
@@ -115,8 +124,96 @@ test('入力したままの文字列で登録し、成功したら申込番号�
     annualIncome: '450',
     employerName: 'テスト株式会社',
     phoneNumber: '0000000000',
+    desiredCreditLimit: '80',
+    otherMonthlyRepayment: '20000',
+    yearsOfService: '3',
   })
   expect(onRegistered).toHaveBeenCalledWith('A00000001')
+})
+
+// 006 の3項目（006 spec FR-006、research.md R7、tasks T019）
+const GUIDE_LABELS = [
+  '希望する利用枠（万円）',
+  'ほかの借入の毎月の返済額（円）',
+  '勤続年数（年）',
+] as const
+
+test('年収のあと、勤務先名の前に、目安に使う3項目の欄がこの順にあり、必須で数字の入力にする', () => {
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  const order = ['年収（万円）', ...GUIDE_LABELS, '勤務先名'].map((label) =>
+    screen.getByRole('textbox', { name: label }),
+  )
+  for (let i = 1; i < order.length; i++) {
+    expect(
+      order[i - 1].compareDocumentPosition(order[i]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }
+  for (const label of GUIDE_LABELS) {
+    const input = screen.getByRole('textbox', { name: label })
+    expect(input).toBeRequired()
+    expect(input).toHaveAttribute('inputmode', 'numeric')
+    // 「*」は読み上げず、ラベルの外に置く（今の6項目と同じ作り）
+    const mark = screen.getByText(label, {
+      selector: 'label',
+    }).nextElementSibling
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark?.textContent).toBe('*')
+  }
+})
+
+test('3項目は、入力したままの文字列で登録に渡す', async () => {
+  const user = userEvent.setup()
+  registerMock.mockReturnValue(new Promise(() => {}))
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  await user.type(screen.getByLabelText('希望する利用枠（万円）'), '０８０')
+  await user.type(
+    screen.getByLabelText('ほかの借入の毎月の返済額（円）'),
+    '20,000',
+  )
+  await user.type(screen.getByLabelText('勤続年数（年）'), ' 3 ')
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+
+  expect(registerMock).toHaveBeenCalledWith(
+    expect.objectContaining({
+      desiredCreditLimit: '０８０',
+      otherMonthlyRepayment: '20,000',
+      yearsOfService: ' 3 ',
+    }),
+  )
+})
+
+test('3項目の入力エラーは、それぞれの欄の下に出して、欄と結び付ける', async () => {
+  const user = userEvent.setup()
+  const messages = {
+    desiredCreditLimit:
+      '希望する利用枠は1万円以上999万円以下で入力してください',
+    otherMonthlyRepayment:
+      'ほかの借入の毎月の返済額は0円以上9,999,999円以下で入力してください',
+    yearsOfService: '勤続年数は0年以上80年以下で入力してください',
+  } as const
+  registerMock.mockResolvedValue({
+    kind: 'inputError',
+    errors: Object.entries(messages).map(([field, message]) => ({
+      field: field as keyof typeof messages,
+      message,
+    })),
+  })
+  render(<ApplicationForm onRegistered={vi.fn()} />)
+
+  await user.click(screen.getByRole('button', { name: '登録する' }))
+
+  const alerts = await screen.findAllByRole('alert')
+  expect(alerts.map((alert) => alert.textContent)).toEqual(
+    Object.values(messages),
+  )
+  GUIDE_LABELS.forEach((label, i) => {
+    const input = screen.getByRole('textbox', { name: label })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription(Object.values(messages)[i])
+  })
 })
 
 test('登録しても、ブラウザ標準の送信（画面の読み込み直し）はしない', async () => {
@@ -278,6 +375,9 @@ test('6項目を空のまま登録しても、ブラウザに止められず空�
     annualIncome: '',
     employerName: '',
     phoneNumber: '',
+    desiredCreditLimit: '',
+    otherMonthlyRepayment: '',
+    yearsOfService: '',
   })
 })
 

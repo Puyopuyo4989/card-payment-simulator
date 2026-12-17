@@ -325,6 +325,21 @@ body {
   white-space: nowrap;
 }
 
+/* 詳細の画面の、審査の目安（006 research.md R7）。段階で色を変えない（006 spec FR-009）。今の変数だけを使う */
+.screening-guide h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-heading);
+  font-size: var(--font-size-base);
+}
+
+.screening-guide p {
+  margin: 0 0 var(--space-2);
+}
+
+.screening-guide-level {
+  font-weight: bold;
+}
+
 /* 返済表（狭い画面では表だけを横に動かせるようにする） */
 .table-wrap {
   overflow-x: auto;

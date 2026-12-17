@@ -15,6 +15,10 @@ export type CardApplicationRequest = {
   annualIncome: string
   employerName: string
   phoneNumber: string
+  /** 006：希望する利用枠（万円）・ほかの借入の毎月の返済額（円）・勤続年数（年）。入力されたままの文字列 */
+  desiredCreditLimit: string
+  otherMonthlyRepayment: string
+  yearsOfService: string
 }
 
 export type RegistrationField = keyof CardApplicationRequest
@@ -81,11 +85,27 @@ export type ApplicationDetail = {
   annualIncome: number
   employerName: string
   phoneNumber: string
+  /**
+   * 006 の3項目（006 contracts 2）。希望する利用枠は万円、ほかの借入の毎月の返済額は円、勤続年数は年の整数。
+   * この機能より前の申込は null（画面では「未登録」）
+   */
+  desiredCreditLimit: number | null
+  otherMonthlyRepayment: number | null
+  yearsOfService: number | null
   status: ApplicationStatus
   appliedAt: string
   updatedAt: string
   version: number
   history: StatusHistory[]
+}
+
+/** 審査の目安の段階（006 contracts 3）。NOT_AVAILABLE は、目安に使う3項目が未登録で目安を出せないとき */
+export type ScreeningLevel = 'GOOD' | 'CAUTION' | 'DIFFICULT' | 'NOT_AVAILABLE'
+
+/** 審査の目安（006 contracts 3）。理由の文はサーバーが作る。画面は金額を計算しない（006 research.md R3） */
+export type ScreeningGuide = {
+  level: ScreeningLevel
+  reason: string
 }
 
 /**

@@ -231,13 +231,16 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ### 3-E 画面
 
-- [ ] T016 [P] [US1] `{fe}/api.test.ts` に足す（`fetch` をモック）：(1) `screeningGuide(applicationNumber)` が `GET /api/card-applications/{n}/screening-guide` を呼び、
+- [x] T016 [P] [US1] `{fe}/api.test.ts` に足す（`fetch` をモック）：(1) `screeningGuide(applicationNumber)` が `GET /api/card-applications/{n}/screening-guide` を呼び、
   200 → `{ kind: 'success', result: { level, reason } }`、404 → `{ kind: 'notFound' }`、401 → `{ kind: 'unauthorized' }`、500・ネットワークの誤り → `{ kind: 'unexpectedError' }`（今の `getDetail` と同じ形）、
   (2) `register` が3項目を送る。今のテストの登録のデータには (a) で3項目を足す。
   **完了の条件**：テストがあり、`screeningGuide` を例外を投げるだけの形で置いて、1件ずつ落ちることを確かめた。
+  **結果（2026-12-17）**：
+  - (1) の6件（呼び出し方・URL への埋め込み・404・401・500・通信の失敗）が、例外を投げるだけの形で1件ずつ落ちた。
+  - (2) の `register` は、受け取った値をそのまま送る作りなので、red を見られなかった。登録のデータに (a) で3項目を足しただけで通った。
 - [x] T017 [P] [US1] **取りやめ（2026-12-17 にユーザーが決定、案A）**。円の3桁区切りは、今ある `frontend/src/shared/formatYen.ts`（「20,000円」の形。テストは `frontend/src/shared/formatYen.test.ts`）を使い、申込管理のフォルダに新しく作らない。
   もとは「`{fe}/formatYen.test.ts` を書く」だった。実装の途中で、同じ働きの部品がすでにあると分かったため（同じものを2つ作ると、直すときにずれるおそれがある）。
-- [ ] T018 [P] [US1] `{fe}/ScreeningGuide.test.tsx` を書く（新しい部品 `ScreeningGuide`。表示だけを受け持ち、読み込みは親が行う。props は「読み込み中」「成功（`level`・`reason`）」「失敗」のどれか。research.md R7）：
+- [x] T018 [P] [US1] `{fe}/ScreeningGuide.test.tsx` を書く（新しい部品 `ScreeningGuide`。表示だけを受け持ち、読み込みは親が行う。props は「読み込み中」「成功（`level`・`reason`）」「失敗」のどれか。research.md R7）：
   (1) 見出し「審査の目安」がある、
   (2) `CAUTION` → 「審査の目安：要注意」が1つの文として読める要素にあり、その下に `reason` の文がそのまま出る。`GOOD` →「よさそう」、`DIFFICULT` →「きびしい」、
   (3) `NOT_AVAILABLE` → 段階の名前を出さず、`reason` の文だけを出す、
@@ -246,9 +249,18 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (6) 段階によって `className`・`style` が変わらない（色で分けない。spec FR-009、research.md R7）、
   (7) ボタン・リンクがない（目安から状態を変える操作を出さない。spec FR-005）。
   **完了の条件**：(1)〜(7) のテストがあり、何も出さない `ScreeningGuide` を置いて、1件ずつ落ちることを確かめた（(6)・(7) は、何も出さない形でも通ってよい。通ったことを書く）。
-- [ ] T019 [P] [US1] `{fe}/ApplicationForm.test.tsx` に足す：(1) 年収のあと、勤務先名の前に、「希望する利用枠（万円）」「ほかの借入の毎月の返済額（円）」「勤続年数（年）」の欄がこの順にあり、どれも必須の表示と `inputMode="numeric"` がある、
+  **結果（2026-12-17）**：
+  - 何も出さない形で、(1)〜(5) の13件が1件ずつ落ちた。
+  - (6) の1件と (7) の6件は、その形で通った。
+  - (6) は T022 のあとに、段階ごとに class を変える誤った形を作り、落ちることを確かめた（誤った形は元に戻した）。
+- [x] T019 [P] [US1] `{fe}/ApplicationForm.test.tsx` に足す：(1) 年収のあと、勤務先名の前に、「希望する利用枠（万円）」「ほかの借入の毎月の返済額（円）」「勤続年数（年）」の欄がこの順にあり、どれも必須の表示と `inputMode="numeric"` がある、
   (2) 入力した値が文字列のまま `register` に渡る、(3) API が3項目の誤りを返すと、それぞれの欄の下にメッセージが出て、欄と結び付く（今の6項目と同じ作り）。
   **完了の条件**：テストがあり、今の `ApplicationForm.tsx` のままで1件ずつ落ちることを確かめた。今のテストの期待値は (a)(b) の範囲でしか変えていない。
+  **結果（2026-12-17）**：
+  - (1)〜(3) の3件が、今の形で1件ずつ落ちた。
+  - 今のテストは、次の3か所を変えた。どれも、今の形では落ちることを確かめた。
+    - 「入力欄は6つだけ」を9つに直した。(a)(b) の範囲の外なので、ユーザーに確かめた。2026-12-17 にユーザーが決定した。理由は、spec で3項目を足すと決めたことによる、意図した変更だから。
+    - 「入力したままの文字列で登録」と「空のまま登録」の2件で、送る中身に3項目を足した。登録のリクエストのデータなので (a) に当たる。
 - [ ] T020 [US1] `{fe}/ApplicationDetail.test.tsx` に足す（`./api` の `getDetail` と `screeningGuide` をモック）：
   (1) 3項目が「80万円」「20,000円」「3年」と出る、(2) 3項目が `null` → 3つとも「未登録」、
   (3) 目安の区切りが、申込の項目のあと、状態の変更のフォームの前にある、
@@ -257,12 +269,15 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   (6) `screeningGuide` が 401 → 今の詳細と同じく、ログインの期限切れの処理を呼ぶ。
   今のテストには (c) で `screeningGuide` のモックを足す。
   **完了の条件**：(1)〜(6) のテストがあり、今の `ApplicationDetail.tsx` のままで1件ずつ落ちることを確かめた（(5) は、今の形でも通ってよい。通ったことを書く）。今のテストの期待値を変えていない。
-- [ ] T021 [US1] `{fe}/types.ts`・`{fe}/api.ts`（`screeningGuide` と、登録・詳細の3項目）を実装する。円の表示には、今ある `frontend/src/shared/formatYen.ts` を使う（T017 の取りやめ。案A）。
+- [x] T021 [US1] `{fe}/types.ts`・`{fe}/api.ts`（`screeningGuide` と、登録・詳細の3項目）を実装する。円の表示には、今ある `frontend/src/shared/formatYen.ts` を使う（T017 の取りやめ。案A）。
   **完了の条件**：T016 が通る。（型の確かめ `npm run build` は、モックのデータを直す T025 で確かめる。テストのファイルも型の確かめの対象なので、ここではまだ通らない。）
-- [ ] T022 [US1] `{fe}/ScreeningGuide.tsx` を実装する（research.md R7）。色の変数は既存のものだけ。
+- [x] T022 [US1] `{fe}/ScreeningGuide.tsx` を実装する（research.md R7）。色の変数は既存のものだけ。
   **完了の条件**：T018 と `styles/contrast.test.ts` が通る。
-- [ ] T023 [US1] `{fe}/ApplicationForm.tsx` に3項目の欄を足す（placeholder を付けるときは架空の値）。
+- [x] T023 [US1] `{fe}/ApplicationForm.tsx` に3項目の欄を足す（placeholder を付けるときは架空の値）。
   **完了の条件**：T019 と、今の `ApplicationForm.test.tsx` が通る。
+  **結果（2026-12-17）**：
+  - 登録のフォームのテストと、登録の画面のテストの62件が通った。
+  - T025 のモックのデータを先に直したので、この時点で、画面のテスト465件・`npm run lint`・型の確かめ・`npm run coverage`（行・分岐とも100%）・`./mvnw verify`（1分4秒）が通った。
 - [ ] T024 [US1] `{fe}/ApplicationDetail.tsx` に、3項目の表示（「未登録」を含む）と、`screeningGuide` の読み込み（詳細と並べて呼ぶ）と `ScreeningGuide` の配置を足す。
   **完了の条件**：T020 と、今の `ApplicationDetail.test.tsx` が通る。
 - [ ] T025 [US1] 今の画面のテストのモックのデータ（`frontend/src/App.test.tsx`・`{fe}/ApplicationPage.test.tsx`・`{fe}/CorrectionForm.test.tsx`・`{fe}/StatusChangeForm.test.tsx`）に、(a)(c) の範囲で3項目と目安のモックを足す。

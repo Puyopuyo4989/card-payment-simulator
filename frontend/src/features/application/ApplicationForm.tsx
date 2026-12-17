@@ -23,7 +23,7 @@ type Field = {
   placeholder?: string
 }
 
-/** 6項目（contracts 1）。例はすべて実在しない値にする。カード番号の欄は作らない（FR-021） */
+/** 9項目（contracts 1 の6項目と、006 contracts 1 の3項目）。例はすべて実在しない値にする。カード番号の欄は作らない（FR-021） */
 const FIELDS: Field[] = [
   { name: 'nameKanji', label: '氏名（漢字）', placeholder: '例：見本 花子' },
   {
@@ -33,6 +33,18 @@ const FIELDS: Field[] = [
   },
   { name: 'birthDate', label: '生年月日', type: 'date' },
   { name: 'annualIncome', label: '年収（万円）', inputMode: 'numeric' },
+  // 006：審査の目安に使う3項目（006 spec FR-006、research.md R7）
+  {
+    name: 'desiredCreditLimit',
+    label: '希望する利用枠（万円）',
+    inputMode: 'numeric',
+  },
+  {
+    name: 'otherMonthlyRepayment',
+    label: 'ほかの借入の毎月の返済額（円）',
+    inputMode: 'numeric',
+  },
+  { name: 'yearsOfService', label: '勤続年数（年）', inputMode: 'numeric' },
   { name: 'employerName', label: '勤務先名' },
   {
     name: 'phoneNumber',
@@ -49,6 +61,9 @@ const EMPTY: CardApplicationRequest = {
   annualIncome: '',
   employerName: '',
   phoneNumber: '',
+  desiredCreditLimit: '',
+  otherMonthlyRepayment: '',
+  yearsOfService: '',
 }
 
 /**

@@ -9,6 +9,7 @@ vi.mock('./api', () => ({
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
   correct: vi.fn(),
+  screeningGuide: vi.fn(),
 }))
 
 const getDetailMock = vi.mocked(getDetail)
@@ -22,6 +23,9 @@ const rejected: Detail = {
   annualIncome: 9999,
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  desiredCreditLimit: 80,
+  otherMonthlyRepayment: 20000,
+  yearsOfService: 3,
   status: 'REJECTED',
   appliedAt: '2026-11-25T01:30:00Z',
   updatedAt: '2026-11-25T03:10:00Z',

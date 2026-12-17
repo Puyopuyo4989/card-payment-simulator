@@ -5,6 +5,7 @@ import {
   getDetail,
   list,
   register,
+  screeningGuide,
   statusCounts,
 } from './api'
 import type { ApplicationDetail } from './types'
@@ -18,6 +19,9 @@ const detail: ApplicationDetail = {
   annualIncome: 450,
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  desiredCreditLimit: 50,
+  otherMonthlyRepayment: 0,
+  yearsOfService: 3,
   status: 'APPLIED',
   appliedAt: '2026-11-25T01:30:00Z',
   updatedAt: '2026-11-25T01:30:00Z',
@@ -32,6 +36,10 @@ const registration = {
   annualIncome: '450',
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  // 006 の3項目（入力されたままの文字列）
+  desiredCreditLimit: '50',
+  otherMonthlyRepayment: '0',
+  yearsOfService: '3',
 }
 
 // 004：担当者名は送らない（ログイン中の担当者で記録する）
@@ -60,7 +68,7 @@ function problem(status: number, extra: object = {}) {
 }
 
 describe('呼び出し方（contracts の URL・メソッド・本文）', () => {
-  test('register は6項目を文字列のまま POST /api/card-applications に送る', async () => {
+  test('register は9項目（006 の3項目を含む）を文字列のまま POST /api/card-applications に送る', async () => {
     const fetchMock = stubFetch(Response.json(detail, { status: 201 }))
 
     await register(registration)
@@ -365,6 +373,67 @@ describe('401 は unauthorized', () => {
     )
 
     await expect(call()).resolves.toEqual({ kind: 'unauthorized' })
+  })
+})
+
+describe('screeningGuide（審査の目安。006 contracts 3）', () => {
+  const guide = {
+    level: 'CAUTION',
+    reason:
+      '希望する利用枠（800,000円）は、返済に回せる額（2,760,000円）の5分の1を超え、3分の1以下です。',
+  }
+
+  test('GET /api/card-applications/{申込番号}/screening-guide を呼び、段階と理由を返す', async () => {
+    const fetchMock = stubFetch(Response.json(guide))
+
+    const outcome = await screeningGuide('A00000001')
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/card-applications/A00000001/screening-guide')
+    expect(init?.method ?? 'GET').toBe('GET')
+    expect(outcome).toEqual({ kind: 'success', result: guide })
+  })
+
+  test('申込番号を URL の一部として安全に埋め込む', async () => {
+    const fetchMock = stubFetch(problem(404))
+
+    await screeningGuide('a/b?c')
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/card-applications/a%2Fb%3Fc/screening-guide',
+    )
+  })
+
+  test('404 は notFound', async () => {
+    stubFetch(problem(404, { title: '申込が見つかりません' }))
+
+    await expect(screeningGuide('A99999999')).resolves.toEqual({
+      kind: 'notFound',
+    })
+  })
+
+  test('401 は unauthorized', async () => {
+    stubFetch(problem(401))
+
+    await expect(screeningGuide('A00000001')).resolves.toEqual({
+      kind: 'unauthorized',
+    })
+  })
+
+  test('500 は unexpectedError', async () => {
+    stubFetch(problem(500))
+
+    await expect(screeningGuide('A00000001')).resolves.toEqual({
+      kind: 'unexpectedError',
+    })
+  })
+
+  test('通信に失敗したときは unexpectedError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed')))
+
+    await expect(screeningGuide('A00000001')).resolves.toEqual({
+      kind: 'unexpectedError',
+    })
   })
 })
 
