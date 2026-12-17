@@ -33,6 +33,9 @@ public class CardApplicationInputValidator {
     private static final int MIN_AGE = 18;
     private static final int MAX_AGE = 100;
     private static final BigDecimal MAX_ANNUAL_INCOME = new BigDecimal("9999");
+    private static final BigDecimal MAX_DESIRED_CREDIT_LIMIT = new BigDecimal("999");
+    private static final BigDecimal MAX_OTHER_MONTHLY_REPAYMENT = new BigDecimal("9999999");
+    private static final BigDecimal MAX_YEARS_OF_SERVICE = new BigDecimal("80");
 
     /** 全角カタカナ（ァ〜ヶ）・長音符（ー）・全角スペースだけ（research.md R9）。 */
     private static final Pattern KANA = Pattern.compile("[ァ-ヶー　]+");
@@ -56,12 +59,19 @@ public class CardApplicationInputValidator {
         String annualIncomeText = strip(request.annualIncome());
         String employerName = strip(request.employerName());
         String phoneNumber = strip(request.phoneNumber());
+        String desiredCreditLimitText = strip(request.desiredCreditLimit());
+        String otherMonthlyRepaymentText = strip(request.otherMonthlyRepayment());
+        String yearsOfServiceText = strip(request.yearsOfService());
 
+        // 誤りは画面の並び（年収のあと、勤務先名の前に 006 の3項目）の順に返す
         List<FieldError> errors = new ArrayList<>();
         checkNameKanji(nameKanji, errors);
         checkNameKana(nameKana, errors);
         LocalDate birthDate = checkBirthDate(birthDateText, errors);
         checkAnnualIncome(annualIncomeText, errors);
+        checkDesiredCreditLimit(desiredCreditLimitText, errors);
+        checkOtherMonthlyRepayment(otherMonthlyRepaymentText, errors);
+        checkYearsOfService(yearsOfServiceText, errors);
         checkEmployerName(employerName, errors);
         checkPhoneNumber(phoneNumber, errors);
         if (!errors.isEmpty()) {
@@ -75,9 +85,70 @@ public class CardApplicationInputValidator {
                 new BigDecimal(annualIncomeText),
                 employerName,
                 phoneNumber,
-                null,
-                null,
-                null);
+                new BigDecimal(desiredCreditLimitText),
+                new BigDecimal(otherMonthlyRepaymentText),
+                // 範囲のチェックで 0〜80 と確かめたので、int に収まる
+                Integer.valueOf(yearsOfServiceText));
+    }
+
+    /** 希望する利用枠（万円）。1〜999（006 research.md R6）。 */
+    private static void checkDesiredCreditLimit(String value, List<FieldError> errors) {
+        checkWholeNumber(
+                value,
+                "desiredCreditLimit",
+                BigDecimal.ONE,
+                MAX_DESIRED_CREDIT_LIMIT,
+                "希望する利用枠を入力してください",
+                "希望する利用枠は半角数字（万円単位の整数）で入力してください",
+                "希望する利用枠は1万円以上999万円以下で入力してください",
+                errors);
+    }
+
+    /** ほかの借入の毎月の返済額（円）。0〜9,999,999（006 research.md R6）。 */
+    private static void checkOtherMonthlyRepayment(String value, List<FieldError> errors) {
+        checkWholeNumber(
+                value,
+                "otherMonthlyRepayment",
+                BigDecimal.ZERO,
+                MAX_OTHER_MONTHLY_REPAYMENT,
+                "ほかの借入の毎月の返済額を入力してください（借入がないときは0）",
+                "ほかの借入の毎月の返済額は半角数字（円単位の整数）で入力してください",
+                "ほかの借入の毎月の返済額は0円以上9,999,999円以下で入力してください",
+                errors);
+    }
+
+    /** 勤続年数（年）。0〜80（006 research.md R6）。 */
+    private static void checkYearsOfService(String value, List<FieldError> errors) {
+        checkWholeNumber(
+                value,
+                "yearsOfService",
+                BigDecimal.ZERO,
+                MAX_YEARS_OF_SERVICE,
+                "勤続年数を入力してください（1年未満は0）",
+                "勤続年数は半角数字（年単位の整数）で入力してください",
+                "勤続年数は0年以上80年以下で入力してください",
+                errors);
+    }
+
+    /** 整数の項目を、年収と同じ「必須 → 形式 → 範囲」の順で確かめ、誤りがあれば errors に1つ足す。 */
+    private static void checkWholeNumber(
+            String value,
+            String field,
+            BigDecimal min,
+            BigDecimal max,
+            String requiredMessage,
+            String formatMessage,
+            String rangeMessage,
+            List<FieldError> errors) {
+        if (value.isEmpty()) {
+            errors.add(new FieldError(field, requiredMessage));
+        } else if (!isInteger(value)) {
+            errors.add(new FieldError(field, formatMessage));
+        } else if (isTooLong(value)
+                || new BigDecimal(value).compareTo(min) < 0
+                || new BigDecimal(value).compareTo(max) > 0) {
+            errors.add(new FieldError(field, rangeMessage));
+        }
     }
 
     private static void checkNameKanji(String value, List<FieldError> errors) {

@@ -179,7 +179,8 @@ class ConcurrentStatusChangeTest {
                         .content(
                                 """
                                 {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
-                                 "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000"}
+                                 "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000",
+                                 "desiredCreditLimit":"50","otherMonthlyRepayment":"0","yearsOfService":"3"}
                                 """)
                         .with(asTestStaffWithCsrf(staffRepository))
                         .exchange();

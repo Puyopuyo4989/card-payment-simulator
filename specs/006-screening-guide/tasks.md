@@ -157,7 +157,7 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
 
 ### 3-C 登録と詳細の API に3項目を足す
 
-- [ ] T009 [P] [US1] `{test}/{ca}/web/CardApplicationInputValidatorTest.java` に足す（research.md R6）。3項目それぞれに：
+- [x] T009 [P] [US1] `{test}/{ca}/web/CardApplicationInputValidatorTest.java` に足す（research.md R6）。3項目それぞれに：
   (1) 空・空白だけ → 必須のメッセージ、(2) 小数（`1.5`）・負の数（`-1`）・数字以外（`abc`・全角の `１０`）→ 形式のメッセージ、(3) 範囲の外 → 範囲のメッセージ、
   (4) 境目は通る（利用枠 1・999、返済 0・9999999、勤続 0・80）、(5) 前後の空白（全角スペースを含む）を取って読む。メッセージは research.md R6 の表を一字一句：
   「希望する利用枠を入力してください」「希望する利用枠は半角数字（万円単位の整数）で入力してください」「希望する利用枠は1万円以上999万円以下で入力してください」、
@@ -166,18 +166,32 @@ description: "申込の詳細に出す審査の目安のタスク一覧"
   今のテストのリクエストには、上の (a)(b) の範囲で3項目の正しい値を足す。
   **完了の条件**：(1)〜(5) のテストがある。`CardApplicationRequest` に3項目を足す（コンパイルを通す最小の形。validator は読まない）と、(1)〜(5) が1件ずつ落ちることを確かめた。
   今のテストの期待値（6項目のメッセージと数）を変えていない。
-- [ ] T010 [US1] `{main}/{ca}/web/CardApplicationInputValidator.java` に3項目のチェック（年収と同じ「必須 → 形式 → 範囲」）を足し、`NewCardApplication` に渡す。メッセージに入力の値を入れない。
+  **結果（2026-12-17）**：
+  - 新しいテストを44件足した。中身は、3項目それぞれの「未入力・受け付ける値・形式の誤り・範囲の外」と、登録の内容に変わること・前後の空白・誤りの順番（年収のあと、勤務先名の前）・メッセージに値を入れないこと。
+  - リクエストに3項目を足しただけの状態で、44件が1件ずつ落ちた。今のテストは通った。
+  - 今のリクエストのデータ（`valid()` と各 `with…`、空白・順番・値を入れないのテスト、`CardApplicationInputValidatorTimeZoneTest`、`PersonalDataToStringTest`）に、(a)(b) の範囲で 50・0・3 を足した。
+- [x] T010 [US1] `{main}/{ca}/web/CardApplicationInputValidator.java` に3項目のチェック（年収と同じ「必須 → 形式 → 範囲」）を足し、`NewCardApplication` に渡す。メッセージに入力の値を入れない。
   **完了の条件**：T009 と、今の `CardApplicationInputValidatorTest`・`CardApplicationInputValidatorTimeZoneTest` が通る。
-- [ ] T011 [US1] `{test}/{ca}/web/CardApplicationApiTest.java` に足す（contracts 1・2）：
+  **結果（2026-12-17）**：
+  - 3つのテストクラスの139件が通った。
+  - 誤りは画面の並びの順（年収のあと、勤務先名の前）に返す。
+  - 勤続年数は、範囲を確かめたあとで `Integer.valueOf` で数に変える。
+- [x] T011 [US1] `{test}/{ca}/web/CardApplicationApiTest.java` に足す（contracts 1・2）：
   (1) 3項目を付けて登録 → 201、本文に `desiredCreditLimit`・`otherMonthlyRepayment`・`yearsOfService` が整数の number で入る、
   (2) 3項目のない登録 → 400、`errors[]` に3項目の必須のメッセージ、
   (3) 3列が NULL の行の詳細 → 200、3項目が `null`、
   (4) 状態の変更・差し戻しの成功の返事にも3項目が入り、目安（`level`・`reason`）は入らない。
   今のテストの登録のリクエストには (a) で3項目を足す。
   **完了の条件**：(1)〜(4) のテストがあり、`CardApplicationDetailResponse` に3項目がない状態で、(1)・(3)・(4) が1件ずつ落ちることを確かめた（(2) は T010 で通っていてよい。通ったことを書く）。
-- [ ] T012 [US1] `{main}/{ca}/web/CardApplicationDetailResponse.java` に3項目を足す。
+  **結果（2026-12-17）**：
+  - (1)・(3)・(4) の3件が、1件ずつ落ちた。(2) は T010 の入力チェックで、すでに通った。
+  - 今の登録の JSON（`CardApplicationApiTest`・`SecurityConfigTest`・`ConcurrentStatusChangeTest`）に、(a)(b) の範囲で3項目を足した。数値で送るテストには数値で足した。
+- [x] T012 [US1] `{main}/{ca}/web/CardApplicationDetailResponse.java` に3項目を足す。
   **完了の条件**：T011 が通る。`CardApplicationApiTest`・`CardApplicationSearchApiTest`・`MineFilterApiTest`・`StatusCountsApiTest`・`ConcurrentStatusChangeTest`・
   `SecurityConfigTest`・`SessionSettingsTest` が、期待値を変えずに通る。
+  **結果（2026-12-17）**：
+  - 上のテストと `PersonalDataToStringTest` の125件が通った。`PersonalDataToStringTest` は、詳細の返事の組み立てに (a) で3項目を足した。
+  - `./mvnw verify` も通った（3分21秒）。
 
 ### 3-D 目安の API（contracts 3）
 

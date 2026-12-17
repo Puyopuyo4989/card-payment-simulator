@@ -10,7 +10,8 @@ import java.util.List;
 
 /**
  * 申込の詳細（contracts 3）。登録・状態の変更の成功のときも、この形で返す。 年収は小数のない BigDecimal のまま返し、JSON では整数になる。日時は ISO 8601 の
- * UTC、生年月日は YYYY-MM-DD。
+ * UTC、生年月日は YYYY-MM-DD。 006 で、希望する利用枠・ほかの借入の毎月の返済額・勤続年数を足した（006 contracts 2）。年収と同じく整数で返し、
+ * この機能より前の申込は null。審査の目安は、ここには入れない（別の API。006 research.md R2）。
  */
 public record CardApplicationDetailResponse(
         String applicationNumber,
@@ -20,6 +21,9 @@ public record CardApplicationDetailResponse(
         BigDecimal annualIncome,
         String employerName,
         String phoneNumber,
+        BigDecimal desiredCreditLimit,
+        BigDecimal otherMonthlyRepayment,
+        Integer yearsOfService,
         ApplicationStatus status,
         Instant appliedAt,
         Instant updatedAt,
@@ -42,6 +46,9 @@ public record CardApplicationDetailResponse(
                 application.annualIncome(),
                 application.employerName(),
                 application.phoneNumber(),
+                application.desiredCreditLimit(),
+                application.otherMonthlyRepayment(),
+                application.yearsOfService(),
                 application.status(),
                 application.appliedAt(),
                 application.updatedAt(),

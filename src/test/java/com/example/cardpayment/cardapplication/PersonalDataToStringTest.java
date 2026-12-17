@@ -87,7 +87,10 @@ class PersonalDataToStringTest {
                         BIRTH_DATE,
                         ANNUAL_INCOME,
                         EMPLOYER_NAME,
-                        PHONE_NUMBER);
+                        PHONE_NUMBER,
+                        "50",
+                        "0",
+                        "3");
 
         assertThat(request.toString()).doesNotContain(PERSONAL_DATA);
     }
@@ -157,6 +160,9 @@ class PersonalDataToStringTest {
                         new BigDecimal(ANNUAL_INCOME),
                         EMPLOYER_NAME,
                         PHONE_NUMBER,
+                        new BigDecimal("50"),
+                        BigDecimal.ZERO,
+                        3,
                         ApplicationStatus.REJECTED,
                         NOW,
                         NOW,

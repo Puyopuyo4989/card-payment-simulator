@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -34,6 +35,19 @@ class CardApplicationInputValidatorTest {
     private static final String ANNUAL_INCOME_REQUIRED = "年収を入力してください";
     private static final String ANNUAL_INCOME_FORMAT = "年収は半角数字（万円単位の整数）で入力してください";
     private static final String ANNUAL_INCOME_RANGE = "年収は0万円以上9,999万円以下で入力してください";
+    // 006 の3項目（006 research.md R6 の表を一字一句）
+    private static final String DESIRED_CREDIT_LIMIT_REQUIRED = "希望する利用枠を入力してください";
+    private static final String DESIRED_CREDIT_LIMIT_FORMAT = "希望する利用枠は半角数字（万円単位の整数）で入力してください";
+    private static final String DESIRED_CREDIT_LIMIT_RANGE = "希望する利用枠は1万円以上999万円以下で入力してください";
+    private static final String OTHER_MONTHLY_REPAYMENT_REQUIRED =
+            "ほかの借入の毎月の返済額を入力してください（借入がないときは0）";
+    private static final String OTHER_MONTHLY_REPAYMENT_FORMAT =
+            "ほかの借入の毎月の返済額は半角数字（円単位の整数）で入力してください";
+    private static final String OTHER_MONTHLY_REPAYMENT_RANGE =
+            "ほかの借入の毎月の返済額は0円以上9,999,999円以下で入力してください";
+    private static final String YEARS_OF_SERVICE_REQUIRED = "勤続年数を入力してください（1年未満は0）";
+    private static final String YEARS_OF_SERVICE_FORMAT = "勤続年数は半角数字（年単位の整数）で入力してください";
+    private static final String YEARS_OF_SERVICE_RANGE = "勤続年数は0年以上80年以下で入力してください";
     private static final String EMPLOYER_NAME_REQUIRED = "勤務先名を入力してください";
     private static final String EMPLOYER_NAME_LENGTH = "勤務先名は100文字以内で入力してください";
     private static final String PHONE_NUMBER_REQUIRED = "電話番号を入力してください";
@@ -43,10 +57,10 @@ class CardApplicationInputValidatorTest {
             new CardApplicationInputValidator(
                     Clock.fixed(Instant.parse("2026-11-25T03:00:00Z"), ZoneOffset.UTC));
 
-    /** 6項目とも正しい入力。各テストは、1つの項目だけを変えて使う。 */
+    /** 9項目とも正しい入力（006 で3項目を足した）。各テストは、1つの項目だけを変えて使う。 */
     private static CardApplicationRequest valid() {
         return new CardApplicationRequest(
-                "テスト 太郎", "テスト　タロウ", "1990-04-01", "450", "テスト株式会社", "0000000000");
+                "テスト 太郎", "テスト　タロウ", "1990-04-01", "450", "テスト株式会社", "0000000000", "50", "0", "3");
     }
 
     // 正しい入力
@@ -73,7 +87,10 @@ class CardApplicationInputValidatorTest {
                                 " 1990-04-01 ",
                                 " 450 ",
                                 "　テスト株式会社　",
-                                " 0000000000 "));
+                                " 0000000000 ",
+                                "50",
+                                "0",
+                                "3"));
 
         assertThat(result.nameKanji()).isEqualTo("テスト 太郎");
         assertThat(result.nameKana()).isEqualTo("テスト　タロウ");
@@ -289,12 +306,178 @@ class CardApplicationInputValidatorTest {
                 .containsExactly(new FieldError("phoneNumber", PHONE_NUMBER_FORMAT));
     }
 
+    // 006 の審査の目安に使う3項目（006 research.md R6、tasks T009）
+
+    @Test
+    void 目安の3項目を登録の内容に変える() {
+        NewCardApplication result = validator.validate(valid());
+
+        assertThat(result.desiredCreditLimit()).isEqualByComparingTo("50");
+        assertThat(result.otherMonthlyRepayment()).isEqualByComparingTo("0");
+        assertThat(result.yearsOfService()).isEqualTo(3);
+    }
+
+    @Test
+    void 目安の3項目も前後の空白と全角スペースを取り除いて読む() {
+        var v = valid();
+        NewCardApplication result =
+                validator.validate(
+                        new CardApplicationRequest(
+                                v.nameKanji(),
+                                v.nameKana(),
+                                v.birthDate(),
+                                v.annualIncome(),
+                                v.employerName(),
+                                v.phoneNumber(),
+                                "　80 ",
+                                " 20000　",
+                                "　3　"));
+
+        assertThat(result.desiredCreditLimit()).isEqualByComparingTo("80");
+        assertThat(result.otherMonthlyRepayment()).isEqualByComparingTo("20000");
+        assertThat(result.yearsOfService()).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "　"})
+    void 希望する利用枠が未入力のときはエラー(String value) {
+        assertThat(errorsOf(withDesiredCreditLimit(value)))
+                .containsExactly(
+                        new FieldError("desiredCreditLimit", DESIRED_CREDIT_LIMIT_REQUIRED));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "999", "050"})
+    void 希望する利用枠は1から999まで受け付ける(String value) {
+        assertThat(validator.validate(withDesiredCreditLimit(value)).desiredCreditLimit())
+                .isEqualByComparingTo(value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "-1", "１０", "abc"})
+    void 希望する利用枠が半角数字の整数でないときはエラー(String value) {
+        assertThat(errorsOf(withDesiredCreditLimit(value)))
+                .containsExactly(new FieldError("desiredCreditLimit", DESIRED_CREDIT_LIMIT_FORMAT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "1000", "123456789012345678901"})
+    void 希望する利用枠が1から999の外のときはエラー(String value) {
+        assertThat(errorsOf(withDesiredCreditLimit(value)))
+                .containsExactly(new FieldError("desiredCreditLimit", DESIRED_CREDIT_LIMIT_RANGE));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "　"})
+    void ほかの借入の毎月の返済額が未入力のときはエラー(String value) {
+        assertThat(errorsOf(withOtherMonthlyRepayment(value)))
+                .containsExactly(
+                        new FieldError("otherMonthlyRepayment", OTHER_MONTHLY_REPAYMENT_REQUIRED));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "9999999", "020000"})
+    void ほかの借入の毎月の返済額は0から9999999まで受け付ける(String value) {
+        assertThat(validator.validate(withOtherMonthlyRepayment(value)).otherMonthlyRepayment())
+                .isEqualByComparingTo(value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "-1", "１０", "abc"})
+    void ほかの借入の毎月の返済額が半角数字の整数でないときはエラー(String value) {
+        assertThat(errorsOf(withOtherMonthlyRepayment(value)))
+                .containsExactly(
+                        new FieldError("otherMonthlyRepayment", OTHER_MONTHLY_REPAYMENT_FORMAT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10000000", "123456789012345678901"})
+    void ほかの借入の毎月の返済額が9999999を超えるときはエラー(String value) {
+        assertThat(errorsOf(withOtherMonthlyRepayment(value)))
+                .containsExactly(
+                        new FieldError("otherMonthlyRepayment", OTHER_MONTHLY_REPAYMENT_RANGE));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "　"})
+    void 勤続年数が未入力のときはエラー(String value) {
+        assertThat(errorsOf(withYearsOfService(value)))
+                .containsExactly(new FieldError("yearsOfService", YEARS_OF_SERVICE_REQUIRED));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 0", "80, 80", "03, 3"})
+    void 勤続年数は0から80まで受け付ける(String value, int expected) {
+        assertThat(validator.validate(withYearsOfService(value)).yearsOfService())
+                .isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "-1", "１０", "abc"})
+    void 勤続年数が半角数字の整数でないときはエラー(String value) {
+        assertThat(errorsOf(withYearsOfService(value)))
+                .containsExactly(new FieldError("yearsOfService", YEARS_OF_SERVICE_FORMAT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"81", "123456789012345678901"})
+    void 勤続年数が80を超えるときはエラー(String value) {
+        assertThat(errorsOf(withYearsOfService(value)))
+                .containsExactly(new FieldError("yearsOfService", YEARS_OF_SERVICE_RANGE));
+    }
+
+    @Test
+    void 目安の3項目の誤りは年収のあと勤務先名の前の順に返す() {
+        var request =
+                new CardApplicationRequest(
+                        "", "てすと", "2026-02-30", "10000", "", "03-0000-0000", "", "abc", "81");
+
+        assertThat(errorsOf(request))
+                .containsExactly(
+                        new FieldError("nameKanji", NAME_KANJI_REQUIRED),
+                        new FieldError("nameKana", NAME_KANA_FORMAT),
+                        new FieldError("birthDate", BIRTH_DATE_FORMAT),
+                        new FieldError("annualIncome", ANNUAL_INCOME_RANGE),
+                        new FieldError("desiredCreditLimit", DESIRED_CREDIT_LIMIT_REQUIRED),
+                        new FieldError("otherMonthlyRepayment", OTHER_MONTHLY_REPAYMENT_FORMAT),
+                        new FieldError("yearsOfService", YEARS_OF_SERVICE_RANGE),
+                        new FieldError("employerName", EMPLOYER_NAME_REQUIRED),
+                        new FieldError("phoneNumber", PHONE_NUMBER_FORMAT));
+    }
+
+    @Test
+    void 目安の3項目のエラーのメッセージに入力した値を入れない() {
+        var v = valid();
+        var request =
+                new CardApplicationRequest(
+                        v.nameKanji(),
+                        v.nameKana(),
+                        v.birthDate(),
+                        v.annualIncome(),
+                        v.employerName(),
+                        v.phoneNumber(),
+                        "54321",
+                        "98765432",
+                        "4321");
+
+        var errors = errorsOf(request);
+
+        assertThat(errors).hasSize(3);
+        for (String value : List.of("54321", "98765432", "4321")) {
+            assertThat(errors).allSatisfy(e -> assertThat(e.message()).doesNotContain(value));
+        }
+    }
+
     // 複数の誤り（FR-003）
 
     @Test
     void 誤っている項目はすべて決まった順に返す() {
         var request =
-                new CardApplicationRequest("", "てすと", "2026-02-30", "10000", "", "03-0000-0000");
+                new CardApplicationRequest(
+                        "", "てすと", "2026-02-30", "10000", "", "03-0000-0000", "50", "0", "3");
 
         assertThat(errorsOf(request))
                 .containsExactly(
@@ -315,7 +498,10 @@ class CardApplicationInputValidatorTest {
                         "2026-02-30",
                         "99999",
                         "あ".repeat(101),
-                        "03-0000-0000");
+                        "03-0000-0000",
+                        "50",
+                        "0",
+                        "3");
 
         var exception =
                 catchThrowableOfType(
@@ -343,7 +529,10 @@ class CardApplicationInputValidatorTest {
                 v.birthDate(),
                 v.annualIncome(),
                 v.employerName(),
-                v.phoneNumber());
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
     }
 
     private static CardApplicationRequest withNameKana(String value) {
@@ -354,7 +543,10 @@ class CardApplicationInputValidatorTest {
                 v.birthDate(),
                 v.annualIncome(),
                 v.employerName(),
-                v.phoneNumber());
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
     }
 
     private static CardApplicationRequest withBirthDate(String value) {
@@ -365,7 +557,10 @@ class CardApplicationInputValidatorTest {
                 value,
                 v.annualIncome(),
                 v.employerName(),
-                v.phoneNumber());
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
     }
 
     private static CardApplicationRequest withAnnualIncome(String value) {
@@ -376,7 +571,10 @@ class CardApplicationInputValidatorTest {
                 v.birthDate(),
                 value,
                 v.employerName(),
-                v.phoneNumber());
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
     }
 
     private static CardApplicationRequest withEmployerName(String value) {
@@ -387,7 +585,10 @@ class CardApplicationInputValidatorTest {
                 v.birthDate(),
                 v.annualIncome(),
                 value,
-                v.phoneNumber());
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
     }
 
     private static CardApplicationRequest withPhoneNumber(String value) {
@@ -398,6 +599,51 @@ class CardApplicationInputValidatorTest {
                 v.birthDate(),
                 v.annualIncome(),
                 v.employerName(),
+                value,
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
+    }
+
+    private static CardApplicationRequest withDesiredCreditLimit(String value) {
+        var v = valid();
+        return new CardApplicationRequest(
+                v.nameKanji(),
+                v.nameKana(),
+                v.birthDate(),
+                v.annualIncome(),
+                v.employerName(),
+                v.phoneNumber(),
+                value,
+                v.otherMonthlyRepayment(),
+                v.yearsOfService());
+    }
+
+    private static CardApplicationRequest withOtherMonthlyRepayment(String value) {
+        var v = valid();
+        return new CardApplicationRequest(
+                v.nameKanji(),
+                v.nameKana(),
+                v.birthDate(),
+                v.annualIncome(),
+                v.employerName(),
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                value,
+                v.yearsOfService());
+    }
+
+    private static CardApplicationRequest withYearsOfService(String value) {
+        var v = valid();
+        return new CardApplicationRequest(
+                v.nameKanji(),
+                v.nameKana(),
+                v.birthDate(),
+                v.annualIncome(),
+                v.employerName(),
+                v.phoneNumber(),
+                v.desiredCreditLimit(),
+                v.otherMonthlyRepayment(),
                 value);
     }
 }
