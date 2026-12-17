@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { formatDateTime } from '../../shared/formatDateTime'
-import { getDetail } from './api'
+import { formatYen } from '../../shared/formatYen'
+import { getDetail, screeningGuide } from './api'
 import { formatManYen } from './formatManYen'
+import ScreeningGuide, { type GuideState } from './ScreeningGuide'
 import { useSessionExpired } from './sessionExpired'
 import StatusChangeForm from './StatusChangeForm'
 import { STATUS_LABELS } from './statusLabels'
@@ -27,6 +29,16 @@ export default function ApplicationDetail({
 }: Props) {
   const [outcome, setOutcome] = useState<ApiOutcome<Detail, never> | null>(null)
   const [reloadFailed, setReloadFailed] = useState(false)
+  // 読んだ目安を、どの申込のものかと組で持つ。別の申込に切り替えたら、読み終わるまで「読み込み中」にする
+  // （effect の中で同期的に state を戻さないため。react-hooks/set-state-in-effect）
+  const [loadedGuide, setLoadedGuide] = useState<{
+    applicationNumber: string
+    state: GuideState
+  } | null>(null)
+  const guide: GuideState =
+    loadedGuide?.applicationNumber === applicationNumber
+      ? loadedGuide.state
+      : { kind: 'loading' }
   const onSessionExpired = useSessionExpired()
 
   useEffect(() => {
@@ -41,6 +53,30 @@ export default function ApplicationDetail({
         return
       }
       setOutcome(result)
+    })
+    return () => {
+      current = false
+    }
+  }, [applicationNumber, onSessionExpired])
+
+  // 006：目安は詳細と並べて読む（006 research.md R2）。状態を変えても目安は変わらないので、読み直さない
+  useEffect(() => {
+    let current = true
+    void screeningGuide(applicationNumber).then((result) => {
+      if (!current) {
+        return
+      }
+      if (result.kind === 'unauthorized') {
+        onSessionExpired()
+        return
+      }
+      setLoadedGuide({
+        applicationNumber,
+        state:
+          result.kind === 'success'
+            ? { kind: 'success', guide: result.result }
+            : { kind: 'failed' },
+      })
     })
     return () => {
       current = false
@@ -86,12 +122,47 @@ export default function ApplicationDetail({
         <Item term="年収">{formatManYen(detail.annualIncome)}</Item>
         <Item term="勤務先名">{detail.employerName}</Item>
         <Item term="電話番号">{detail.phoneNumber}</Item>
+        {/* 006：目安に使う3項目。この機能より前の申込は null なので「未登録」（006 research.md R5・R7） */}
+        <Item
+          term={
+            // 狭い画面で文字を大きくしたときだけ、言葉の切れ目で折り返す（001 FR-023。index.css の .detail-summary dt）
+            <>
+              希望する
+              <wbr />
+              利用枠
+            </>
+          }
+        >
+          {orUnregistered(detail.desiredCreditLimit, formatManYen)}
+        </Item>
+        <Item
+          term={
+            // 狭い画面で文字を大きくしたときだけ、言葉の切れ目で折り返す（001 FR-023。index.css の .detail-summary dt）
+            <>
+              ほかの
+              <wbr />
+              借入の
+              <wbr />
+              毎月の
+              <wbr />
+              返済額
+            </>
+          }
+        >
+          {orUnregistered(detail.otherMonthlyRepayment, formatYen)}
+        </Item>
+        <Item term="勤続年数">
+          {orUnregistered(detail.yearsOfService, (years) => `${years}年`)}
+        </Item>
         <Item term="状態">
           <span className="status-badge">{STATUS_LABELS[detail.status]}</span>
         </Item>
         <Item term="申込日時">{formatDateTime(detail.appliedAt)}</Item>
         <Item term="更新日時">{formatDateTime(detail.updatedAt)}</Item>
       </dl>
+      {/* 申込の項目のすぐ下（変更履歴の前）に置く（006 research.md R7。2026-12-17 にユーザーが決定）。
+          変更履歴が長くても下に押し出されない。読み込めなくても、ほかの表示は妨げない */}
+      <ScreeningGuide state={guide} />
       <h3 id="history-heading">変更履歴</h3>
       {detail.history.length === 0 ? (
         <p>変更履歴はありません</p>
@@ -169,7 +240,21 @@ function reasonOf(entry: StatusHistory) {
   return ''
 }
 
-function Item({ term, children }: { term: string; children: React.ReactNode }) {
+/** 値がない（null）ときは「未登録」、あるときは表示用に整える。表示だけで、計算はしない */
+function orUnregistered(
+  value: number | null,
+  format: (value: number) => string,
+) {
+  return value === null ? '未登録' : format(value)
+}
+
+function Item({
+  term,
+  children,
+}: {
+  term: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
     <div>
       <dt>{term}</dt>

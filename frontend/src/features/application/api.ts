@@ -10,6 +10,7 @@ import type {
   FieldError,
   ListField,
   RegistrationField,
+  ScreeningGuide,
   StatusChangeField,
   StatusChangeRequest,
   StatusCount,
@@ -84,6 +85,18 @@ export function getDetail(
   applicationNumber: string,
 ): Promise<ApiOutcome<ApplicationDetail, never>> {
   return call(`${BASE}/${encodeURIComponent(applicationNumber)}`)
+}
+
+/**
+ * GET /api/card-applications/{applicationNumber}/screening-guide（006 contracts 3）。
+ * 段階と理由の文を、受け取ったまま返す（画面は金額を計算しない。006 research.md R3）
+ */
+export function screeningGuide(
+  applicationNumber: string,
+): Promise<ApiOutcome<ScreeningGuide, never>> {
+  return call(
+    `${BASE}/${encodeURIComponent(applicationNumber)}/screening-guide`,
+  )
 }
 
 /** POST /api/card-applications/{applicationNumber}/status-changes（contracts 4） */

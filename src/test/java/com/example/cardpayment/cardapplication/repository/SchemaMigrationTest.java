@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -467,6 +468,113 @@ class SchemaMigrationTest {
                 .param("now", NOW)
                 .param("staffId", staffId)
                 .update();
+    }
+
+    // 以下は 006 の審査の目安に使う3項目（V5。006 data-model.md 1、tasks T004）
+
+    @Test
+    void FlywayがV5を当てている() {
+        Boolean success =
+                jdbcClient
+                        .sql("SELECT success FROM flyway_schema_history WHERE version = '5'")
+                        .query(Boolean.class)
+                        .single();
+
+        assertThat(success).isTrue();
+    }
+
+    @Test
+    void 目安の3列は決めた型になっている() {
+        var columns =
+                jdbcClient
+                        .sql(
+                                """
+                                SELECT column_name, data_type, numeric_precision, numeric_scale, is_nullable
+                                FROM information_schema.columns
+                                WHERE table_name = 'card_application'
+                                  AND column_name IN ('desired_credit_limit', 'other_monthly_repayment', 'years_of_service')
+                                ORDER BY column_name
+                                """)
+                        .query((rs, i) ->
+                                rs.getString(1)
+                                        + ":"
+                                        + rs.getString(2)
+                                        + ":"
+                                        + rs.getString(3)
+                                        + ":"
+                                        + rs.getString(4)
+                                        + ":"
+                                        + rs.getString(5))
+                        .list();
+
+        assertThat(columns)
+                .containsExactly(
+                        "desired_credit_limit:numeric:3:0:YES",
+                        "other_monthly_repayment:numeric:7:0:YES",
+                        "years_of_service:smallint:16:0:YES");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 0, 0", "999, 9999999, 80", "50, 20000, 3"})
+    void 目安の3列は範囲の中なら入る(int limit, int repayment, int years) {
+        assertThat(insertWithGuideFields(limit, repayment, years)).isEqualTo("A00000001");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0,    0,        0",
+        "1000, 0,        0",
+        "1,    -1,       0",
+        "1,    10000000, 0",
+        "1,    0,        -1",
+        "1,    0,        81",
+    })
+    void 目安の3列は範囲の外なら入らない(int limit, int repayment, int years) {
+        assertThatThrownBy(() -> insertWithGuideFields(limit, repayment, years))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 目安の3列がすべてNULLなら入る() {
+        // この機能より前の申込（006 spec エッジケース）
+        assertThat(insertWithGuideFields(null, null, null)).isEqualTo("A00000001");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            nullValues = "NULL",
+            value = {
+                "NULL, 0,    3",
+                "50,   NULL, 3",
+                "50,   0,    NULL",
+                "NULL, NULL, 3",
+                "NULL, 0,    NULL",
+                "50,   NULL, NULL",
+            })
+    void 目安の3列は一部だけNULLなら入らない(Integer limit, Integer repayment, Integer years) {
+        assertThatThrownBy(() -> insertWithGuideFields(limit, repayment, years))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private String insertWithGuideFields(Integer limit, Integer repayment, Integer years) {
+        return jdbcClient
+                .sql(
+                        """
+                        INSERT INTO card_application
+                          (name_kanji, name_kana, birth_date, annual_income, employer_name,
+                           phone_number, status, applied_at, updated_at,
+                           desired_credit_limit, other_monthly_repayment, years_of_service)
+                        VALUES ('テスト 太郎', 'テスト　タロウ', DATE '1990-04-01', 300,
+                                'テスト株式会社', '0000000000', 'APPLIED', :now, :now,
+                                :limit, :repayment, :years)
+                        RETURNING application_number
+                        """)
+                .param("now", NOW)
+                .param("limit", limit, java.sql.Types.NUMERIC)
+                .param("repayment", repayment, java.sql.Types.NUMERIC)
+                .param("years", years, java.sql.Types.SMALLINT)
+                .query(String.class)
+                .single();
     }
 
     private String insertApplication(String nameKanji, int annualIncome, String phoneNumber) {

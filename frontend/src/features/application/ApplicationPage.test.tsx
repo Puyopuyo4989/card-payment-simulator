@@ -21,6 +21,8 @@ vi.mock('./api', () => ({
   changeStatus: vi.fn(),
   correct: vi.fn(),
   statusCounts: vi.fn(),
+  // 006：詳細は目安も読む。ここでは目安を見ないので、読めない（unexpectedError）として扱う
+  screeningGuide: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
 }))
 // 004：申込管理はログインが要る。今までのテストは、ログインしている状態（getMe が success）で動かす
 vi.mock('../auth/api', () => ({
@@ -40,6 +42,9 @@ const registered: ApplicationDetail = {
   annualIncome: 450,
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  desiredCreditLimit: 50,
+  otherMonthlyRepayment: 0,
+  yearsOfService: 3,
   status: 'APPLIED',
   appliedAt: '2026-11-25T01:30:00Z',
   updatedAt: '2026-11-25T01:30:00Z',

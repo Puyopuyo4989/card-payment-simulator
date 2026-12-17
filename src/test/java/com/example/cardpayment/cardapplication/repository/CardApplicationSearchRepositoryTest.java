@@ -43,7 +43,10 @@ class CardApplicationSearchRepositoryTest {
                 LocalDate.of(1990, 4, 1),
                 new BigDecimal("450"),
                 "テスト株式会社",
-                "0000000000");
+                "0000000000",
+                new BigDecimal("50"),
+                BigDecimal.ZERO,
+                3);
     }
 
     /** A00000001：カナにタロウ、A00000002：どこにもタロウなし、A00000003：漢字にタロウ。 */

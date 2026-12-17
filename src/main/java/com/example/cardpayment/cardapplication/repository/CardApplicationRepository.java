@@ -7,6 +7,7 @@ import com.example.cardpayment.cardapplication.domain.StatusCount;
 import com.example.cardpayment.cardapplication.domain.StatusHistoryEntry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -30,7 +31,8 @@ public class CardApplicationRepository {
     private static final String SELECT_COLUMNS =
             """
             SELECT application_number, name_kanji, name_kana, birth_date, annual_income, employer_name,
-                   phone_number, status, applied_at, updated_at, version
+                   phone_number, desired_credit_limit, other_monthly_repayment, years_of_service,
+                   status, applied_at, updated_at, version
               FROM card_application
             """;
 
@@ -50,9 +52,11 @@ public class CardApplicationRepository {
                         """
                         INSERT INTO card_application
                           (name_kanji, name_kana, birth_date, annual_income, employer_name,
-                           phone_number, status, applied_at, updated_at)
+                           phone_number, desired_credit_limit, other_monthly_repayment, years_of_service,
+                           status, applied_at, updated_at)
                         VALUES (:nameKanji, :nameKana, :birthDate, :annualIncome, :employerName,
-                                :phoneNumber, :status, :now, :now)
+                                :phoneNumber, :desiredCreditLimit, :otherMonthlyRepayment, :yearsOfService,
+                                :status, :now, :now)
                         RETURNING application_number
                         """)
                 .param("nameKanji", application.nameKanji())
@@ -61,6 +65,10 @@ public class CardApplicationRepository {
                 .param("annualIncome", application.annualIncome())
                 .param("employerName", application.employerName())
                 .param("phoneNumber", application.phoneNumber())
+                // 006 の3項目。null（この機能より前と同じ形）でも型が決まるよう、型を指定する
+                .param("desiredCreditLimit", application.desiredCreditLimit(), Types.NUMERIC)
+                .param("otherMonthlyRepayment", application.otherMonthlyRepayment(), Types.NUMERIC)
+                .param("yearsOfService", application.yearsOfService(), Types.SMALLINT)
                 .param("status", ApplicationStatus.APPLIED.name())
                 .param("now", toDb(now))
                 .query(String.class)
@@ -224,6 +232,9 @@ public class CardApplicationRepository {
                 rs.getBigDecimal("annual_income"),
                 rs.getString("employer_name"),
                 rs.getString("phone_number"),
+                rs.getBigDecimal("desired_credit_limit"),
+                rs.getBigDecimal("other_monthly_repayment"),
+                rs.getObject("years_of_service", Integer.class),
                 ApplicationStatus.valueOf(rs.getString("status")),
                 fromDb(rs, "applied_at"),
                 fromDb(rs, "updated_at"),

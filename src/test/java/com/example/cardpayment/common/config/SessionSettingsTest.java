@@ -130,7 +130,10 @@ class SessionSettingsTest {
                                 LocalDate.of(1990, 4, 1),
                                 new BigDecimal("450"),
                                 "テスト株式会社",
-                                "0000000000"),
+                                "0000000000",
+                                new BigDecimal("50"),
+                                BigDecimal.ZERO,
+                                3),
                         Instant.parse("2026-12-04T01:30:00Z"));
         LoggedIn loggedIn = login();
 

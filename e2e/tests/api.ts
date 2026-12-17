@@ -51,6 +51,10 @@ export async function createReviewingApplication(request: APIRequestContext) {
       annualIncome: '450',
       employerName: 'テスト株式会社',
       phoneNumber: '0000000000',
+      // 006 の3項目（架空の値。006 research.md R8）
+      desiredCreditLimit: '50',
+      otherMonthlyRepayment: '0',
+      yearsOfService: '3',
     },
     201,
   )

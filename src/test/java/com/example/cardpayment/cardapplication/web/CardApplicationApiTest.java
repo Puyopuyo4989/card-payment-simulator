@@ -48,7 +48,8 @@ class CardApplicationApiTest {
     private static final String VALID_REQUEST =
             """
             {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
-             "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000"}
+             "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000",
+             "desiredCreditLimit":"50","otherMonthlyRepayment":"0","yearsOfService":"3"}
             """;
 
     private static final String CORRECTION_REQUIRED = "承認・否決を変えるときは、先に「審査中」に差し戻してください";
@@ -107,7 +108,8 @@ class CardApplicationApiTest {
                 register(
                         """
                         {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
-                         "annualIncome":450,"employerName":"テスト株式会社","phoneNumber":"0000000000"}
+                         "annualIncome":450,"employerName":"テスト株式会社","phoneNumber":"0000000000",
+                         "desiredCreditLimit":50,"otherMonthlyRepayment":0,"yearsOfService":3}
                         """);
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
@@ -141,7 +143,8 @@ class CardApplicationApiTest {
                 register(
                         """
                         {"nameKanji":"","nameKana":"てすと","birthDate":"2026-02-30",
-                         "annualIncome":"10000","employerName":"テスト株式会社","phoneNumber":"03-0000-0000"}
+                         "annualIncome":"10000","employerName":"テスト株式会社","phoneNumber":"03-0000-0000",
+                         "desiredCreditLimit":"50","otherMonthlyRepayment":"0","yearsOfService":"3"}
                         """);
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -824,6 +827,102 @@ class CardApplicationApiTest {
         assertThat(before).hasSize(4);
         assertThat(historyRows(result).subList(0, 4)).isEqualTo(before);
         json.extractingPath("$.history[3].rejectionReason").isEqualTo("テスト用の否決理由");
+    }
+
+    // 006 の審査の目安に使う3項目（006 contracts 1・2、tasks T011）
+
+    @Test
+    void 目安の3項目を付けて登録すると詳細に整数で返す() {
+        var result =
+                register(
+                        """
+                        {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
+                         "annualIncome":"300","employerName":"テスト株式会社","phoneNumber":"0000000000",
+                         "desiredCreditLimit":"80","otherMonthlyRepayment":"20000","yearsOfService":"3"}
+                        """);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result)
+                .body()
+                .asString()
+                .contains(
+                        "\"desiredCreditLimit\":80",
+                        "\"otherMonthlyRepayment\":20000",
+                        "\"yearsOfService\":3");
+        assertThat(getDetail("A00000001"))
+                .body()
+                .asString()
+                .contains(
+                        "\"desiredCreditLimit\":80",
+                        "\"otherMonthlyRepayment\":20000",
+                        "\"yearsOfService\":3");
+    }
+
+    @Test
+    void 目安の3項目がない登録は400で3項目の必須のメッセージを返す() {
+        var result =
+                register(
+                        """
+                        {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
+                         "annualIncome":"300","employerName":"テスト株式会社","phoneNumber":"0000000000"}
+                        """);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("desiredCreditLimit", "otherMonthlyRepayment", "yearsOfService");
+        json.extractingPath("$.errors[*].message")
+                .asArray()
+                .containsExactly(
+                        "希望する利用枠を入力してください",
+                        "ほかの借入の毎月の返済額を入力してください（借入がないときは0）",
+                        "勤続年数を入力してください（1年未満は0）");
+        assertThat(countApplications()).isZero();
+    }
+
+    @Test
+    void この機能より前の申込の詳細は目安の3項目がnull() {
+        jdbcClient
+                .sql(
+                        """
+                        INSERT INTO card_application
+                          (name_kanji, name_kana, birth_date, annual_income, employer_name,
+                           phone_number, status, applied_at, updated_at)
+                        VALUES ('テスト 太郎', 'テスト　タロウ', DATE '1990-04-01', 450,
+                                'テスト株式会社', '0000000000', 'APPLIED', :now, :now)
+                        """)
+                .param(
+                        "now",
+                        OffsetDateTime.ofInstant(TestClockConfiguration.START, ZoneOffset.UTC))
+                .update();
+
+        var result = getDetail("A00000001");
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        var json = assertThat(result).bodyJson();
+        json.hasPathSatisfying("$.desiredCreditLimit", value -> assertThat(value).isNull());
+        json.hasPathSatisfying("$.otherMonthlyRepayment", value -> assertThat(value).isNull());
+        json.hasPathSatisfying("$.yearsOfService", value -> assertThat(value).isNull());
+    }
+
+    @Test
+    void 状態の変更と差し戻しの返事にも目安の3項目が入り目安は入らない() {
+        registerUnderReview();
+        var approved = changeStatus("A00000001", approve("1"));
+        var corrected = correct("A00000001", correction("2"));
+
+        for (var result : List.of(approved, corrected)) {
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(result)
+                    .body()
+                    .asString()
+                    .contains(
+                            "\"desiredCreditLimit\":50",
+                            "\"otherMonthlyRepayment\":0",
+                            "\"yearsOfService\":3")
+                    .doesNotContain("\"level\"", "\"reason\"");
+        }
     }
 
     // 5. 登録・変更しないもの（spec FR-006。tasks.md T075）

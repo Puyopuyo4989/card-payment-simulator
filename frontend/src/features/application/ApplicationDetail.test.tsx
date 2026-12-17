@@ -2,13 +2,15 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import ApplicationDetail from './ApplicationDetail'
-import { changeStatus, correct, getDetail } from './api'
+import { changeStatus, correct, getDetail, screeningGuide } from './api'
+import { SessionExpiredContext } from './sessionExpired'
 import type { ApplicationDetail as Detail } from './types'
 
 vi.mock('./api', () => ({
   getDetail: vi.fn(),
   changeStatus: vi.fn(),
   correct: vi.fn(),
+  screeningGuide: vi.fn(),
 }))
 
 const getDetailMock = vi.mocked(getDetail)
@@ -22,6 +24,9 @@ const rejected: Detail = {
   annualIncome: 9999,
   employerName: 'テスト株式会社',
   phoneNumber: '0000000000',
+  desiredCreditLimit: 80,
+  otherMonthlyRepayment: 20000,
+  yearsOfService: 3,
   status: 'REJECTED',
   appliedAt: '2026-11-25T01:30:00Z',
   updatedAt: '2026-11-25T03:10:00Z',
@@ -46,9 +51,19 @@ const rejected: Detail = {
   ],
 }
 
+const CAUTION_REASON =
+  '希望する利用枠（800,000円）は、返済に回せる額（2,760,000円）の5分の1を超え、3分の1以下です。'
+const screeningGuideMock = vi.mocked(screeningGuide)
+
 beforeEach(() => {
   getDetailMock.mockReset()
   getDetailMock.mockResolvedValue({ kind: 'success', result: rejected })
+  // 006：詳細は目安も読む（tasks T020 の (c)）
+  screeningGuideMock.mockReset()
+  screeningGuideMock.mockResolvedValue({
+    kind: 'success',
+    result: { level: 'CAUTION', reason: CAUTION_REASON },
+  })
   vi.mocked(changeStatus).mockReset()
   vi.mocked(correct).mockReset()
 })
@@ -79,6 +94,10 @@ test('申込番号の詳細を読み、全項目・状態・日時（日本時�
     年収: '9,999万円',
     勤務先名: 'テスト株式会社',
     電話番号: '0000000000',
+    // 006 で足した3項目（2026-12-17 にユーザーが決定。006 spec SC-007）
+    希望する利用枠: '80万円',
+    ほかの借入の毎月の返済額: '20,000円',
+    勤続年数: '3年',
     状態: '否決',
     申込日時: '2026/11/25 10:30',
     更新日時: '2026/11/25 12:10',
@@ -494,6 +513,124 @@ test('詳細を読み込めなかったときはメッセージを出す', async
     '詳細を読み込めませんでした。もう一度お試しください',
   )
   expect(screen.getByRole('button', { name: '一覧に戻る' })).toBeInTheDocument()
+})
+
+// 006 審査の目安（006 spec FR-001・FR-002・FR-005・FR-006、research.md R2・R7、tasks T020）
+
+test('目安に使う3項目を、利用枠は万円・返済は円・勤続は年で出す', async () => {
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  const summary = summaryOf(container)
+  expect(summary['希望する利用枠']).toBe('80万円')
+  expect(summary['ほかの借入の毎月の返済額']).toBe('20,000円')
+  expect(summary['勤続年数']).toBe('3年')
+})
+
+test('長い項目名は、言葉の切れ目（ほかの／借入の／毎月の／返済額、希望する／利用枠）でだけ折り返せる', async () => {
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  const terms = within(
+    container.querySelector('dl.summary') as HTMLElement,
+  ).getAllByRole('term')
+  const term = (text: string) =>
+    terms.find((dt) => dt.textContent === text)?.innerHTML
+  // 狭い画面で文字を大きくしたときだけ、<wbr> の位置で折り返す（001 FR-023。index.css の .detail-summary dt）
+  expect(term('ほかの借入の毎月の返済額')).toBe(
+    'ほかの<wbr>借入の<wbr>毎月の<wbr>返済額',
+  )
+  expect(term('希望する利用枠')).toBe('希望する<wbr>利用枠')
+})
+
+test('3項目がない申込（この機能より前）は、3つとも「未登録」と出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: {
+      ...rejected,
+      desiredCreditLimit: null,
+      otherMonthlyRepayment: null,
+      yearsOfService: null,
+    },
+  })
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  await screen.findByRole('heading', { name: '申込番号 A00000001' })
+  const summary = summaryOf(container)
+  expect(summary['希望する利用枠']).toBe('未登録')
+  expect(summary['ほかの借入の毎月の返済額']).toBe('未登録')
+  expect(summary['勤続年数']).toBe('未登録')
+})
+
+test('目安の区切りを、申込の項目のすぐあと（変更履歴の前）に出し、申込番号で目安を読む', async () => {
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  const guide = await screen.findByRole('region', { name: '審査の目安' })
+  expect(await within(guide).findByText('要注意')).toBeInTheDocument()
+  expect(screeningGuideMock).toHaveBeenCalledWith('A00000001')
+  const summary = container.querySelector('dl.summary') as HTMLElement
+  // 変更履歴が長い申込でも、目安が下に押し出されないよう、申込の項目のすぐ下に置く（2026-12-17 にユーザーが決定）
+  expect(summary.nextElementSibling).toBe(guide)
+  const history = screen.getByRole('heading', { name: '変更履歴' })
+  expect(
+    guide.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+test('目安を読み込めなくても、詳細の項目・変更履歴・状態の変更のフォームは出す', async () => {
+  getDetailMock.mockResolvedValue({
+    kind: 'success',
+    result: applied,
+  })
+  screeningGuideMock.mockResolvedValue({ kind: 'unexpectedError' })
+  const { container } = render(
+    <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />,
+  )
+
+  const guide = await screen.findByRole('region', { name: '審査の目安' })
+  expect(
+    await within(guide).findByText('審査の目安を表示できませんでした'),
+  ).toBeInTheDocument()
+  expect(summaryOf(container)['氏名（漢字）']).toBe('テスト 太郎')
+  expect(screen.getByText('変更履歴はありません')).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: '審査中にする' }),
+  ).toBeInTheDocument()
+})
+
+test('状態を変えたあと、目安は読み直さない（目安は状態で変わらない）', async () => {
+  const user = userEvent.setup()
+  getDetailMock.mockResolvedValue({ kind: 'success', result: applied })
+  vi.mocked(changeStatus).mockResolvedValue({
+    kind: 'success',
+    result: { ...applied, status: 'UNDER_REVIEW', version: 1 },
+  })
+  render(<ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />)
+
+  await user.click(await screen.findByRole('button', { name: '審査中にする' }))
+  await screen.findByText('審査中に変更しました')
+
+  expect(screeningGuideMock).toHaveBeenCalledTimes(1)
+})
+
+test('目安が unauthorized を返すと、ログインの期限切れを知らせる', async () => {
+  const onSessionExpired = vi.fn()
+  screeningGuideMock.mockResolvedValue({ kind: 'unauthorized' })
+  render(
+    <SessionExpiredContext.Provider value={onSessionExpired}>
+      <ApplicationDetail applicationNumber="A00000001" onBack={vi.fn()} />
+    </SessionExpiredContext.Provider>,
+  )
+
+  await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1))
 })
 
 // 状態の変更とのつながり（US3。tasks.md T058）

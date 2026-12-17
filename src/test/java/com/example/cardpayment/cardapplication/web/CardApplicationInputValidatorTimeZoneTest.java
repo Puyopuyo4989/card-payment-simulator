@@ -36,7 +36,15 @@ class CardApplicationInputValidatorTimeZoneTest {
     private static boolean accepts(CardApplicationInputValidator validator, String birthDate) {
         var request =
                 new CardApplicationRequest(
-                        "テスト 太郎", "テスト　タロウ", birthDate, "450", "テスト株式会社", "0000000000");
+                        "テスト 太郎",
+                        "テスト　タロウ",
+                        birthDate,
+                        "450",
+                        "テスト株式会社",
+                        "0000000000",
+                        "50",
+                        "0",
+                        "3");
         return catchThrowableOfType(
                         InputValidationException.class, () -> validator.validate(request))
                 == null;

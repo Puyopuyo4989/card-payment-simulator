@@ -14,6 +14,9 @@ import java.time.LocalDate;
  * @param annualIncome 年収（万円、小数なし）
  * @param employerName 勤務先名
  * @param phoneNumber 電話番号
+ * @param desiredCreditLimit 希望する利用枠（万円、小数なし）。006 より前の申込は null（006 spec エッジケース）
+ * @param otherMonthlyRepayment ほかの借入の毎月の返済額（円、小数なし）。006 より前の申込は null
+ * @param yearsOfService 勤続年数（年）。006 より前の申込は null
  * @param status 今の状態
  * @param appliedAt 申込日時
  * @param updatedAt 更新日時
@@ -27,6 +30,9 @@ public record CardApplication(
         BigDecimal annualIncome,
         String employerName,
         String phoneNumber,
+        BigDecimal desiredCreditLimit,
+        BigDecimal otherMonthlyRepayment,
+        Integer yearsOfService,
         ApplicationStatus status,
         Instant appliedAt,
         Instant updatedAt,
@@ -108,6 +114,9 @@ public record CardApplication(
                 annualIncome,
                 employerName,
                 phoneNumber,
+                desiredCreditLimit,
+                otherMonthlyRepayment,
+                yearsOfService,
                 to,
                 appliedAt,
                 now,

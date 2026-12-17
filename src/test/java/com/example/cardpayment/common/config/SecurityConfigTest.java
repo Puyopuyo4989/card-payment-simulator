@@ -43,7 +43,8 @@ class SecurityConfigTest {
     private static final String VALID_APPLICATION =
             """
             {"nameKanji":"テスト 太郎","nameKana":"テスト　タロウ","birthDate":"1990-04-01",
-             "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000"}
+             "annualIncome":"450","employerName":"テスト株式会社","phoneNumber":"0000000000",
+             "desiredCreditLimit":"50","otherMonthlyRepayment":"0","yearsOfService":"3"}
             """;
     private static final String STATUS_CHANGE =
             """
@@ -71,7 +72,10 @@ class SecurityConfigTest {
                                 LocalDate.of(1990, 4, 1),
                                 new BigDecimal("450"),
                                 "テスト株式会社",
-                                "0000000000"),
+                                "0000000000",
+                                new BigDecimal("50"),
+                                BigDecimal.ZERO,
+                                3),
                         Instant.parse("2026-12-03T01:30:00Z"));
     }
 

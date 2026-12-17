@@ -15,6 +15,9 @@ Key Entities、Assumptions を変更。[004 spec](../004-staff-auth/spec.md) の
 **Updated**: 2026-12-11（005 で、一覧の上に状態ごとの件数を出し、一覧に「担当分のみ」の絞り込みを足した。この spec の要件は変えていない（一覧の動き FR-007〜FR-013・FR-023・FR-024 はそのまま）。
 [005 spec](../005-application-list-overview/spec.md)。ブランチ `feature/application-list-overview`）
 
+**Updated**: 2026-12-17（006 で、審査の目安に使う3項目（希望する利用枠・ほかの借入の毎月の返済額・勤続年数）を、登録と詳細に足した。FR-001 の6項目は9項目になり、US1 の受け入れの条件の6項目も9項目にそろう。
+この spec のほかの要件の文は変えていない。[006 spec](../006-screening-guide/spec.md)。ブランチ `feature/screening-guide`）
+
 **Status**: Draft
 
 **Input**: User description: "クレジットカードの申込管理機能。カード会社の担当者が、カードの申込を登録し、審査の進み具合を管理できるようにする。"

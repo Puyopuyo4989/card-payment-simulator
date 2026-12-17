@@ -13,6 +13,8 @@ vi.mock('./features/application/api', () => ({
   changeStatus: vi.fn(),
   // 005：一覧は件数も読む。ここでは件数を見ないので、読めない（unexpectedError）として扱う（tasks T007）
   statusCounts: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
+  // 006：詳細は目安も読む。ここでは目安を見ないので、読めない（unexpectedError）として扱う
+  screeningGuide: vi.fn(() => Promise.resolve({ kind: 'unexpectedError' })),
 }))
 // 004：申込管理はログインが要る。ここでは、ログインしている状態（getMe が success）で動かす（tasks T024）
 vi.mock('./features/auth/api', () => ({
@@ -172,6 +174,9 @@ describe('選んでいる「申込管理」タブを押したとき', () => {
     annualIncome: 450,
     employerName: 'テスト株式会社',
     phoneNumber: '0000000000',
+    desiredCreditLimit: 50,
+    otherMonthlyRepayment: 0,
+    yearsOfService: 3,
     updatedAt: '2026-11-25T01:30:00Z',
     version: 0,
     history: [],
