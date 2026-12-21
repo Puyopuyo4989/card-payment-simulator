@@ -135,8 +135,15 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 - [x] T008 [US2] `.env.example` に `AWS_LOGS_REGION` を足す。値は例の値だけにし、「ロググループのあるリージョン。本番では必須（ないと compose が止まる）。手順書 docs/log-monitoring-setup.md」の説明をコメントで書く。
   **完了の条件**：T006 の `.env.example` のテストが通る。実際のリージョン・アカウント ID を書いていない。
   **結果（2026-12-21）**：10本とも通った。値は空のままにし、例のリージョンはコメントにだけ書いた（今の `.env.example` の書き方に合わせた）。
-- [ ] T009 [US2] quickstart.md B の3つ（AWS に送れなくても起動する、DB より先に起動しても ERROR が出ない、同時に止めても ERROR が出ない）を手元で確かめる。AWS にはつながない。
+- [x] T009 [US2] quickstart.md B の3つ（AWS に送れなくても起動する、DB より先に起動しても ERROR が出ない、同時に止めても ERROR が出ない）を手元で確かめる。AWS にはつながない。
   **完了の条件**：3つの結果（WARN・ERROR の件数を含む）を、このタスクの下に書いた。research R3・R5 と違う結果が出たら、止めて人に報告する。
+  **結果（2026-12-21、作業環境の Docker 29.10.1）**：research R3・R5 と同じ結果だった。
+  - AWS に送れなくても起動する：送り先を `http://127.0.0.1:9` にして `alpine` を起動した。`non-blocking`（`max-buffer-size=4m` つき）は起動した（終了コード 0）。比べるために `blocking` でも流すと、起動しなかった（終了コード 125、EC2 の権限を取れない）。
+    なお、`max-buffer-size` は `non-blocking` のときしか付けられない（`blocking` と組み合わせると Docker が弾く）。
+  - DB より先に起動しても ERROR が出ない：jar を `logstash` の形と DB を待つ設定（60000）で起動し、12秒後に DB を起動した。アプリは DB を待って起動した（約15秒）。WARN 0件・ERROR 0件。ログはすべて1行1件の JSON だった。
+    1回目は、空の DB に最初の担当者の値を渡さなかったため、担当者の設定の誤りでアプリが止まった（確かめ方の誤り。DB を待つところは動いていた）。架空の担当者の値を渡してやり直した。
+  - 同時に止めても ERROR が出ない：アプリへの SIGTERM と DB の停止を同時に行った。WARN 0件・ERROR 0件。
+  - ついでに確かめたこと：`logstash` の形でも、日本語はそのまま出る（`\uXXXX` に置きかわらない）。最初の担当者の名前（架空）はログに出なかった。
 
 **Checkpoint**: ここまでで、リポジトリの側の変更は終わる。ただし、人の AWS の設定（T015）の前にマージ・デプロイしてはならない（research R8 の1〜3）。
 
@@ -148,7 +155,7 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 
 **Independent Test**: 手順書だけを読んで、AWS の設定を最初から最後まで行える（spec SC-007）。EC2 では quickstart.md C5〜C8 で確かめる（T017）。
 
-- [ ] T010 [US3] `docs/log-monitoring-setup.md` を新しく作る（spec FR-013・FR-014・FR-015、research R8・R9）。少なくとも次を書く：
+- [x] T010 [US3] `docs/log-monitoring-setup.md` を新しく作る（spec FR-013・FR-014・FR-015、research R8・R9）。少なくとも次を書く：
   - 設定の順番：デプロイの前（1 ロググループ `/card-payment-simulator/app`・保存期間30日、2 IAM のインラインポリシー `logs:CreateLogStream`・`logs:PutLogEvents` を `arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/card-payment-simulator/app:*` にだけ、3 EC2 の `.env` に `AWS_LOGS_REGION`）と、デプロイの後（4 SNS のトピックとメールの宛先・確認のリンク、5 メトリクスフィルター・アラーム）
   - 5 の値は data-model.md と contracts/error-alert.md のとおり：パターン `{ $.level = "ERROR" }`、名前空間 `CardPaymentSimulator`、メトリクス名 `AppErrorCount`、値 `1`、既定値は空、統計は合計・期間5分・1以上・1回中1回、欠落データは「良好（notBreaching）」、ALARM のときだけ SNS に送る、アラームの説明に見るロググループの名前を書く
   - AWS の設定のあとに、アプリのコンテナを作り直すこと（`docker compose -f compose.prod.yaml up -d --force-recreate app`。research R3）
@@ -157,13 +164,20 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
   - やめるときの手順：5 → 4 → 3 → 2 → 1 の逆の順で外し、`compose.prod.yaml` の logging を戻してデプロイする。外したあと、ロググループ・アラーム・カスタムメトリクス・SNS のトピックが残っていないことを画面で見る（research R8）
   - 料金の見積もり：research R9 の表。確かめていない金額は「未確認」と書く（spec FR-014）
   **完了の条件**：上の項目がすべて入っている。本番の環境に固有の値（リージョン・アカウント ID・メールアドレス・ARN）を書いていない（`git grep` で `@`・12桁の数字・`arn:aws` を探して、置きかえる値だけであることを確かめた）。
-- [ ] T011 [P] [US3] `docs/adr/0021-ログと監視.md` を新しく作り（状態は Accepted、2026-12-21 に人が決定）、`docs/adr/README.md` の一覧に足す。今の ADR（0009・0015 など）の形（状態・背景・決定・検討した他の案・結果）に合わせる。少なくとも次を書く：
+  **結果（2026-12-21）**：
+  - `docs/log-monitoring-setup.md` を作った。順番（マージの前・後）、1〜5 の設定の値、コンテナの作り直し、確かめ方、やめるとき、料金の見積もりを書いた。
+  - C5 の ERROR の出し方は、AWS の CLI で確かめ用のストリームに ERROR の形のログを1件書く方法にした（アプリに手を入れずに、数える → アラーム → メールを確かめられる）。送るところは C1 で確かめる。コマンドの JSON が正しく読めることは手元で確かめた。
+  - AWS の画面のメニューの名前は、画面を見て確かめていない（未確認と手順書に書いた）。
+  - 新しいファイルは git の管理前なので、`git grep` ではなく `grep` で探した。見つかったのは IAM のポリシーの例の `arn:aws:logs:<REGION>:<ACCOUNT_ID>:…` だけで、置きかえる値だった。
+- [x] T011 [P] [US3] `docs/adr/0021-ログと監視.md` を新しく作り（状態は Accepted、2026-12-21 に人が決定）、`docs/adr/README.md` の一覧に足す。今の ADR（0009・0015 など）の形（状態・背景・決定・検討した他の案・結果）に合わせる。少なくとも次を書く：
   - 決定：アプリのログを Docker の `awslogs`（`non-blocking`）で CloudWatch Logs に送り、30日残す（research R2・R3）。本番だけログを JSON（`logstash`）にする（R4）。本番だけ起動のときに DB を最大60秒待つ（R5）。ERROR をメトリクスフィルターで数え、アラームと SNS でメールを送る。欠落データは良好として扱う（R7）。DB のログは送らない（spec FR-005）
   - 検討した他の案：research R2・R4・R5・R7 の「ほかの案」
   - 悪い影響（弱点）として、次を書く：「ログが来ないときは良好として扱うので、アプリが落ちてログが出なくなったときは知らせが来ない。気づくには、外から動いているかを見に行く仕組み（今回は入れない）が必要」（plan「人が決めたこと」3）
   **完了の条件**：上の3つが入っていて、一覧からリンクで辿れる。
-- [ ] T012 [P] [US3] `README.md` の「ドキュメント」に、`docs/log-monitoring-setup.md` へのリンクを1行足す。
+  **結果（2026-12-21）**：決定・検討した他の案・悪い影響（指定の弱点の文を含む）を書き、`docs/adr/README.md` の一覧に足した。
+- [x] T012 [P] [US3] `README.md` の「ドキュメント」に、`docs/log-monitoring-setup.md` へのリンクを1行足す。
   **完了の条件**：リンク先があり、ほかの行は変えていない。
+  **結果（2026-12-21）**：1行足した。ほかの行は変えていない。
 
 **Checkpoint**: ここまでで、リポジトリの変更はすべて終わる。
 

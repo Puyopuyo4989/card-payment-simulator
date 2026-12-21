@@ -1,0 +1,177 @@
+# 本番のログと ERROR の知らせの設定の手順（人が行う）
+
+本番（EC2）のアプリのログを CloudWatch Logs に送り、ERROR が出たらメールで知らせるための、AWS の設定の手順。
+決めたことと理由は [ADR 0021](adr/0021-ログと監視.md) と [specs/007-log-monitoring](../specs/007-log-monitoring/research.md) にある。
+
+- AWS の設定は人が行う（constitution「権限が要る操作は人が行う」）。
+- `<REGION>`・`<ACCOUNT_ID>`・`<EC2_ROLE_NAME>`・`<EMAIL>` は置きかえる値。**本物の値をリポジトリに書かない**（リポジトリは Public。constitution 原則IV・VII）。
+- AWS の画面のメニューの名前は、2026-12-21 の時点で画面を見て確かめていない（未確認）。名前が違っていたら、この手順書を直す。
+
+## 順番
+
+| 順番 | 設定 | いつ |
+|---|---|---|
+| 1 | ロググループ | **マージの前** |
+| 2 | EC2 のロールに、ログを送る権限を足す | **マージの前** |
+| 3 | EC2 の `.env` に `AWS_LOGS_REGION` を足す | **マージの前** |
+| 4 | SNS のトピックとメールの宛先 | マージの後でよい |
+| 5 | メトリクスフィルターとアラーム | マージの後でよい |
+| 6 | 確かめる | 4・5 の後 |
+
+1〜3 を忘れてマージすると、デプロイが失敗する（3 がないと compose が止まる）。そのときも、前のアプリは動き続ける。
+1〜3 を済ませてから、GitHub の Actions で deploy のジョブを流し直す。
+
+1・2 の前にデプロイされても、アプリは起動する（ログを送る方式を `non-blocking` にしているため）。ただし、その間のログは送られない。
+1・2 を済ませたら、次の「アプリのコンテナを作り直す」を行う。
+
+## 1. ロググループを作る（マージの前）
+
+CloudWatch の画面 → ロググループ → ロググループを作成。
+
+| 項目 | 値 |
+|---|---|
+| 名前 | `/card-payment-simulator/app` |
+| 保存期間 | 30日（1か月） |
+
+保存期間を付けないと、ログが無期限に残り、料金がかさむ。
+
+## 2. EC2 のロールに、ログを送る権限を足す（マージの前）
+
+IAM の画面 → ロール → 今の EC2 に付いているロール（SSM のために作ったもの。ADR 0009）→ 許可を追加 → インラインポリシーを作成。
+EC2 に付けられるロールは1つだけなので、新しいロールは作らない。
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/card-payment-simulator/app:*"
+    }
+  ]
+}
+```
+
+- この2つの操作と、このロググループだけを許す。ロググループを作る権限（`logs:CreateLogGroup`）は渡さない。
+- ポリシーの名前は、たとえば `card-payment-simulator-app-logs`。
+
+## 3. EC2 の `.env` に `AWS_LOGS_REGION` を足す（マージの前）
+
+SSM のセッションマネージャーで EC2 に入り、`/opt/card-payment-simulator/.env` の最後に1行足す。
+
+```bash
+echo 'AWS_LOGS_REGION=<REGION>' | sudo tee -a /opt/card-payment-simulator/.env
+grep '^AWS_LOGS_REGION=' /opt/card-payment-simulator/.env
+```
+
+`<REGION>` は、1 のロググループを作ったリージョン（例：東京なら `ap-northeast-1`）。
+
+## アプリのコンテナを作り直す（1〜3 とデプロイの後）
+
+Docker は、ログを送る権限を、コンテナを起動したときに読む。権限を足す前に起動したコンテナは、作り直すまで送らないことがある（未確認。作り直せば確実）。
+
+```bash
+cd /opt/card-payment-simulator
+export IMAGE_TAG=$(sudo docker inspect --format '{{.Config.Image}}' $(sudo docker compose -f compose.prod.yaml ps -q app) | cut -d: -f2)
+sudo -E docker compose -f compose.prod.yaml up -d --force-recreate app
+```
+
+## 4. SNS のトピックとメールの宛先（マージの後でよい）
+
+SNS の画面 → トピック → トピックの作成。
+
+| 項目 | 値 |
+|---|---|
+| タイプ | スタンダード |
+| 名前 | `card-payment-simulator-alerts` |
+
+作ったトピック → サブスクリプションの作成 → プロトコル「Eメール」、エンドポイント `<EMAIL>`。
+届いた確認のメールの **リンクを押す**。押すまで、知らせは届かない。
+
+## 5. メトリクスフィルターとアラーム（マージの後でよい）
+
+### メトリクスフィルター
+
+CloudWatch の画面 → ロググループ → `/card-payment-simulator/app` → メトリクスフィルター → メトリクスフィルターを作成。
+
+| 項目 | 値 |
+|---|---|
+| フィルターパターン | `{ $.level = "ERROR" }` |
+| フィルター名 | `app-error` |
+| メトリクス名前空間 | `CardPaymentSimulator` |
+| メトリクス名 | `AppErrorCount` |
+| メトリクス値 | `1` |
+| デフォルト値 | **空のまま**（ERROR がないときは何も記録しない） |
+
+本番のログは1行1件の JSON なので、`level` が `ERROR` のログだけを数える。文の中の「error」という言葉では数えない。
+
+### アラーム
+
+CloudWatch の画面 → アラーム → アラームの作成 → メトリクス `CardPaymentSimulator` / `AppErrorCount`。
+
+| 項目 | 値 |
+|---|---|
+| 統計 | 合計（Sum） |
+| 期間 | 5分 |
+| 条件 | 1 以上（>=） |
+| アラームを実行するデータポイント | 1 / 1 |
+| 欠落データの処理 | **欠落データを良好（しきい値を超えていない）として処理** |
+| 通知 | 「アラーム状態」のときだけ、4 のトピックに送る（OK・データ不足では送らない） |
+| 名前 | `card-payment-simulator-app-error` |
+| 説明 | `アプリのログに ERROR が出た。CloudWatch のロググループ /card-payment-simulator/app を見る` |
+
+- **欠落データを「良好」にする**ので、EC2 を止めている間（ログが来ない間）はメールが来ない。何時間・何日止めても同じ。
+- その裏返しで、アプリが落ちてログが出なくなったときも、メールは来ない（ADR 0021 の弱点）。
+- ERROR が出続けても、アラームが ALARM のままならメールは増えない。ERROR のない5分のあと、また ERROR が出たら1通来る。
+- メールには、アラームの名前・説明・時刻・数が入る。ログの中身は入らない。
+
+## 6. 確かめる
+
+[specs/007-log-monitoring/quickstart.md](../specs/007-log-monitoring/quickstart.md) の「C. EC2」の C1〜C10 を行う。結果は [tasks.md](../specs/007-log-monitoring/tasks.md) の T017 に書く。
+
+### C5：ERROR を1件出す方法
+
+アプリに ERROR をわざと出すための画面や API は作らない（constitution 原則VIII）。
+代わりに、AWS の CLI（CloudShell）で、同じロググループに **確かめ用のストリーム** を作り、ERROR の形のログを1件書く。メトリクスフィルターから先（数える → アラーム → メール）を確かめられる。
+
+```bash
+STREAM=manual-check-$(date +%Y%m%d%H%M%S)
+aws logs create-log-stream --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM"
+aws logs put-log-events --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM" \
+  --log-events '[{"timestamp":'"$(date +%s000)"',"message":"{\"level\":\"ERROR\",\"message\":\"manual check\"}"}]'
+date   # 書いた時刻。メールの届いた時刻と比べる（10分以内。spec SC-003）
+```
+
+- 人の AWS のログインの権限で行う（EC2 のロールではない）。
+- アプリからログが届くこと（送るところ）は、C1 で確かめる。
+
+## やめるとき
+
+5 → 4 → 3 → 2 → 1 の逆の順で外す。
+
+1. アラームとメトリクスフィルターを消す。
+2. SNS のサブスクリプションとトピックを消す。
+3. `compose.prod.yaml` の `logging` と、足した環境変数2つを戻す PR を作り、マージしてデプロイする。そのあと、EC2 の `.env` から `AWS_LOGS_REGION` の行を消す。
+4. EC2 のロールから、2 のインラインポリシーを消す。
+5. ロググループを消す。
+
+外したあと、CloudWatch のロググループ・アラーム・メトリクス（`CardPaymentSimulator`）と、SNS のトピックが残っていないことを画面で見る。
+メトリクスは、新しいデータが来なくなってから、しばらく画面に残る（消えるまでの時間は未確認）。
+
+## 料金の見積もり
+
+2026-12-21 に、公式の料金のページ（[CloudWatch](https://aws.amazon.com/cloudwatch/pricing/)、[SNS](https://aws.amazon.com/sns/pricing/)）を読んだ。
+ページに出ていたのは米国東部の値で、**東京リージョンの単価は未確認**。
+
+| 項目 | 使う量（見込み） | 無料の枠 | 枠を超えたときの単価（米国東部） |
+|---|---|---|---|
+| ログの取り込み・保存・Logs Insights の読み取り | 月 10MB 未満（推測） | 3つ合わせて月 5GB | 取り込み 1GB あたり $0.50、保存 1GB あたり $0.03（料金の例から読んだ値） |
+| メトリクスフィルターで作るメトリクス | 1つ | カスタムメトリクス 10個 | 1つあたり月 $0.30（カスタムメトリクスに数えられるかは未確認） |
+| アラーム（標準の解像度） | 1つ | 10個 | 1つあたり月 $0.10 |
+| SNS のメール | 月に数通 | 未確認 | 未確認 |
+
+- 無料の枠に収まれば、月 0 円の見込み。このアカウントで、すでに使っているカスタムメトリクス・アラームの数は未確認。
+- 枠をすべて超えても、メトリクスとアラームで月 $0.40 ほど（円の額は為替によるため未確認）。目安は月 100 円未満（spec SC-006）。
+- 実際の額は、設定してから1か月後の請求で、CloudWatch と SNS の行を見て確かめる。
+- ERROR が出続けるなどで、ログが急に増えると取り込みの料金が増える。すでに用意してある予算のアラート（金額は未確認）で気づく。
