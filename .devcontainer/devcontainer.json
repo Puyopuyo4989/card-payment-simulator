@@ -22,5 +22,8 @@
     "ghcr.io/devcontainers/features/docker-in-docker:4.1.3": {}
   },
   "remoteUser": "vscode",
+  "remoteEnv": {
+    "TZ": "Asia/Tokyo"
+  },
   "postCreateCommand": "bash .devcontainer/post-create.sh"
 }
