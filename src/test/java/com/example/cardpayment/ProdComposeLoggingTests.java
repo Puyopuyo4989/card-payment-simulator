@@ -12,7 +12,8 @@ import org.yaml.snakeyaml.Yaml;
 /**
  * 本番の compose（compose.prod.yaml）のアプリのログの設定（007 contracts/prod-compose-app.md、research.md R2〜R5）。
  *
- * <p>テストは Maven がリポジトリのルートで動かすので、ルートの compose.prod.yaml と .env.example を読む。
+ * <p>リポジトリのルート（pom.xml のある場所）の compose.prod.yaml と .env.example を読む。ルートは、今の場所から上に向かって探すので、 IDE
+ * などでルート以外の場所から動かしても読める。
  */
 class ProdComposeLoggingTests {
 
@@ -66,7 +67,7 @@ class ProdComposeLoggingTests {
 
     @Test
     void envExampleにログのリージョンの項目がある() throws IOException {
-        assertThat(Files.readAllLines(Path.of(".env.example")))
+        assertThat(Files.readAllLines(repositoryRoot().resolve(".env.example")))
                 .anyMatch(line -> line.startsWith("AWS_LOGS_REGION="));
     }
 
@@ -89,10 +90,20 @@ class ProdComposeLoggingTests {
 
     private static Map<String, Object> compose() {
         try {
-            return new Yaml().load(Files.readString(Path.of("compose.prod.yaml")));
+            return new Yaml().load(Files.readString(repositoryRoot().resolve("compose.prod.yaml")));
         } catch (IOException e) {
             throw new IllegalStateException("compose.prod.yaml を読めない", e);
         }
+    }
+
+    /** 今の場所から上に向かって、pom.xml のある場所を探す。 */
+    private static Path repositoryRoot() {
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            if (Files.exists(dir.resolve("pom.xml"))) {
+                return dir;
+            }
+        }
+        throw new IllegalStateException("pom.xml のある場所が見つからない: " + Path.of("").toAbsolutePath());
     }
 
     @SuppressWarnings("unchecked")

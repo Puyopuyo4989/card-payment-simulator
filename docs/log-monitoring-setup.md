@@ -73,7 +73,10 @@ Docker は、ログを送る権限を、コンテナを起動したときに読�
 
 ```bash
 cd /opt/card-payment-simulator
-export IMAGE_TAG=$(sudo docker inspect --format '{{.Config.Image}}' $(sudo docker compose -f compose.prod.yaml ps -q app) | cut -d: -f2)
+# 今動いているアプリのイメージのタグ（コミットのハッシュ）を、compose を通さずに取る。
+# compose.prod.yaml は IMAGE_TAG がないと止まるので、compose の ps では取れない
+export IMAGE_TAG=$(sudo docker ps --filter label=com.docker.compose.service=app --format '{{.Image}}' | cut -d: -f2)
+test -n "$IMAGE_TAG" && echo "$IMAGE_TAG"   # 何も出ないときは、ここで止める
 sudo -E docker compose -f compose.prod.yaml up -d --force-recreate app
 ```
 
@@ -136,9 +139,10 @@ CloudWatch の画面 → アラーム → アラームの作成 → メトリク
 代わりに、AWS の CLI（CloudShell）で、同じロググループに **確かめ用のストリーム** を作り、ERROR の形のログを1件書く。メトリクスフィルターから先（数える → アラーム → メール）を確かめられる。
 
 ```bash
+REGION=<REGION>   # 1 のロググループを作ったリージョン
 STREAM=manual-check-$(date +%Y%m%d%H%M%S)
-aws logs create-log-stream --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM"
-aws logs put-log-events --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM" \
+aws logs create-log-stream --region "$REGION" --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM"
+aws logs put-log-events --region "$REGION" --log-group-name /card-payment-simulator/app --log-stream-name "$STREAM" \
   --log-events '[{"timestamp":'"$(date +%s000)"',"message":"{\"level\":\"ERROR\",\"message\":\"manual check\"}"}]'
 date   # 書いた時刻。メールの届いた時刻と比べる（10分以内。spec SC-003）
 ```

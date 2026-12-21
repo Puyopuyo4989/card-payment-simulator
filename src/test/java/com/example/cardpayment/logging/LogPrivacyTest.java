@@ -47,12 +47,18 @@ class LogPrivacyTest {
     private static final String PHONE = "09000001234";
     private static final String WRONG_PASSWORD = "wrong-pass-log-check-9876";
 
-    /** ログに出てはならない値。担当者名・パスワードを含む（spec FR-001）。 */
+    /**
+     * ログに出てはならない値。担当者名・パスワードを含む（spec FR-001）。
+     *
+     * <p>年収は4桁の数字で、ログの時刻・PID・ポート番号の数字と偶然に一致しうるので、値そのものは探さない。代わりに、年収をログに出すときに 一緒に出るはずの項目の名前（リクエストの
+     * {@code annualIncome}、型の項目の名前、日本語の「年収」）を探す。
+     */
     private static final String[] PERSONAL_VALUES = {
         NAME_KANJI,
         NAME_KANA,
         BIRTH_DATE,
-        ANNUAL_INCOME,
+        "annualIncome",
+        "年収",
         EMPLOYER,
         PHONE,
         TestStaff.NAME,
