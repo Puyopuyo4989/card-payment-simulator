@@ -38,6 +38,7 @@
 | [0018](0018-バックエンドの静的解析.md) | バックエンドの静的解析：Error Prone と Semgrep | Accepted |
 | [0019](0019-Dependabot.md) | Dependabot：版の更新とセキュリティの修正の PR | Accepted |
 | [0020](0020-エラーの返事にinstanceを付けない.md) | エラーの返事（Problem Details）に instance を付けない | Accepted |
+| [0021](0021-ログと監視.md) | ログと監視：CloudWatch Logs に送り、ERROR をメールで知らせる | Accepted |
 
 ## TODO が残っているもの
 
