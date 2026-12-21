@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,9 +32,10 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- [NEEDS CLARIFICATION] が3つ残っている（Edge Cases：EC2 を止める・起動する操作の最中の ERROR を知らせるか、FR-005：DB のログも送るか、FR-006：ログを何日残すか）。
-  ユーザーの指示で、specify の中では質問せず、`/speckit-clarify` でまとめて聞く。
+- specify の時点で残っていた [NEEDS CLARIFICATION] 3つ（止める・起動する最中の ERROR、DB のログ、残す日数）は、
+  2026-12-21 の `/speckit-clarify` で解消した（spec の Clarifications）。
 - 「AWS」「CloudWatch Logs」は、ユーザーが要件として選んだもの（調べた結果の案 A・B）なので、Input と前提に残している。
   FR では「AWS のログの置き場」のように書き、具体的なサービスの設定の形は plan で決める。
-- SC-006 の「月 100 円未満」は AI が置いた目安で、ユーザーの言葉は「ほぼ0円」。clarify か plan で確かめる。
-- FR-009 の「10分以内」、SC-004 の「12時間」、FR-011 の「まとめて知らせる」の幅は、AI が置いた値。clarify か plan で確かめる。
+- SC-006 の「月 100 円未満」と FR-009 の「10分以内」は、clarify でユーザーが「このままでよい」と決めた（金額は未確認のまま）。
+  SC-004 は「12時間」から「止めている間は何時間でも」に直した。
+- FR-011 の「まとめて知らせる」の幅（何分の間をまとめるか）は、clarify では聞いていない。plan で決める。
