@@ -17,6 +17,23 @@ services:
       APP_INITIAL_STAFF_LOGIN_ID: ${APP_INITIAL_STAFF_LOGIN_ID:-}
       APP_INITIAL_STAFF_NAME: ${APP_INITIAL_STAFF_NAME:-}
       APP_INITIAL_STAFF_PASSWORD: ${APP_INITIAL_STAFF_PASSWORD:-}
+      # ログを1行1件の JSON にし、ERROR を数えやすくする。スタックトレースも1件の中に入る（ADR 0021、specs/007 research.md R4）
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+      # EC2 の起動のとき、Docker はアプリと DB を同時に起動し直す（depends_on は効かない）。
+      # DB の準備ができるまで最大60秒待ち、起動のたびに ERROR が出ないようにする（ADR 0021、research.md R5）
+      SPRING_DATASOURCE_HIKARI_INITIALIZATIONFAILTIMEOUT: 60000
+    # アプリのログを CloudWatch Logs に送る。ロググループ・権限は人が先に用意する（ADR 0021、docs/log-monitoring-setup.md）
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /card-payment-simulator/app
+        # リージョンは EC2 の .env に書く（本番に固有の値はコミットしない）。ないときは compose を止める
+        awslogs-region: ${AWS_LOGS_REGION:?AWS_LOGS_REGION を .env に書く}
+        # AWS に送れないときも、アプリが起動して動き続けるようにする（blocking だと起動しない。research.md R3）
+        mode: non-blocking
+        # 送れないあいだにためる量。超えた分は捨てる
+        max-buffer-size: 4m
+        # awslogs-create-group は付けない。ロググループは人が保存期間30日で作る
     ports:
       - "8080:8080"
     depends_on:

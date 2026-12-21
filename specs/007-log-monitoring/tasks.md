@@ -117,7 +117,7 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 
 **Independent Test**: 手元では、設定のテストと quickstart.md B で確かめる。EC2 では、人の AWS の設定のあとに quickstart.md C1〜C4 で確かめる（T017）。
 
-- [ ] T006 [US2] `{test}/ProdComposeLoggingTests.java` を新しく作る。今の `{test}/PostgresImageTests.java` と同じく、リポジトリの `compose.prod.yaml` と `.env.example` を読んで、contracts/prod-compose-app.md の約束を確かめる：
+- [x] T006 [US2] `{test}/ProdComposeLoggingTests.java` を新しく作る。今の `{test}/PostgresImageTests.java` と同じく、リポジトリの `compose.prod.yaml` と `.env.example` を読んで、contracts/prod-compose-app.md の約束を確かめる：
   - `app` の `logging.driver` が `awslogs`
   - `app` の `logging.options`：`awslogs-group` が `/card-payment-simulator/app`、`awslogs-region` が `${AWS_LOGS_REGION:?` で始まる（リージョンを直接書かない）、`mode` が `non-blocking`、`max-buffer-size` が `4m`、`awslogs-create-group` が**ない**
   - `db` に `logging` が**ない**（spec FR-005）
@@ -125,10 +125,16 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
   - `.env.example` に `AWS_LOGS_REGION=` の行がある
   YAML を読む方法（テストで使えるライブラリがあるか）は、書く前に `pom.xml` と依存を見て決め、決めたことをこのタスクの下に書く。新しい依存を足す必要があるときは、止めて人に報告する。
   **完了の条件**：`compose.prod.yaml`・`.env.example` を変える前に流して、新しいテストが1件ずつ落ちることを確かめ、その結果をこのタスクの下に書いた。
-- [ ] T007 [US2] `compose.prod.yaml` の `app` に、contracts/prod-compose-app.md の `logging` と `environment` の2つを足す。`db` には何も足さない。足した設定の上に、理由（research R2〜R5 と ADR 0021 を指す）を短いコメントで書く。
+  **結果（2026-12-21）**：
+  - YAML は SnakeYAML で読む。Spring Boot を通して、すでに依存に入っていた（`dependency:tree` で `org.yaml:snakeyaml:2.7:compile`）。新しい依存は足していない。
+  - テストは10本。変える前に流すと、9本がそれぞれ落ちた（設定がない・`.env.example` に行がない）。
+  - 「DB のログは送らない」の1本は、今も `db` に logging がないので、最初から通った（守るためのテスト。red は見られない）。
+- [x] T007 [US2] `compose.prod.yaml` の `app` に、contracts/prod-compose-app.md の `logging` と `environment` の2つを足す。`db` には何も足さない。足した設定の上に、理由（research R2〜R5 と ADR 0021 を指す）を短いコメントで書く。
   **完了の条件**：T006 のテストが通る。今の `compose.prod.yaml` のほかの設定（イメージのタグ、DB の設定、`depends_on`、`restart`）は変えていない。
-- [ ] T008 [US2] `.env.example` に `AWS_LOGS_REGION` を足す。値は例の値だけにし、「ロググループのあるリージョン。本番では必須（ないと compose が止まる）。手順書 docs/log-monitoring-setup.md」の説明をコメントで書く。
+  **結果（2026-12-21）**：compose の9本が通り、`.env.example` の1本だけが落ちた（T008 の分）。`docker compose -f compose.prod.yaml config` で、logging の設定が読めることを確かめた。ほかの設定は変えていない。
+- [x] T008 [US2] `.env.example` に `AWS_LOGS_REGION` を足す。値は例の値だけにし、「ロググループのあるリージョン。本番では必須（ないと compose が止まる）。手順書 docs/log-monitoring-setup.md」の説明をコメントで書く。
   **完了の条件**：T006 の `.env.example` のテストが通る。実際のリージョン・アカウント ID を書いていない。
+  **結果（2026-12-21）**：10本とも通った。値は空のままにし、例のリージョンはコメントにだけ書いた（今の `.env.example` の書き方に合わせた）。
 - [ ] T009 [US2] quickstart.md B の3つ（AWS に送れなくても起動する、DB より先に起動しても ERROR が出ない、同時に止めても ERROR が出ない）を手元で確かめる。AWS にはつながない。
   **完了の条件**：3つの結果（WARN・ERROR の件数を含む）を、このタスクの下に書いた。research R3・R5 と違う結果が出たら、止めて人に報告する。
 
