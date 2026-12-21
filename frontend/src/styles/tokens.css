@@ -31,6 +31,14 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  /*
+   * 狭い画面（36rem 以下）の左右の余白。文字を大きくしたとき（ブラウザの文字の大きさ 200% など）に、
+   * 余白まで大きくなって文字の入る幅が減らないよう、rem ではなく px で決める。
+   * 文字の大きさ 100% のときは、--space-3・--space-4・--space-6 と同じ値（見た目は変わらない）
+   */
+  --space-narrow-3: 12px;
+  --space-narrow-4: 16px;
+  --space-narrow-6: 24px;
 
   /* 角の丸み */
   --radius-sm: 6px;
