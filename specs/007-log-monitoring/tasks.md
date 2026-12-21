@@ -77,7 +77,7 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 
 **Independent Test**: AWS に何も送らずに、テストと手元のアプリだけで確かめられる（spec US1）。
 
-- [x] T002 [US1] `{test}/logging/LogPrivacyTest.java` を新しく作る。`@SpringBootTest`・MockMvc・Testcontainers（今の API のテストと同じ DB の用意の仕方）・`OutputCaptureExtension` を使い、
+- [ ] T002 [US1] `{test}/logging/LogPrivacyTest.java` を新しく作る。`@SpringBootTest`・MockMvc・Testcontainers（今の API のテストと同じ DB の用意の仕方）・`OutputCaptureExtension` を使い、
   spec FR-001 の操作をすべて行う：申込の登録・状態の変更・差し戻し、入力のエラー、状態のぶつかり（楽観ロック）、予期しないエラー（DB の制約の違反など、実際に起こりうる形。research R6）、担当者のログイン・ログインの失敗・ログアウト。
   入力には目立つ架空の値（氏名・生年月日・電話番号・勤務先・年収・担当者名・パスワード）を使い、そのあいだにアプリが出したログに、その値が1つも入っていないことを確かめる。
   本番と同じ `logstash` の形（`logging.structured.format.console=logstash`）でも同じことを確かめる（スタックトレースの中も見るため。research R4・R6）。
@@ -97,12 +97,14 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
   - **`logstash` の形での確かめは、まだ入れていない（止めて人に報告した）**。理由：テストの途中でログの形を JSON に切りかえると、同じ JVM の後のテストにも JSON の形が残るおそれがある（Spring のテストの文脈を使い回すため）。
     また、JSON の形で日本語がそのまま出るか、`\uXXXX` に置きかわるかは未確認で、置きかわると日本語の値を探しても見つからず、テストが意味を持たない。
   - **追記（2026-12-21、スキル②のレビューの Important 2 を受けて、ユーザーの指示で足した）**：
-    - `{test}/logging/LogPrivacyLogstashTest.java` を作った。`LogPrivacyTest` を受け継ぎ、`logging.structured.format.console=logstash` で同じ5本を流す。
-      あわせて「ERROR のログが1行の JSON で、`"level":"ERROR"` とスタックトレースを持つ」の1本を足した（メトリクスフィルターが頼っている形）。
-    - red：形の設定なしで流すと、足した1本が落ちた（文の形では、ERROR の文とスタックトレースが2行に分かれる）。設定を足して11本が通った。
-    - JSON の形でもテストが値を見ていることは、T003 と同じく一時的に氏名を出す行を足して確かめた（登録する3本が落ちた。行はファイルごと戻し、`git diff src/main` が空）。
-    - 日本語は JSON の形でもそのまま出る（T009 で確かめた）。
-    - ログの形は文脈を起動したときに JVM 全体で切りかわるので、流れる順によっては、`LogPrivacyTest` も JSON の形で動く。ログの中身を見る今のテスト（`InitialStaffCreatorTest`）は、JSON の形でも通る。このことはテストの Javadoc に書いた。
+    - 1回目：`LogPrivacyTest` を受け継いで `logging.structured.format.console=logstash` で流すクラスを作った。単独で流すと通ったが、全体の verify では形のテストが落ちた。
+      原因（2回目のレビューで、Spring Boot 4.2.0 の中身を見て確かめた）：Logback は、JVM の中で最初に起動したテストの文脈の設定だけを使い、後から起動した文脈では設定し直さない。
+      そのため、全体の verify では、受け継いだ5本も文の形で流れていて、JSON の形の確かめになっていなかった。このクラスは消した。
+    - 2回目（今の形）：`{test}/logging/LogstashFormatTest.java` を作った。Spring のテストの文脈を使わず、Spring Boot の部品（`StructuredLogEncoder`、`logstash`）を直接動かして、
+      ERROR のログが1行の JSON で、一番外側に `level`（`ERROR`）・`message`・`stack_trace` の項目を持つこと、日本語がそのまま出ることを確かめる（2本）。
+    - red：一時的に形を `ecs` に変えると、2本とも落ちた。最初の書き方（文字の一部として探す）では `ecs` でも通ってしまったので、一番外側の項目として探す形に直してから確かめた。
+    - JSON の形での個人情報の確かめは、自動のテストでは行わない。JSON は、文の形と同じ文とスタックトレースを項目に入れるだけなので、`LogPrivacyTest`（文の形）で確かめる。
+      日本語が JSON でもそのまま出ることは、`LogstashFormatTest` と T009 で確かめた。本番の形のログを人の目で見るのは、T005 を `LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash` で行う（quickstart.md A の2）。
     - 年収（4桁）は、時刻や PID の数字と偶然一致しうるので、値そのものではなく項目の名前（`annualIncome`・「年収」）を探す形に変えた（レビューの Minor 1）。
 - [x] T003 [US1] T002 のテストが本当にログを見ていることを確かめる：一時的に `{main}` のどこか（例：申込の登録の処理）に、入力の氏名を INFO で出す行を足し、T002 のテストが落ちることを確かめてから、その行を消す（research R6 の1）。
   **完了の条件**：足した行でテストが落ちたこと（落ちた操作と形）と、行を消したあとに通ったことを、このタスクの下に書いた。`git diff {main}` が空である。
@@ -111,7 +113,7 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
   - `git restore` でファイルを戻し、`git diff src/main` が空であることを確かめた。戻したあとの5本が通ることは、T002 の結果（行を足す前）と同じ。
 - [x] T004 [US1] T002 で個人情報が出るところが見つかったときだけ、テストを先に書いてから（原則I、spec FR-003）、出ないように直す。見つからなければ、何もしない。
   **完了の条件**：見つかったもの・直したもの（ファイルと行）、または「見つからなかった」を、このタスクの下に書いた。直したときは T002 のテストが通る。
-  **結果（2026-12-21）**：文の形でも `logstash` の形でも、見つからなかった。何も直していない。
+  **結果（2026-12-21）**：見つからなかった（文の形の `LogPrivacyTest`）。何も直していない。
 - [ ] T005 [US1] 人の目での確かめ（quickstart.md A の2）。AI は、手元でアプリを動かす手順と、行う操作・探す値の一覧を用意する。人が操作し、`logs/007-pii-check.log` を `grep` で探す。
   **完了の条件**：人が確かめ、行った操作・探した値・件数（0件であること。spec SC-005）を、このタスクの下に書いた。`logs/` のログはコミットしていない。
 

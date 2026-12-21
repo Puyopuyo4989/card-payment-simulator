@@ -75,8 +75,17 @@ Docker は、ログを送る権限を、コンテナを起動したときに読�
 cd /opt/card-payment-simulator
 # 今動いているアプリのイメージのタグ（コミットのハッシュ）を、compose を通さずに取る。
 # compose.prod.yaml は IMAGE_TAG がないと止まるので、compose の ps では取れない
-export IMAGE_TAG=$(sudo docker ps --filter label=com.docker.compose.service=app --format '{{.Image}}' | cut -d: -f2)
-test -n "$IMAGE_TAG" && echo "$IMAGE_TAG"   # 何も出ないときは、ここで止める
+export IMAGE_TAG=$(sudo docker ps \
+  --filter label=com.docker.compose.project=card-payment-simulator \
+  --filter label=com.docker.compose.service=app \
+  --format '{{.Image}}' | cut -d: -f2)
+echo "IMAGE_TAG=[$IMAGE_TAG]"
+```
+
+`IMAGE_TAG=[…]` の中が、コミットのハッシュ1つであることを目で確かめてから、次を流す。空のときや、2つ以上あるときは流さない
+（compose のプロジェクトの名前は、置き場所のフォルダの名前 `card-payment-simulator` になる）。
+
+```bash
 sudo -E docker compose -f compose.prod.yaml up -d --force-recreate app
 ```
 
