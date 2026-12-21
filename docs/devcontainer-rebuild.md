@@ -18,6 +18,15 @@
 
 2026-12-10 の実績では、コンテナができてから `post-create.sh` が終わるまで約4分（06:43〜06:47）。
 
+## 時間帯（日本時間）
+
+`.devcontainer/devcontainer.json` の `remoteEnv` で `TZ=Asia/Tokyo` にしている。ターミナルや、そこから動かすもの（Claude Code、`./mvnw`、`npm` など）の時刻が日本時間になる。
+
+- `remoteEnv` は、作り直しをしなくても、VS Code のウィンドウの再読み込み（コマンドパレットの「Developer: Reload Window」）で効く。開いていたターミナルは古いままなので、開き直す
+- `containerEnv` と違い、コンテナ全体（`docker exec` で入ったシェルなど）には効かない。コンテナの中の `/etc/localtime` は UTC のまま
+- 時間帯の情報（`tzdata`）は、元のイメージ（`mcr.microsoft.com/devcontainers/base`）に入っている。別に入れる必要はない
+- アプリは時間帯を `Asia/Tokyo` と明示していて、この設定には頼らない（`BusinessTime`・`ClockConfig`・`frontend/src/shared/formatDateTime.ts`）。CI は UTC のまま
+
 ## 作り直す前に、手で残すもの
 
 `~/.claude` の中身は消えるので、リポジトリの `logs/`（git の管理外）に写しておく。
@@ -73,6 +82,7 @@ cp logs/claude-memory/*.md ~/.claude/projects/-workspaces-card-payment-simulator
 | 個人の CLAUDE.md | `diff logs/personal-CLAUDE.md.bak ~/.claude/CLAUDE.md` で差がない | 差なし |
 | メモリ | `diff -r logs/claude-memory ~/.claude/projects/-workspaces-card-payment-simulator/memory/` で差がない | 差なし（4ファイル） |
 | GitHub のログイン | `gh auth status` | ログイン済み |
+| 時間帯 | 新しく開いたターミナルで `echo $TZ` が `Asia/Tokyo`、`date` が `JST` | （この設定は 2026-12-21 に追加。2026-12-10 の時点ではなかった） |
 | Playwright のブラウザと OS の部品 | `cd e2e && npx --no-install playwright install --with-deps --dry-run chromium` で `All system dependencies are installed.` | 入っていた（Chromium v1255、Playwright 1.65.1） |
 | Semgrep | `semgrep --version` | 1.188.0 |
 | lefthook | `lefthook validate` と、`.git/hooks/` に `pre-commit`・`commit-msg`・`pre-push` がある | 有効（2.2.2） |
