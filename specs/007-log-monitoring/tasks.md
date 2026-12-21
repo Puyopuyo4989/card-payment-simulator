@@ -77,12 +77,22 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 
 **Independent Test**: AWS に何も送らずに、テストと手元のアプリだけで確かめられる（spec US1）。
 
-- [ ] T002 [US1] `{test}/logging/LogPrivacyTest.java` を新しく作る。`@SpringBootTest`・MockMvc・Testcontainers（今の API のテストと同じ DB の用意の仕方）・`OutputCaptureExtension` を使い、
+- [x] T002 [US1] `{test}/logging/LogPrivacyTest.java` を新しく作る。`@SpringBootTest`・MockMvc・Testcontainers（今の API のテストと同じ DB の用意の仕方）・`OutputCaptureExtension` を使い、
   spec FR-001 の操作をすべて行う：申込の登録・状態の変更・差し戻し、入力のエラー、状態のぶつかり（楽観ロック）、予期しないエラー（DB の制約の違反など、実際に起こりうる形。research R6）、担当者のログイン・ログインの失敗・ログアウト。
   入力には目立つ架空の値（氏名・生年月日・電話番号・勤務先・年収・担当者名・パスワード）を使い、そのあいだにアプリが出したログに、その値が1つも入っていないことを確かめる。
-  本番と同じ `logstash` の形（`logging.structured.format.console=logstash`）でも同じことを確かめる（スタックトレースの中も見るため。research R4・R6）。
+  ~~本番と同じ `logstash` の形（`logging.structured.format.console=logstash`）でも同じことを確かめる~~（2026-12-21 にユーザーが変更。下の「完了の条件の変更」）。
   操作の API の形は、003・004・006 の contracts と、今の API のテスト（`{test}/cardapplication/web/`・`{test}/staff/`）に合わせる。
-  **完了の条件**：テストが通る。文の形と `logstash` の形の両方で、spec FR-001 の操作がすべて入っている。今のテストの期待値は変えていない。
+  **完了の条件**（2026-12-21 にユーザーが変更）：テストが通る。文の形で、spec FR-001 の操作がすべて入っている。今のテストの期待値は変えていない。
+  あわせて、アプリが MDC などログに付ける項目に個人情報を入れていないことを、コードで確かめた。
+  本番の JSON の形での確かめは、`LogstashFormatTest`（形）と T005（人の目。JSON の形のログで見る）で行う。
+  **完了の条件の変更（2026-12-21、ユーザーが決定）**：
+  - JSON の形（logstash）は、文の形と同じ文（`message`）とスタックトレース（`stack_trace`）を項目に入れるだけである。そのため、ログに個人情報が出ないことは、文の形のテストで足りるとした。
+  - ただし JSON の形では、MDC などログに付ける項目も出る。そこに個人情報を入れていないことを、コードで確かめることを条件にした。
+  - Spring のテストの文脈で JSON の形にする作りは、Logback が JVM で最初の文脈の設定しか使わず、流れる順で結果が変わるので、使わない（下の結果の1回目）。
+  - **MDC などの確かめの結果（2026-12-21）**：`src/main` と `frontend/src` を `MDC`・`ThreadContext`・`addKeyValue`・`atInfo(` などで探して、0件だった。
+    ログの設定のファイル（logback の XML）も、`application.properties` の `logging.` の設定もない。
+    MDC に値を入れる部品（Micrometer Tracing・OpenTelemetry・logstash-logback-encoder）は、依存にない（`dependency:tree` で確かめた）。
+    アプリが自分で書くログは `InitialStaffCreator` の `log.info("最初の担当者を作りました")` の1か所で、値を入れていない。
   **結果（2026-12-21）**：
   - `{test}/logging/LogPrivacyTest.java` を作った。テストは5本で、文の形では5本とも通った。
     1. 登録・状態の変更（審査中・承認）・差し戻し
@@ -116,6 +126,8 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
   **結果（2026-12-21）**：見つからなかった（文の形の `LogPrivacyTest`）。何も直していない。
 - [ ] T005 [US1] 人の目での確かめ（quickstart.md A の2）。AI は、手元でアプリを動かす手順と、行う操作・探す値の一覧を用意する。人が操作し、`logs/007-pii-check.log` を `grep` で探す。
   **完了の条件**：人が確かめ、行った操作・探した値・件数（0件であること。spec SC-005）を、このタスクの下に書いた。`logs/` のログはコミットしていない。
+  **本番と同じ JSON の形のログで見る**（`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash` で起動する。quickstart.md A の2）。ログが1行1件の JSON になっていることも見る（2026-12-21 にユーザーが決定。T002 の「完了の条件の変更」）。
+  **マージの前に行う。**
 
 **Checkpoint**: ここまでで、ログを AWS に送っても個人情報が出ないことを示せる。US2 はここが終わってから始める（spec US1「ほかのストーリーの前提」）。
 
@@ -198,9 +210,9 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
 - [x] T013 動かしているアプリを止めて、`./mvnw verify` を流す（場所：リポジトリの根）。
   **完了の条件**：verify が通った（テスト・カバレッジ行と分岐90%以上・フォーマット・ESLint・Error Prone）。テストの JVM が止まったときは、CLAUDE.md の手順で証拠を残して報告する。
   **結果（2026-12-21）**：T009 で動かしたアプリと DB を止めたことを確かめてから流した。`./mvnw verify` が通った（66秒）。バックエンド 1355件（失敗0・飛ばし1）、フロント 474件。カバレッジの決まりも満たした。テストの JVM は止まらなかった。
-- [ ] T014 スキル②（pre-pr-check）を流す。金額の計算に関わるファイルは変えていない見込みだが、スキル②の決まりに従う。
+- [x] T014 スキル②（pre-pr-check）を流す。金額の計算に関わるファイルは変えていない見込みだが、スキル②の決まりに従う。
   **完了の条件**：スキル②の結果の一覧ができ、問題があれば直したか、直さない理由を人が決めた。PR の作成と push は、人の指示を待つ。
-  **結果（2026-12-21、途中。人の判断を待つので印は付けない）**：
+  **結果（2026-12-21、1回目）**：
   - 1〜3 は通過。verify はバックエンド 1355件・フロント 474件、失敗0。カバレッジはバックエンド・フロントとも行・分岐 100%。grep・Semgrep とも0件。金額の計算に関わるファイルの変更はなく、スキル①は使っていない。
   - 4 の analyze は、CRITICAL 0・HIGH 0・MEDIUM 2（T002 の `logstash` の形、T005 の前に US2 に進んだこと）・LOW 1（手順書の画面の名前が未確認）。
   - 5 のコードレビューは、Critical 0・Important 2・Minor 5。
@@ -208,6 +220,10 @@ description: "本番のログを残し、ERROR をメールで知らせる機能
     - Important 2：本番の形（`logstash`）でのログを、テストで確かめていない。形が効かないと ERROR を数えられず、知らせが来ない。
       なお、`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash` で jar を起動するとログが1行1件の JSON になり、ERROR が `"level":"ERROR"` で出ることは、T009 の1回目（担当者の設定の誤りで止まったとき）で見ている。テストでは守っていない。
     - Minor：年収・生年月日の値が短く偶然の一致で落ちうる、手順書の CLI に `--region` がない、T015 の「デプロイの前」と手順書の「マージの前」の言葉の違い、CI の `docker compose logs` が dual logging に頼ること、テストが相対パスで読むこと。
+  **2回目（2026-12-21、ユーザーの指示で Important 2件と Minor 5件を直してから）**：
+  - 直している途中で、JSON の形のテストの1回目の作りが、全体の verify で落ちた（T002 の結果）。作り直して、全体の verify が通った（バックエンド 1357件・フロント 474件、失敗0、カバレッジは行・分岐とも 100%）。
+  - 1〜4 は通過（analyze は CRITICAL 0・HIGH 0・MEDIUM 2・LOW 2）。5 のコードレビューは Critical 0・Important 0・Minor 4。
+  - Minor 4件への判断（ユーザーが決定）：T002 の理由の書き足しと、research R6 を ADR に合わせることは直した。入れ子の項目の判定と、テストが OS の環境変数を読むことは、そのままにした。
 - [ ] T015 **人の作業（必ずマージの前に行う）**：PR をマージする前に、手順書の「マージの前」の設定（1 ロググループ、2 IAM、3 EC2 の `.env`）を行う（research R8）。AI は手順書を示すだけで、AWS には触れない。
   **完了の条件**：人が3つを終えたことを、このタスクの下に書いた（値そのものは書かない）。T015 が終わるまで、PR をマージしない。
   忘れてマージした場合は、デプロイが失敗する（前のアプリは動き続ける。spec Edge Cases）。そのときは T015 を行ってから、deploy のジョブを流し直す。
