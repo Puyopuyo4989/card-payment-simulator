@@ -12,6 +12,7 @@
 | `tests/logout-relogin.spec.ts`           | ログアウトして、すぐもう一度ログインしても 403 にならずにログインできる（004 US3-1・FR-007）             |
 | `tests/session-expired.spec.ts`          | 期限が切れたあとに状態を変えると、変更されずに期限切れのログインの画面になる（004 US3-4・US3-5・FR-009） |
 | `tests/simulation-without-login.spec.ts` | ログインせずに分割払いを計算すると、結果が出る（004 FR-002・SC-004）                                     |
+| `tests/text-zoom-overflow.spec.ts`       | 幅 320px・文字 200% で、分割払いとリボ払いの結果・申込の一覧・申込の詳細が横にはみ出さない（001 FR-023） |
 
 ## 準備（ふだんは自動）
 
