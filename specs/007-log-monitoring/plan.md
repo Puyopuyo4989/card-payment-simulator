@@ -35,7 +35,7 @@
 | 保存 | DB は変えない。ログは CloudWatch Logs（ロググループ1つ、30日） | R2、spec FR-006 |
 | テスト | JUnit 5 ＋ AssertJ（`compose.prod.yaml` の設定を読んで確かめる）、`@SpringBootTest` ＋ MockMvc ＋ Testcontainers ＋ `OutputCaptureExtension`（ログに個人情報が出ない） | R6、contracts |
 | カバレッジ | 行・分岐とも90%以上。本番のコードは変えないので、数字は変わらない見込み | 原則II、ADR 0006 |
-| 動く場所 | 本番：EC2 の上の docker compose。EC2 の Docker の版は未確認 | ADR 0009、R3 |
+| 動く場所 | 本番：EC2 の上の docker compose。EC2 の Docker の版は 25.0.18（2026-12-22 に人が確かめた。quickstart.md C9） | ADR 0009、R3 |
 | 種類 | 本番の設定と、人の AWS の設定。画面と API は変えない | spec |
 | 性能の目標 | ERROR から10分以内にメール | spec FR-009・SC-003 |
 | 制約 | AWS に送れなくてもアプリが止まらない。EC2 を止めている間はメールを送らない。本番に固有の値をリポジトリに書かない。EC2 に渡す権限はログを送る分だけ | spec FR-008・FR-012・FR-015・FR-016 |

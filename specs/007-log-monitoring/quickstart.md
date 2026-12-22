@@ -37,7 +37,7 @@ research R3・R5 で 2026-12-21 に確かめた内容を、実装のあとにも
 
 | # | 確かめること | やり方 | 期待 |
 |---|---|---|---|
-| C1 | ログが読める（SC-001・FR-007） | 画面を操作し、CloudWatch のロググループ `/card-payment-simulator/app` を開く | 操作のログが見える。時刻と文字（`ERROR`）で絞り込める。アプリのログが1件ずつ JSON で、`level` の項目がある（ERROR を数える決まりが頼っている） |
+| C1 | ログが読める（SC-001・FR-007） | CloudWatch のロググループ `/card-payment-simulator/app` を開く | アプリのログ（起動のログなど）が見える（アプリは、ふつうの操作ではログを書かない。2026-12-22 に「操作のログが見える」から直した）。時刻と文字（`ERROR`）で絞り込める。アプリのログが1件ずつ JSON で、`level` の項目がある（ERROR を数える決まりが頼っている） |
 | C2 | デプロイしても残る（SC-001） | main にマージしてデプロイしたあと、もう一度見る | デプロイの前と後のストリームの両方が読める |
 | C3 | 3分で ERROR を見つけられる（SC-002） | 画面を開いてから、直近1時間の ERROR を探す（Logs Insights で `filter level = "ERROR"`） | 3分以内 |
 | C4 | 時刻の表示 | 画面の時刻の表示を UTC と日本時間で切りかえる | 日本時間で読めるかを記録する（**未確認**） |
@@ -45,5 +45,5 @@ research R3・R5 で 2026-12-21 に確かめた内容を、実装のあとにも
 | C6 | 続けて出ても数通（FR-011） | ERROR を短い間に3件出す | 1通 |
 | C7 | 起動のとき ERROR が出ない（research R5） | EC2 を止めて起動し、起動のあとの10分間の ERROR のログを数える | 0件。メールは来ない |
 | C8 | 止めている間メールが来ない（SC-004） | ふだんどおり夜に EC2 を止め、次の朝までメールを見る | 0通 |
-| C9 | AWS に送れなくても止まらない（FR-008）。CI の deploy が失敗のときに出すログも読める | EC2 の Docker の版を記録する（`docker version`）。手元の結果（research R3）と同じ動きかは、版を見て判断する。あわせて `docker compose -f compose.prod.yaml logs --tail 5 app` でログが出ることを見る（awslogs でも Docker の dual logging で読める。CI の deploy のジョブが使う） | 版を記録した。ログが5行出た |
+| C9 | AWS に送れなくても止まらない（FR-008）。CI の deploy が失敗のときに出すログも読める | EC2 の Docker の版を記録する（`docker version`）。手元の結果（research R3）と同じ動きかは、版を見て判断する。あわせて、EC2 で `sudo docker ps` でアプリのコンテナの名前を調べ、`sudo docker logs --tail 5 <コンテナの名前>` でログが出ることを見る（awslogs でも Docker の dual logging で読める）。`docker compose -f compose.prod.yaml logs --tail 100 app` の形は CI の deploy のジョブが使うもので、`IMAGE_TAG` を渡すため動く。人が EC2 で `IMAGE_TAG` なしに流すと、compose が止まって動かない（2026-12-22 に確かめた） | 版を記録した。ログが5行出た |
 | C10 | 料金（SC-006） | 1か月後の請求で CloudWatch と SNS の額を見る | 月 100 円未満 |

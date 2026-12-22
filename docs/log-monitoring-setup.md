@@ -5,7 +5,8 @@
 
 - AWS の設定は人が行う（constitution「権限が要る操作は人が行う」）。
 - `<REGION>`・`<ACCOUNT_ID>`・`<EC2_ROLE_NAME>`・`<EMAIL>` は置きかえる値。**本物の値をリポジトリに書かない**（リポジトリは Public。constitution 原則IV・VII）。
-- AWS の画面のメニューの名前は、2026-12-21 の時点で画面を見て確かめていない（未確認）。名前が違っていたら、この手順書を直す。
+- AWS の画面のメニューの名前は、2026-12-21 に書いたときには画面を見て確かめていなかった。2026-12-22 に人がこの手順書で設定し、アラームの作り方（ロググループの「メトリクスフィルター」のタブ）は画面で確かめた。ほかのメニューの名前が画面と合っているかは、記録がない（未確認）。名前が違っていたら、この手順書を直す。
+- 2026-12-22 に、人がこの手順書で設定したときに足りなかったところを直した（アラームの作り方、`compose.prod.yaml` の置き場所、C9 のログの見方。`specs/007-log-monitoring/tasks.md` の T016）。
 
 ## 順番
 
@@ -71,6 +72,13 @@ grep '^AWS_LOGS_REGION=' /opt/card-payment-simulator/.env
 
 Docker は、ログを送る権限を、コンテナを起動したときに読む。権限を足す前に起動したコンテナは、作り直すまで送らないことがある（未確認。作り直せば確実）。
 
+EC2 の `compose.prod.yaml` は、CI の deploy のジョブが置く `/opt/card-payment-simulator/compose.prod.yaml` にある。
+置き場所が分からないときは、EC2 で次を流すと、動いている compose のプロジェクトと、使っている設定ファイルの場所（`CONFIG FILES` の列）が出る。
+
+```bash
+sudo docker compose ls
+```
+
 ```bash
 cd /opt/card-payment-simulator
 # 今動いているアプリのイメージのタグ（コミットのハッシュ）を、compose を通さずに取る。
@@ -120,7 +128,10 @@ CloudWatch の画面 → ロググループ → `/card-payment-simulator/app` �
 
 ### アラーム
 
-CloudWatch の画面 → アラーム → アラームの作成 → メトリクス `CardPaymentSimulator` / `AppErrorCount`。
+CloudWatch の画面 → ロググループ → `/card-payment-simulator/app` → 「メトリクスフィルター」のタブ → 上で作った `app-error` を選ぶ → アラームを作成。
+メトリクス `CardPaymentSimulator` / `AppErrorCount` が選ばれた状態で、アラームの設定に進む。
+
+CloudWatch の画面の「アラーム → アラームの作成」から始めると、メトリクスを選ぶ画面に、メトリクスフィルターで作ったメトリクスが出てこなかった（2026-12-22。出てこなかった理由は未確認）。ロググループの「メトリクスフィルター」のタブから作る。
 
 | 項目 | 値 |
 |---|---|
@@ -158,6 +169,18 @@ date   # 書いた時刻。メールの届いた時刻と比べる（10分以内
 
 - 人の AWS のログインの権限で行う（EC2 のロールではない）。
 - アプリからログが届くこと（送るところ）は、C1 で確かめる。
+
+### C9：EC2 でアプリのログを見る方法
+
+人が EC2（SSM のセッションマネージャー）で見るときは、compose を通さずに Docker で見る。
+
+```bash
+sudo docker ps                              # アプリのコンテナの名前（NAMES の列）を調べる
+sudo docker logs --tail 5 <コンテナの名前>
+```
+
+`docker compose -f compose.prod.yaml logs --tail 100 app` の形は、CI の deploy のジョブが使うもの（`IMAGE_TAG` を渡している）。
+`compose.prod.yaml` は `IMAGE_TAG` がないと止まるので、人が EC2 でそのまま流しても動かない。
 
 ## やめるとき
 

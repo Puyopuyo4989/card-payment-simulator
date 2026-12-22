@@ -26,6 +26,8 @@
 - `containerEnv` と違い、コンテナ全体（`docker exec` で入ったシェルなど）には効かない。コンテナの中の `/etc/localtime` は UTC のまま
 - 時間帯の情報（`tzdata`）は、元のイメージ（`mcr.microsoft.com/devcontainers/base`）に入っている。別に入れる必要はない
 - アプリは時間帯を `Asia/Tokyo` と明示していて、この設定には頼らない（`BusinessTime`・`ClockConfig`・`frontend/src/shared/formatDateTime.ts`）。CI は UTC のまま
+- 手元は日本時間、CI は UTC なので、時間帯に頼ったテスト（たとえば、時間帯を指定せずに今の日付や時刻を作って比べるテスト）は、手元では通り、CI だけで落ちることがある。
+  テストでは時間帯を明示する。手元で CI と同じ条件にするときは、`TZ=UTC` を付けて流す（例：`TZ=UTC ./mvnw --batch-mode verify`）
 
 ## 作り直す前に、手で残すもの
 
