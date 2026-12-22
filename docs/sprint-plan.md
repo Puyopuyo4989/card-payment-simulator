@@ -184,3 +184,8 @@
   項目名のはみ出しは、006 の T038 で直した（`overflow-wrap: anywhere`）。値のはみ出しは残る
   - **済（2026-12-21、`fix/text-zoom-overflow`）**：狭い画面の左右の余白を px にし、見出し・詳細の値・件数・金額は入りきらないときだけ途中で折り返すようにして直した
     （001 spec FR-023 の追記）。E2E の `e2e/tests/text-zoom-overflow.spec.ts` で、幅 320px・文字 200% のとき4つの画面が横にはみ出さないことを確かめる
+- 文字 200% のはみ出しの直し（PR #82）のコードレビューの指摘で、あとに回すもの：
+  - 狭い画面の余白の値を二重に持っている。`frontend/src/styles/tokens.css` の `--space-narrow-3`・`--space-narrow-4`・`--space-narrow-6`（px）は、`--space-3`・`--space-4`・`--space-6`（rem）と文字の大きさ 100% のとき同じ値で、片方を変えると見た目がずれる
+  - E2E の「申込の詳細が横にはみ出さない」のテスト（`e2e/tests/text-zoom-overflow.spec.ts`）が、一覧の最初の行を開くため、ほかのテストが作った申込を見ることがある。そのテストで作った申込を開くようにする
+- PR 前の確認のスキル（スキル②）で、SpecKit を通さない PR（`.specify/feature.json` がない PR。例：PR #82）では、`/speckit-analyze` を省く（今は「実行できず・要確認」になる）
+- AWS の設定（ロググループ・IAM・SNS・メトリクスフィルター・アラームなど）を、CloudFormation でまとめて作る。今は人が画面で1つずつ作っている（`docs/log-monitoring-setup.md`。007 の T015・T016 で、手順書だけでは足りないところがあった）
