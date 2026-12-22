@@ -41,16 +41,21 @@ jobs:
           java-version: '25'
           # Maven のキャッシュは、下の actions/cache で持つ。
           # setup-java の cache: maven は、pom.xml が変わると近い鍵から戻せず、部品を全部 Maven Central から取り直す
-          # （Dependabot の PR で HTTP 429 などで落ちる原因になっていた）
+          # （Dependabot の PR などで HTTP 429 で落ちる原因の1つと推測している。確かめてはいない）
 
-      # キャッシュの鍵に入れる年と月（UTC）。月が変わったら Maven の部品のキャッシュを作り直し、使わない古い部品がたまらないようにする
+      # キャッシュの鍵に入れる年と月（UTC）。月が変わったら Maven の部品のキャッシュを作り直し、使わない古い部品がたまらないようにする。
+      # 月初め、main でその月の CI がまだ流れていないうちは、PR は部品を全部取り直す（月曜の Dependabot の PR が重なることもある）。
+      # 最悪でも前の setup-java の cache: maven と同じで、ダウンロードのやり直しも増やしたので、受け入れる（2026-12-22 に決定）。
+      # 月初めの失敗が続いたら、月初めに main でキャッシュを作っておく仕組みを考える（docs/sprint-plan.md のバックログ）
       - name: キャッシュの鍵に入れる年と月を決める
         id: cache-month
         run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
 
       # Maven 本体（mvnw が取ってくる zip を開いたもの）。
       # setup-java の cache: maven が作っていたキャッシュを使い続けるため、置き場所と鍵を setup-java と同じにする。
-      # 置き場所は setup-java と同じ書き方（~ を使わない）にする。書き方が違うと、同じ鍵でも別のキャッシュとして扱われる
+      # 置き場所は setup-java と同じ書き方（~ を使わない）にする。書き方が違うと、同じ鍵でも別のキャッシュとして扱われる。
+      # 鍵の x64 は、setup-java の鍵と同じ文字にそろえるため（setup-java は Node.js の process.arch の小文字の x64 を使う。
+      # runner.arch は大文字の X64 なので使わない）。runs-on を x64 以外の runner に変えるときは、ここも見直す
       - name: Maven 本体のキャッシュを戻す
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -59,7 +64,9 @@ jobs:
 
       # Maven の部品（~/.m2/repository）。frontend-maven-plugin がダウンロードする Node.js もここに置かれる。
       # pom.xml が変わったときは、同じ月の近い鍵から戻し、足りない部品だけを取る。
-      # 近い鍵にも年と月を入れる。入れないと、前の月の古いキャッシュを戻し続け、作り直されない
+      # 近い鍵にも年と月を入れる。入れないと、前の月の古いキャッシュを戻し続け、作り直されない。
+      # 保存はジョブが成功したときだけ（actions/cache の決まり）。verify が途中で落ちると、その回に取った部品は保存されず、
+      # やり直したときにまた取りに行く。途中の状態を保存しないためなので、このままにする
       - name: Maven の部品のキャッシュを戻す
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -88,7 +95,8 @@ jobs:
       # Maven の部品のダウンロードのやり直し（Maven Resolver 2.0 の設定。Maven 3.10.3 に入っている版）。
       # 既定は 3 回・5 秒から。HTTP 429・502・503・504 のときは、間を延ばしながらやり直す
       # （https://maven.apache.org/resolver/configuration.html）。
-      # ここでは 6 回・10 秒からにし、1 回の待ちは最大 60 秒にする（ジョブの時間切れ 10 分に収めるため）
+      # ここでは 6 回・10 秒からにし、1 回の待ちは最大 60 秒にする（既定の最大 300 秒では、1 回の待ちだけでジョブの時間の多くを使うため）。
+      # それでも、1 つの部品で待ちは最大 210 秒（10+20+…+60）。いくつもの部品が続けて断られると、ジョブの時間切れ（10 分）を超えることがある
       - name: ビルド・テスト・カバレッジを確認する
         run: >-
           ./mvnw --batch-mode --no-transfer-progress
