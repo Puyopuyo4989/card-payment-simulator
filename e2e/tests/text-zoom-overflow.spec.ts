@@ -126,7 +126,10 @@ test.describe('申込管理', () => {
       .getByRole('button', { name: applicationNumber, exact: true })
       .click()
     await expect(
-      page.getByRole('heading', { name: `申込番号 ${applicationNumber}` }),
+      page.getByRole('heading', {
+        name: `申込番号 ${applicationNumber}`,
+        exact: true,
+      }),
     ).toBeVisible()
     await expect(page.locator('dl.detail-summary')).toContainText('更新日時')
 
