@@ -94,10 +94,14 @@ test('文字 200%・幅 320px で、リボ払いの結果が横にはみ出さ�
 })
 
 test.describe('申込管理', () => {
+  /** このテストで作った申込の番号（詳細のテストで、ほかのテストが作った申込ではなく、これを開く） */
+  let applicationNumber: string
+
   test.beforeEach(async ({ page }) => {
     // page.request はブラウザと Cookie を共有するので、API でログインすると画面もログインした状態になる
     await loginByApi(page.request)
-    await createReviewingApplication(page.request)
+    const created = await createReviewingApplication(page.request)
+    applicationNumber = created.applicationNumber
     await page.goto('/')
     await page.getByRole('tab', { name: '申込管理' }).click()
   })
@@ -118,7 +122,12 @@ test.describe('申込管理', () => {
   test('文字 200%・幅 320px で、申込の詳細が横にはみ出さない', async ({
     page,
   }) => {
-    await page.locator('table.list-table .link-button').first().click()
+    await page
+      .getByRole('button', { name: applicationNumber, exact: true })
+      .click()
+    await expect(
+      page.getByRole('heading', { name: `申込番号 ${applicationNumber}` }),
+    ).toBeVisible()
     await expect(page.locator('dl.detail-summary')).toContainText('更新日時')
 
     await expectNoHorizontalOverflow(page)
