@@ -24,10 +24,13 @@ PR を出す前に、次の 1〜6 を**この順に、すべて**行う（consti
 ```bash
 git branch --show-current
 git status --porcelain
+git fetch origin main
 ```
 
 - 今のブランチが `main` でなければ通過。
 - `git status --porcelain` が何も出さなければ通過。出したときは、そのファイルの一覧を報告に載せる。
+- `git fetch origin main` は、3・4・5 で `origin/main` と比べるために、`origin/main` を最新にする（手元の `main` は古いことがあるので、比べる先にしない）。
+  失敗したとき（終了コードが 0 以外）は、黙って進めない。1 を「要確認」にし、失敗の出力を載せて、2 以降を行う前に人に報告して判断を仰ぐ。
 
 ## 2. `./mvnw verify`（テスト・カバレッジ・フォーマット）
 
@@ -63,14 +66,16 @@ bash tools/semgrep/run.sh
 
 - 何も出さず、終了コードが 0 なら通過。
 - 出したときは、場所（ファイル名と行番号）をすべて報告に載せる。
-- 「Semgrep が読めないファイルがあります」と出たとき（終了コードが 0・1 以外）は失敗。読めなかったファイルを報告に載せる（そのファイルの中は Semgrep で確かめられていない）。
+- 「Semgrep が読めないファイルがあります」と出たときは失敗。読めなかったファイルを報告に載せる（そのファイルの中は Semgrep で確かめられていない）。
+  判定はこの文が出たかで行い、終了コードでは決めない（読めないファイルだけなら終了コードは 0・1 以外だが、見つけたものもあるときは 1 になる）。
+- 「Semgrep がエラーで終わりました」と出たとき（ないファイルを渡した、決まりのファイルが壊れたなど）も失敗。終了コードと、Semgrep の元のエラーを報告に載せる。
 - grep と Semgrep の結果が合わないとき（片方だけが出した行がある）は、その行をすべて報告に載せ、「要確認」にする。
   コメントや文字列の中の `double` など、grep だけが出すはずの行もそのまま載せる（比べた記録として残す）。
 
 ### 金額の計算に関わるファイルが変わっていたら、スキル①も使う
 
 ```bash
-git diff --name-only main...HEAD -- src/main/java frontend/src
+git diff --name-only origin/main...HEAD -- src/main/java frontend/src
 git status --porcelain -- src/main/java frontend/src
 ```
 
@@ -82,10 +87,10 @@ git status --porcelain -- src/main/java frontend/src
 
 対象は、この PR で `spec.md`・`plan.md`・`tasks.md` のどれかを変えた機能だけ。`.specify/feature.json` の値では決めない（git の管理外で、前の機能を指したまま残るため）。
 
-1. 対象の機能を、`main` との差分から決める。
+1. 対象の機能を、`origin/main` との差分から決める（1 の `git fetch` のあと）。
 
    ```bash
-   git diff --name-only main...HEAD -- 'specs/*/spec.md' 'specs/*/plan.md' 'specs/*/tasks.md' | cut -d/ -f2 | sort -u
+   git diff --name-only origin/main...HEAD -- 'specs/*/spec.md' 'specs/*/plan.md' 'specs/*/tasks.md' | cut -d/ -f2 | sort -u
    ```
 
    - 何も出さなければ、analyze は行わず、結果を「対象外」、内容を「spec.md・plan.md・tasks.md の変更なし」にする。
@@ -100,7 +105,7 @@ git status --porcelain -- src/main/java frontend/src
 
 ## 5. コードレビューと完了前の確認
 
-1. Superpowers の **requesting-code-review** で、`main` との差分（`git diff main...HEAD`）をレビューする。
+1. Superpowers の **requesting-code-review** で、`origin/main` との差分（`git diff origin/main...HEAD`）をレビューする。
 2. Superpowers の **verification-before-completion** に従い、1〜4 とレビューの結果を、コマンドの出力と照らして確かめる。
 3. 報告に載せるもの：レビューの指摘の件数（重要度ごと）と内容。重要度が高い指摘がなければ通過。
 
