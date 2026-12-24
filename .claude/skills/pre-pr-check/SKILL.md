@@ -55,7 +55,7 @@ grep -rnE '\b(double|float|Double|Float)\b|Math\.pow' src/main/java
 
 ### Semgrep の金額の決まりでも確かめ、grep と比べる
 
-grep を Semgrep に置きかえるまでの間、両方を動かして結果を比べる（[ADR 0018](../../../docs/adr/0018-バックエンドの静的解析.md)。grep をやめる条件は `docs/sprint-plan.md` のバックログ）。
+grep と Semgrep の両方を動かして結果を比べる。grep はやめない（2026-12-24 に決定。Semgrep が見逃して grep が見つける書き方があるため。[ADR 0018](../../../docs/adr/0018-バックエンドの静的解析.md) の「分かっている見逃し」）。
 
 ```bash
 bash tools/semgrep/run.sh
@@ -63,6 +63,7 @@ bash tools/semgrep/run.sh
 
 - 何も出さず、終了コードが 0 なら通過。
 - 出したときは、場所（ファイル名と行番号）をすべて報告に載せる。
+- 「Semgrep が読めないファイルがあります」と出たとき（終了コードが 0・1 以外）は失敗。読めなかったファイルを報告に載せる（そのファイルの中は Semgrep で確かめられていない）。
 - grep と Semgrep の結果が合わないとき（片方だけが出した行がある）は、その行をすべて報告に載せ、「要確認」にする。
   コメントや文字列の中の `double` など、grep だけが出すはずの行もそのまま載せる（比べた記録として残す）。
 
