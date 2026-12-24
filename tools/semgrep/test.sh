@@ -47,3 +47,30 @@ if [ "$found" -ne "$expected" ]; then
   exit 1
 fi
 echo "フォルダを渡したときも、わなを ${found} 個すべて見つけました（.semgrepignore）"
+
+# 3. 文法が壊れていて Semgrep が読めないファイルで、黙って通らないか（run.sh の --strict）。
+# syntax-check/ の2つ（閉じかっこが足りないもの、途中が壊れたもの）を1つずつ run.sh に渡し、
+# 終了コードが 0 でも 1（見つけた）でもないことと、読めないファイルがあると分かる文が出ることを確かめる
+expected_broken=2
+actual_broken="$(find "$DIR/syntax-check" -name '*.java' 2> /dev/null | wc -l)"
+if [ "$actual_broken" -ne "$expected_broken" ]; then
+  echo "文法の壊れたファイル（tools/semgrep/syntax-check/ の下の .java）が ${actual_broken} 個です。${expected_broken} 個のはずです（ADR 0018）" >&2
+  exit 1
+fi
+for f in "$DIR"/syntax-check/*.java; do
+  set +e
+  out="$(bash "$DIR/run.sh" "$f" 2>&1)"
+  code=$?
+  set -e
+  if [ "$code" -eq 0 ] || [ "$code" -eq 1 ]; then
+    echo "文法の壊れたファイル $(basename "$f") で、run.sh が終了コード ${code} で終わりました。読めないファイルで止まっていません（ADR 0018）" >&2
+    echo "$out" >&2
+    exit 1
+  fi
+  if ! printf '%s' "$out" | grep -q 'Semgrep が読めないファイルがあります'; then
+    echo "文法の壊れたファイル $(basename "$f") で止まりましたが、読めないファイルがあると分かる文が出ていません（ADR 0018）" >&2
+    echo "$out" >&2
+    exit 1
+  fi
+done
+echo "文法の壊れたファイル ${expected_broken} 個とも、読めないファイルとして止まりました（--strict）"
