@@ -80,10 +80,23 @@ git status --porcelain -- src/main/java frontend/src
 
 ## 4. `/speckit-analyze`
 
-1. `.specify/feature.json` の `feature_directory` を読み、対象の機能を確かめる。
-2. その機能に対して、speckit-analyze のスキルを実行する。speckit-analyze は読むだけで、ファイルを書き換えない。
-3. 報告に載せるもの：CRITICAL・HIGH・MEDIUM・LOW の件数と、CRITICAL・HIGH の内容。
-4. CRITICAL・HIGH が0件なら通過。
+対象は、この PR で `spec.md`・`plan.md`・`tasks.md` のどれかを変えた機能だけ。`.specify/feature.json` の値では決めない（git の管理外で、前の機能を指したまま残るため）。
+
+1. 対象の機能を、`main` との差分から決める。
+
+   ```bash
+   git diff --name-only main...HEAD -- 'specs/*/spec.md' 'specs/*/plan.md' 'specs/*/tasks.md' | cut -d/ -f2 | sort -u
+   ```
+
+   - 何も出さなければ、analyze は行わず、結果を「対象外」、内容を「spec.md・plan.md・tasks.md の変更なし」にする。
+   - 出した機能（`specs/` の下のフォルダ名）が複数あれば、すべてを対象にする。
+2. 対象の機能ごとに、speckit-analyze のスキルを実行する。speckit-analyze は読むだけで、ファイルを書き換えない。
+   - speckit-analyze の前提の確認（`check-prerequisites.sh`）は、`.specify/feature.json` の代わりに、次の2つの環境変数をつけて動かす。
+     `SPECIFY_FEATURE_DIRECTORY=specs/<機能のフォルダ名> SPECIFY_FEATURE_NO_PERSIST=1`
+     （1つ目で対象の機能を決め、2つ目で `.specify/feature.json` を書きかえないようにする）
+   - `tasks.md` がないなどで実行できなかった機能は、その理由を書き、「要確認」にする。
+3. 報告に載せるもの：機能ごとに、CRITICAL・HIGH・MEDIUM・LOW の件数と、CRITICAL・HIGH の内容。
+4. すべての機能で CRITICAL・HIGH が0件なら通過。
 
 ## 5. コードレビューと完了前の確認
 
@@ -93,7 +106,7 @@ git status --porcelain -- src/main/java frontend/src
 
 ## 6. 結果を一覧で報告する
 
-次の形で報告する。「結果」は「通過」「失敗」「要確認」のどれかにする。
+次の形で報告する。「結果」は「通過」「失敗」「要確認」のどれかにする（4 だけは「対象外」もある）。
 
 | # | 確認 | 結果 | 内容 |
 |---|---|---|---|
@@ -101,7 +114,7 @@ git status --porcelain -- src/main/java frontend/src
 | 2 | `./mvnw verify` | | テストの件数、カバレッジ、フォーマット |
 | 3 | `double`・`float` の grep と Semgrep | | grep と Semgrep それぞれの出た行の数、結果が合ったか |
 | 3a | 金額計算のレビュー（スキル①） | | 使ったかどうか、違反・要確認の件数 |
-| 4 | `/speckit-analyze` | | 重要度ごとの件数 |
+| 4 | `/speckit-analyze` | | 対象の機能と、機能ごとの重要度ごとの件数（対象外なら「spec.md・plan.md・tasks.md の変更なし」） |
 | 5 | コードレビュー・完了前の確認 | | 指摘の件数 |
 
 一覧のあとに、失敗と要確認の項目について、人が判断すべきことを箇条書きで書く（チャットだけ。PR には貼らない）。
