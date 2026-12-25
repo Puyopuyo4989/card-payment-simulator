@@ -138,7 +138,10 @@
 - 判断①・②は「削るものなし」、判断③は「申込管理のMustは完了。Shouldにも進む」。どの判断でも削ったものはなく、Mustに加えて、Shouldもすべて実装した
 - 次のスプリントでやること：認証の導入（ADR 0010）、画面のE2Eテスト、hookの同時実行のぶつかりを防ぐ仕組み、Minorと使われていないコード（`list`・`findAll`）の整理、例外の依存の向き（T082）
   - 【2026-12-25 に確かめた】認証の導入は 004 で済（PR #47）。画面の E2E テストは済（ADR 0016）。`list`・`findAll` の整理は済（PR #77）。
-    hook の同時実行のぶつかりと T082 は済ではないので、下の「バックログ」の「大きいもの」に入れた
+    hook の同時実行のぶつかりと T082 は済ではないので、下の「バックログ」の「大きいもの」に入れた。
+    「Minor の整理」は一部だけ済。001 の tasks.md の「次のスプリントで検討」の Minor は、2026-11-25 に直さないと決めてある。
+    003 の tasks.md の「次のスプリントで検討」の Minor 1〜15 のうち、済と分かっているのは Minor 4（tasks.md に T095 で直したとある）・Minor 10（tasks.md に 2026-12-09 に直したとある）・Minor 7（tasks.md には書いていないが、PR #77 で `list`・`findAll` がコードから消えている）だけ。
+    ほかの Minor が今のコードで直っているかは未確認（コードと照らしていない）
 
 ## バックログ
 
@@ -176,10 +179,6 @@
   - 【2026-12-25】いつ：次に Dependabot が Maven の PR を出したとき。Dependabot は毎週月曜 09:00（日本時間）に見る（`.github/dependabot.yml`）。次は 2026-12-28。上げる部品がない週は PR が出ない。
     何を見る：その PR の CI の `verify` のジョブのログで、Maven の部品のキャッシュが同じ月の近い鍵から戻ったことと、ダウンロードが足りない部品だけだったこと
   - 月初めの件と、ほかのキャッシュをしない件は、「やらないと決めた」に移した
-- Dependabot（部品の版を自動で上げる道具）を入れるときは、TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、おかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
-  - 【2026-12-25】Dependabot はもう入っている（npm は `frontend` と `e2e`）。これまでの npm の PR（#71・#80 など）で確かめたかは未確認。
-    いつ：次に Dependabot が npm の PR を出したとき（毎週月曜 09:00。次は 2026-12-28）。
-    何を見る：その PR の `package.json` と `package-lock.json` で、`typescript`（6.0 の互換）と `@typescript/native`（7.0）が、ほかの版にすり替わったり、前の版に戻ったりしていないこと
 - 007 の C10（料金。spec SC-006）を確かめる：**2027年2月の上旬**（1月分の請求が出たあと）
   - 見る場所：AWS の請求の画面で、2027年1月分の CloudWatch と SNS の額（画面のメニューの名前は未確認）。期待は合わせて月 100 円未満（`specs/007-log-monitoring/quickstart.md` の C10）。請求がドルのときは、見た日のレートで円に直す
   - 結果は `specs/007-log-monitoring/tasks.md` の T017 の表の C10 の行に書く。100 円以上なら、ログの量・保存期間を見直すかを人が決める
@@ -230,7 +229,8 @@
   - コンパイルの手順だけを直接たたく使い方（`./mvnw compiler:compile`）では Error Prone が動かない（`-Xplugin` を `default-compile`・`default-testCompile` の設定に書いているため）。今はその使い方をしていない。使うようになったら設定の場所を見直す
   - 【2026-12-25】理由：その使い方をしていない。考え直すきっかけ：`./mvnw compiler:compile` を直接使うようになったとき
 - ESLint 9 はサポートが終わった（今は 9.39.5。ADR 0017）。React とアクセシビリティの部品（`eslint-plugin-react`・`eslint-plugin-react-hooks`・`eslint-plugin-jsx-a11y`）が ESLint 10 に対応したら上げる
-  - 【2026-12-25】理由：3つの部品が ESLint 10 に対応しておらず、こちらでは進められない。考え直すきっかけ：3つとも ESLint 10 に対応した版が出たとき
+  - 【2026-12-25】理由：`eslint-plugin-react`（7.37.5）と `eslint-plugin-jsx-a11y`（6.10.2）の2つが ESLint 10 に対応しておらず、こちらでは進められない。考え直すきっかけ：2つとも ESLint 10 に対応した版が出たとき
+    （上の文の3つのうち、`eslint-plugin-react-hooks` は 7.1.1 で ESLint 10 に対応している。2026-12-25 に、`frontend/package.json` の版と、npm に登録された最新版の `peerDependencies` で確かめた。ADR 0019 の「2つ」と合う）
 - 申込管理の「自分の担当だけ」（005）の索引：変更履歴（`card_application_status_history`）が1万行を超えたとき、または 005 の速さを測る手順（`./mvnw test -Dtest=StaffFilterPerformanceTest -Dperf=true`）で件数か一覧が1秒を超えたときに、担当者の番号と申込番号を組にした索引を足す。SQL の下書きと条件は `specs/005-application-list-overview/research.md` の R4-2（2026-12-11 にユーザーが決定）
   - 【2026-12-25】理由：今の件数では要らない。考え直すきっかけ：上の条件（1万行を超えた、または1秒を超えた）を満たしたとき
 - `node_modules` の消失（11/26・11/30・12/02）と誰も流していない verify の原因の調査：VS Code の Java の拡張機能の自動ビルド（`java.autobuild.enabled`）が、pom.xml の変更をきっかけに npm の手順を動かしたことが**有力（確定ではない）**。12/03 に 004 の verify が `node_modules` のファイルが見つからずに落ちたとき、同じ時刻に拡張機能（redhat.java）の子として `npm test` が動いていた。`java.configuration.updateBuildConfiguration` はもともと interactive なので、それではないと考えた。12/03 に人が `java.autobuild.enabled` を false にした。false にしたあと、pom.xml を変えても（004 の T014〜T018）、verify は `node_modules` の件で落ちなかった。また起きたら確定ではないとわかるので、直さずに止めて報告する
@@ -239,6 +239,9 @@
   - 【2026-12-25】理由：サーバーの用意と運用の手間が大きい。今は Error Prone・Semgrep・ESLint・カバレッジで見ている。考え直すきっかけ：コードが増えて、重複や複雑さが気になってきたとき
 
 ### 済んだもの・閉じたもの（記録）
+
+- Dependabot（部品の版を自動で上げる道具）は導入済み（ADR 0019）。TypeScript の別名（`typescript` に 6.0 の互換パッケージ、`@typescript/native` に 7.0 を入れている。ADR 0017）を、Dependabot がおかしく上げたり戻したりしないかを確かめる（ESLint の1回目のコードレビューの Minor）
+  - **済（ADR 0019 で Dependabot の対象から外してある）**：`.github/dependabot.yml` の `ignore` に `typescript`・`@typescript/native`・`@typescript/typescript6` を入れてあり、Dependabot はこの3つを上げない。手で上げる（2026-12-25 に確かめた）
 
 - 004（担当者のログイン）のコードレビューの Minor で、次のスプリントでやること（PR #47。2026-12-08 にユーザーが決定）：
   - Minor 3：ログアウトに失敗しても画面に何も出ない（`ApplicationPage.tsx` の `handleLogout`）。失敗の知らせを出し、送っている間はボタンを押せなくする
