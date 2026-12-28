@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -18,7 +18,7 @@
     <properties>
         <java.version>25</java.version>
         <!-- バックエンドの静的解析（ADR 0018）。公開から7日以上たった版にする（ADR 0008） -->
-        <error-prone.version>2.53.0</error-prone.version>
+        <error-prone.version>2.54.0</error-prone.version>
     </properties>
 
     <dependencies>
